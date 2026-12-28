@@ -284,7 +284,7 @@ jobs:
   macos:
     name: macOS (arm64) – app and disk image
     needs: meta
-    runs-on: macos-14
+    runs-on: macos-15
     env:
       VERSION: ${{ needs.meta.outputs.version }}
       ARCH: arm64
