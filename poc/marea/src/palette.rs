@@ -42,14 +42,19 @@ impl Ink {
         .map(|c| c.clamp(0.0, 1.0))
     }
 
-    pub fn color(self) -> Hsla {
-        let [r, g, b] = self.linear().map(|c| {
+    /// Red, green and blue as a screen takes them, 0 to 1.
+    pub fn srgb(self) -> [f32; 3] {
+        self.linear().map(|c| {
             if c <= 0.003_130_8 {
                 c * 12.92
             } else {
                 1.055 * c.powf(1.0 / 2.4) - 0.055
             }
-        });
+        })
+    }
+
+    pub fn color(self) -> Hsla {
+        let [r, g, b] = self.srgb();
         Rgba { r, g, b, a: 1.0 }.into()
     }
 
@@ -116,10 +121,71 @@ pub struct Palette {
 }
 
 impl Palette {
-    /// Whichever of the two text inks reads better on `ground`.
-    pub fn legible_on(&self, ground: Ink) -> Ink {
-        let foam = self.foam.contrast(ground) > self.text.contrast(ground);
-        if foam { self.foam } else { self.text }.readable_on(ground, 4.5)
+    /// The water's own colour at `depth`: 0 on the horizon, 1 at our feet.
+    pub fn water(&self, depth: f32) -> Ink {
+        // Under a dark sky the sea is dark too, whatever ink the cover would lend it.
+        let night = ((0.55 - self.sky.l) * 5.0).clamp(0.0, 1.0);
+        let mid = self.mid.mix(self.sky, 0.62 * night);
+        let far = self.sky.mix(mid, 0.55);
+        let near = mid.mix(self.front, 0.72 - 0.6 * night);
+        if depth < 0.3 {
+            far.mix(mid, depth / 0.3)
+        } else {
+            mid.mix(near, (depth - 0.3) / 0.7)
+        }
+    }
+
+    /// What light on the water is drawn with.
+    pub fn brightest(&self) -> Ink {
+        if self.foam.l > self.text.l {
+            self.foam
+        } else {
+            self.text
+        }
+    }
+
+    /// The lit side of a swell.
+    pub fn crest(&self, depth: f32) -> Ink {
+        let light = if self.sky.l < 0.5 { self.mid } else { self.sky };
+        self.water(depth).mix(light, 0.62 - 0.28 * depth)
+    }
+
+    /// Text on the water: light or dark for the whole sea, so that two lines never differ, and
+    /// each then pushed until it reads where it lies.
+    pub fn text_on_water(&self, depth: f32) -> Ink {
+        let (light, dark) = if self.foam.l > self.text.l {
+            (self.foam, self.text)
+        } else {
+            (self.text, self.foam)
+        };
+        let white = Ink {
+            l: 1.0,
+            a: 0.0,
+            b: 0.0,
+        };
+        let pale = (0..5).all(|d| white.contrast(self.water(d as f32 * 0.15)) >= 3.4);
+        let ground = self.water(depth);
+        let mut ink = if pale { light } else { dark };
+        for _ in 0..50 {
+            if ink.contrast(ground) >= 4.5 {
+                break;
+            }
+            ink.l = (ink.l + if pale { 0.02 } else { -0.02 }).clamp(0.0, 1.0);
+            ink.a *= 0.95;
+            ink.b *= 0.95;
+        }
+        ink
+    }
+
+    pub fn mix(&self, o: &Self, t: f32) -> Self {
+        Self {
+            sky: self.sky.mix(o.sky, t),
+            text: self.text.mix(o.text, t),
+            mid: self.mid.mix(o.mid, t),
+            front: self.front.mix(o.front, t),
+            foam: self.foam.mix(o.foam, t),
+            accent: self.accent.mix(o.accent, t),
+        }
     }
 
     /// `pixels` is RGB, already reduced to a small thumbnail.

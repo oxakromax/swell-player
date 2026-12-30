@@ -1,7 +1,10 @@
 mod app;
+mod draw;
 mod palette;
 mod sea;
 mod songs;
+mod views;
+mod water;
 
 use app::{Marea, Mode, Start};
 use gpui::{App, Bounds, TitlebarOptions, WindowBounds, WindowOptions, prelude::*, px, size};
@@ -50,6 +53,7 @@ fn main() {
         paused: var("PAUSED").is_some(),
         pace: number("PACE").unwrap_or(1.0),
         covers: std::env::args().nth(1),
+        meter: var("METER").is_some(),
     };
     let size = (number("W").unwrap_or(1360.0), number("H").unwrap_or(860.0));
     gpui_platform::application().run(move |cx| {
@@ -73,6 +77,7 @@ fn main() {
         paused: false,
         pace: 1.0,
         covers: None,
+        meter: false,
     };
     gpui_platform::single_threaded_web().run(move |cx| start(cx, options, (1360.0, 860.0)));
 }

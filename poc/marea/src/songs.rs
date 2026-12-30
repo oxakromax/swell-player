@@ -24,6 +24,7 @@ macro_rules! song {
     };
 }
 
+#[allow(clippy::zero_prefixed_literal)] // 4:03 is how a length is written.
 pub static SONGS: [Song; 10] = [
     song!("Marea viva", "Nuria Vela", "marea-viva", 3:42, "FLAC 24/96", [
         "Dejé la ropa en la orilla", "y el nombre sobre la sal",
