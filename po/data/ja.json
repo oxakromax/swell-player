@@ -1,5 +1,6 @@
 {
   "A failing audio output pauses playback instead of skipping through the queue": "オーディオ出力に問題が起きると、キューを飛ばさずに再生を一時停止します",
+  "A long title or many artists no longer push the controls aside or shrink the seek bar: text that doesn’t fit ends in “…” and its tooltip shows all of it": "長いタイトルや多数のアーティストで、コントロールが押し出されたりシークバーが縮んだりしなくなりました。収まらないテキストは「…」で省略され、ツールチップで全体を表示します",
   "A new track always starts at your volume, also with normalisation or on a change of sample rate": "新しい曲は、ノーマライズ使用時やサンプルレートが変わるときも、常に設定した音量で始まります",
   "A real queue, shuffle and repeat, synced lyrics and a sleep timer": "本格的なキュー、シャッフルとリピート、同期歌詞、スリープタイマー",
   "A tray icon while Swell runs in the background, and memory no longer grows with every track.": "Swell がバックグラウンドで動作している間はトレイにアイコンを表示し、曲ごとにメモリが増え続けることもなくなりました。",
@@ -31,6 +32,7 @@
   "The home’s “View All” pages that TIDAL sends empty, such as Personal Radio Stations, show what the home shows instead of nothing.": "TIDAL が空で返すホームの「すべて表示」ページ（パーソナルラジオなど）に、何も表示されない代わりにホームと同じ内容が表示されるようになりました。",
   "The interface in French, German, Italian, Brazilian Portuguese, Russian, Japanese, Korean and Chinese": "フランス語、ドイツ語、イタリア語、ブラジルポルトガル語、ロシア語、日本語、韓国語、中国語のインターフェース",
   "The narrow layout, for small windows and phones": "小さなウィンドウやスマートフォン向けの、幅の狭いレイアウト",
+  "The playback controls stay in place with long titles.": "長いタイトルでも再生コントロールの位置が変わらなくなりました。",
   "Updated libraries, among them zbus 6 for the media controls and the tray icon on Linux": "ライブラリを更新しました。Linux のメディアコントロールとトレイアイコンには zbus 6 を使用します",
   "Updates on Windows no longer stop with the installer frozen.": "Windows でのアップデートが、インストーラーが固まったまま止まることはなくなりました。",
   "Windows: an update ends the helper programs that outlive Swell instead of keeping the old version": "Windows：Swell の終了後も残る補助プログラムをアップデート時に終了させ、古いバージョンのままにならないようにしました",

@@ -1,5 +1,6 @@
 {
   "A failing audio output pauses playback instead of skipping through the queue": "Uma saída de áudio com falha pausa a reprodução em vez de pular a fila inteira",
+  "A long title or many artists no longer push the controls aside or shrink the seek bar: text that doesn’t fit ends in “…” and its tooltip shows all of it": "Um título longo ou muitos artistas não empurram mais os controles para o lado nem encolhem a barra de progresso: o texto que não cabe termina em “…” e a dica mostra tudo",
   "A new track always starts at your volume, also with normalisation or on a change of sample rate": "Uma nova faixa sempre começa no seu volume, também com normalização ou ao mudar a taxa de amostragem",
   "A real queue, shuffle and repeat, synced lyrics and a sleep timer": "Uma fila de verdade, aleatório e repetição, letras sincronizadas e temporizador de sono",
   "A tray icon while Swell runs in the background, and memory no longer grows with every track.": "Um ícone na bandeja enquanto o Swell roda em segundo plano, e a memória não cresce mais a cada faixa.",
@@ -31,6 +32,7 @@
   "The home’s “View All” pages that TIDAL sends empty, such as Personal Radio Stations, show what the home shows instead of nothing.": "As páginas “Ver tudo” do início que o TIDAL envia vazias, como as rádios personalizadas, mostram o que o início mostra em vez de nada.",
   "The interface in French, German, Italian, Brazilian Portuguese, Russian, Japanese, Korean and Chinese": "A interface em francês, alemão, italiano, português do Brasil, russo, japonês, coreano e chinês",
   "The narrow layout, for small windows and phones": "O layout estreito, para janelas pequenas e celulares",
+  "The playback controls stay in place with long titles.": "Os controles de reprodução ficam no lugar com títulos longos.",
   "Updated libraries, among them zbus 6 for the media controls and the tray icon on Linux": "Bibliotecas atualizadas, entre elas o zbus 6 para os controles de mídia e o ícone da bandeja no Linux",
   "Updates on Windows no longer stop with the installer frozen.": "As atualizações no Windows não param mais com o instalador travado.",
   "Windows: an update ends the helper programs that outlive Swell instead of keeping the old version": "Windows: uma atualização encerra os programas auxiliares que continuam rodando depois do Swell, em vez de manter a versão antiga",
