@@ -8,6 +8,13 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Fixed
+
+- **Long titles in the player bar:** a long title or many artists pushed
+  the playback controls aside and shrank the seek bar. The controls now
+  stay centred and the seek bar keeps its length; a text that doesn't fit
+  is cut off with "…", and its tooltip shows all of it.
+
 ## [1.3.3] - 2026-10-29
 
 ### Fixed
