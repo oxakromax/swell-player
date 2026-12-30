@@ -1,0 +1,403 @@
+/// Everything that is read or pressed. `ui` draws it over the picture of the sea.
+namespace marea
+
+priv const DISPLAY: u8 = 16
+priv const TEXT: u8 = 17
+priv const BOLD: u8 = 18
+priv const SIDE: f32 = 48.0
+
+pub fn load_fonts(mut sh: ui.Window, folder: str) -> bool needs { ui.WindowHost } {
+    sh.font(DISPLAY, "${folder}/fonts/DelaGothicOne-Regular.ttf", 0u8)
+        && sh.font(TEXT, "${folder}/fonts/ZenKakuGothicNew-Medium.ttf", 0u8)
+        && sh.font(BOLD, "${folder}/fonts/ZenKakuGothicNew-Bold.ttf", 0u8)
+}
+
+/// Puts what `body` draws at a fixed place of the window.
+priv fn place(mut v: ui.View<Msg>, key: str, r: ui.Rect, opacity: f32, body: |mut ui.View<Msg>| -> ()) {
+    let style = v.style(ui.Style { pad: ui.Insets { left: r.x, top: r.y, right: 0.0, bottom: 0.0 }, opacity })
+    v.stack(key, ui.Box { style, w: .Fixed { pt: r.x + r.w }, h: .Fixed { pt: r.y + r.h } }) { mut v => body(mut v) }
+}
+
+priv fn plain(mut v: ui.View<Msg>, face: u8, size: f32, line: f32, ink: ui.Color) -> ui.StyleId {
+    v.style(ui.Style { font: ui.Font { size_pt: size, face, line_height: line }, color: .Some(ink) })
+}
+
+/// `text`, or as much of it as fits in `room` with an ellipsis.
+priv fn cut(mut v: ui.View<Msg>, text: str, font: ui.Font, room: f32) -> str {
+    if v.measure_text(text, font) <= room { return text.clone() }
+    let words = text.split(" ")
+    let out = ""
+    for word in words {
+        let next = if out.len() == 0 { "${word}" } else { "${out} ${word}" }
+        if v.measure_text("${next}…", font) > room { break }
+        out = next
+    }
+    if out.len() == 0 { text.clone() } else { "${out}…" }
+}
+
+/// `text` broken into lines, or none if a word is wider than the room.
+priv fn break_lines(mut v: ui.View<Msg>, text: str, font: ui.Font, room: f32) -> Option<Vec<str>> {
+    let lines: Vec<str> = []
+    let line = ""
+    for word in text.split(" ") {
+        if v.measure_text(word, font) > room { return .None }
+        let next = if line.len() == 0 { "${word}" } else { "${line} ${word}" }
+        if v.measure_text(next, font) > room { lines.push(line); line = "${word}" } else { line = next }
+    }
+    lines.push(line)
+    .Some(lines)
+}
+
+/// The largest size at which a title fits, without breaking a word; and its lines.
+priv fn fit(mut v: ui.View<Msg>, text: str, room: f32, tall: f32, largest: f32) -> (f32, Vec<str>) {
+    let size = largest
+    while size > 18.0 {
+        if break_lines(mut v, text, ui.Font.sized(size, DISPLAY), room) is .Some(lines) {
+            if lines.len().to_f32() * size * 1.1 <= tall { return (size, lines) }
+        }
+        size = size - 3.0
+    }
+    (18.0, [cut(mut v, text, ui.Font.sized(18.0, DISPLAY), room)])
+}
+
+pub fn clock(seconds: f32) -> str {
+    let s = std.f32.max(seconds, 0.0).to_u64()
+    let rest = s % 60
+    if rest < 10 { "${s / 60}:0${rest}" } else { "${s / 60}:${rest}" }
+}
+
+/// Views fade in the second half of their way in, so two never overlap.
+priv fn presence(spring: f32) -> f32 { std.f32.clamp(spring * 2.0 - 1.0, 0.0, 1.0) }
+
+pub fn draw(a: App, mut v: ui.View<Msg>) {
+    let size = v.vp()
+    let w = std.f32.max(size.w, 320.0)
+    let h = std.f32.max(size.h, 320.0)
+    let f = a.frame(w, h, 1.0)
+    let risen = 1.0 - std.f32.clamp(a.set() * 1.6, 0.0, 1.0)
+    let ground = v.style(ui.Style { bg: .Some(f.inks.sky.color(1.0)) })
+    v.stack("marea", ui.Box { style: ground, w: .Fill, h: .Fill }) { mut v =>
+        keys(mut v)
+        v.stack("water", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+            v.image("sea", ui.Size { w, h }, a.sea)
+        }
+        v.on_input() { move e =>
+            if e.kind is .Move && e.y > f.level + 6.0 && e.y < f.base - 80.0 { .Send(Msg.Touch { x: e.x, y: e.y }) } else { .Pass }
+        }
+        let shown = presence(a.list.at)
+        if shown > 0.01 { list_view(a, f, shown, risen, mut v) }
+        let shown = presence(a.now.at) * risen
+        if shown > 0.01 { title_view(a, f, shown, mut v) }
+        let shown = presence(a.lyrics.at) * risen
+        if shown > 0.01 { lyrics_view(a, f, shown, mut v) }
+        wave_view(a, f, risen, mut v)
+        controls_view(a, f, risen, mut v)
+        modes_view(a, f, mut v)
+    }
+}
+
+priv fn keys(mut v: ui.View<Msg>) {
+    let none = ui.Mods {}
+    v.key(.Space, none, Msg.Toggle)
+    v.key(.Right, none, Msg.Nudge { seconds: 5.0 })
+    v.key(.Left, none, Msg.Nudge { seconds: -5.0 })
+    v.key(.Char { ch: 110u32 }, none, Msg.Next)
+    v.key(.Char { ch: 112u32 }, none, Msg.Previous)
+    v.key(.Char { ch: 49u32 }, none, Msg.Show { mode: .List })
+    v.key(.Char { ch: 50u32 }, none, Msg.Show { mode: .Playing })
+    v.key(.Char { ch: 51u32 }, none, Msg.Show { mode: .Lyrics })
+}
+
+priv fn list_view(a: App, f: Frame, shown: f32, risen: f32, mut v: ui.View<Msg>) {
+    let ink = f.inks.text
+    let wide = f.w >= 940.0
+    let column = column_width(f.w, f.h)
+    let left = if wide { SIDE + column + 52.0 } else { SIDE - 16.0 }
+    let room = f.w - left - SIDE + 16.0
+    let bars = f.w > 760.0
+    let words = room - 32.0 - 60.0 - 56.0 - if bars { 176.0 } else { 0.0 }
+    let strong = plain(mut v, BOLD, 17.0, 24.0, ink.color(1.0))
+    let loud = plain(mut v, DISPLAY, 17.0, 24.0, ink.color(1.0))
+    let quiet = plain(mut v, TEXT, 14.0, 20.0, ink.mix(f.inks.sky, 0.14).color(1.0))
+    let time = v.style(ui.Style { font: ui.Font { size_pt: 15.0, face: TEXT, align: .Right }, color: .Some(ink.color(1.0)) })
+    let row = v.style(ui.Style { pad: ui.Insets { left: 16.0, top: 0.0, right: 16.0, bottom: 0.0 }, hover_bg: .Some(ink.color(0.08)), pressed_bg: .Some(ink.color(0.14)) })
+    place(mut v, "songs", ui.Rect.new(left, 92.0 + (1.0 - shown) * 40.0, room, f.level - 92.0), shown) { mut v =>
+        v.scroll("rows", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+            for i in 0..a.songs.len() {
+                let current = i == a.song
+                v.row_ix(i, ui.Box { style: row, w: .Fill, h: .Fixed { pt: 62.0 }, gap: 16.0, align: .Center }) { mut v =>
+                    v.image("cover", ui.Size { w: 44.0, h: 44.0 }, a.thumbs[a.songs[i].cover])
+                    v.col("words", ui.Box { w: .Fixed { pt: words }, h: .Hug }) { mut v =>
+                        let title = cut(mut v, a.songs[i].title, ui.Font.sized(17.0, if current { DISPLAY } else { BOLD }), words)
+                        v.text_box("title", title, .Fill, .Fixed { pt: 24.0 }, if current { loud } else { strong })
+                        let artists = cut(mut v, a.songs[i].artists, ui.Font.sized(14.0, TEXT), words)
+                        v.text_box("artists", artists, .Fill, .Fixed { pt: 20.0 }, quiet)
+                    }
+                    if bars { silhouette(a.curves[i].view_of(), if current { a.playhead() } else { 0.0 }, ink, mut v) }
+                    v.text_box("time", clock(a.songs[i].seconds), .Fixed { pt: 44.0 }, .Hug, time)
+                }
+                v.on_click(Msg.Play { song: i })
+                v.describe_label("${a.songs[i].title}, ${a.songs[i].artists}")
+            }
+        }
+    }
+    if wide {
+        let size = std.f32.min(column * 0.115, 40.0)
+        let head = plain(mut v, DISPLAY, size, size * 1.1, ink.color(1.0))
+        let total: f32 = 0.0
+        for song in a.songs { total = total + song.seconds }
+        let top = 100.0 + column + 22.0
+        if top + size * 2.2 + 34.0 < f.level {
+            place(mut v, "playlist", ui.Rect.new(SIDE, top, column, size * 2.2 + 34.0), shown * risen) { mut v =>
+                v.col("words", ui.Box { w: .Fill, h: .Hug, gap: 10.0 }) { mut v =>
+                    v.text_box("name", "Costa de madrugada", .Fill, .Hug, head)
+                    v.text_box("count", "${a.songs.len()} canciones, ${(total / 60.0).to_u64()} minutos", .Fill, .Hug, quiet)
+                }
+            }
+        }
+    }
+}
+
+/// A track's loudness, cut as a row of small bars.
+priv fn silhouette(curve: [f32], played: f32, ink: Ink, mut v: ui.View<Msg>) {
+    v.canvas("bars", ui.Size { w: 160.0, h: 30.0 }) { mut c, _ =>
+        for i in 0..32u64 {
+            let at = (i.to_f32() + 0.5) / 32.0
+            let x = at * 160.0
+            let tall = 2.0 + sample(curve, at) * 25.0
+            let on = at < played
+            c.line(ui.canvas.Pt.new(x, 29.0), ui.canvas.Pt.new(x, 29.0 - tall), ui.canvas.StrokeStyle { width: 3.0, ink: ink.color(if on { 1.0 } else { 0.3 }) })
+        }
+    }
+}
+
+/// The song's name, as large as it can be.
+priv fn title_view(a: App, f: Frame, shown: f32, mut v: ui.View<Msg>) {
+    let song = a.songs[a.song]
+    // Measured against where the sun will stand, so that lines do not reflow while it arrives.
+    let room = f.w * 0.7 - std.f32.min(f.h * 0.36, f.w * 0.24) - SIDE - 30.0
+    let bottom = f.level - 30.0
+    let (size, lines) = fit(mut v, song.title, room, f.h * 0.57 - 30.0 - 88.0 - 70.0, std.f32.min(f.h * 0.15, 128.0))
+    let small = ui.Font.sized(20.0, BOLD)
+    let names = break_lines(mut v, song.artists, small, room) ?? [song.artists.clone()]
+    // Two lines of names at most: the second one takes what is left, or as much as fits.
+    let rest = ""
+    for i in 1..names.len() { rest = if i == 1 { names[i].clone() } else { "${rest} ${names[i]}" } }
+    let second = cut(mut v, rest, small, room)
+    let under: f32 = if names.len() > 1 { 54.0 } else { 28.0 }
+    let tall = lines.len().to_f32() * size * 1.1 + size * 0.2
+    let head = plain(mut v, DISPLAY, size, 0.0, f.inks.text.color(1.0))
+    let who = plain(mut v, BOLD, 20.0, 26.0, f.inks.text.color(1.0))
+    let top = bottom - under - tall - 10.0
+    place(mut v, "title", ui.Rect.new(SIDE, top, room, tall), shown) { mut v =>
+        for i in 0..lines.len() {
+            place(mut v, "line${i}", ui.Rect.new(0.0, i.to_f32() * size * 1.1, room + 40.0, size * 1.5), 1.0) { mut v =>
+                v.text_box("name", lines[i], .Fill, .Fill, head)
+                v.describe_heading()
+            }
+        }
+    }
+    place(mut v, "artists", ui.Rect.new(SIDE, bottom - under, room, under), shown) { mut v =>
+        v.col("names", ui.Box { w: .Fill, h: .Hug }) { mut v =>
+            v.text_box("first", names[0], .Fill, .Fixed { pt: 26.0 }, who)
+            if names.len() > 1 { v.text_box("second", second, .Fill, .Fixed { pt: 26.0 }, who) }
+        }
+    }
+}
+
+/// Sung lines stand above the horizon; the rest still lie on the water.
+priv fn lyrics_view(a: App, f: Frame, shown: f32, mut v: ui.View<Msg>) {
+    let song = a.songs[a.song]
+    let size = std.f32.clamp(f.w * 0.036, 24.0, 48.0)
+    let gap = size * 1.7
+    let count = song.lyrics.len()
+    for i in 0..count {
+        let away = i.to_f32() - a.line.at
+        let under = std.f32.clamp(away, 0.0, 1.0)
+        let y = f.level - size * 1.7 + away * gap + size * 0.65 * under
+        if y < 58.0 || y > f.base - 112.0 - size { continue }
+        let fade = if away < 0.0 { 1.0 - std.f32.min(0.0 - away * 0.4, 0.45) } else { 1.0 }
+        let top = std.f32.clamp((y - 58.0) / 40.0, 0.0, 1.0)
+        let depth = (y + size * 0.6 - f.level) / (f.h - f.level)
+        let ink = if under > 0.5 { ink_on_water(f.inks, std.f32.clamp(depth, 0.0, 1.0)) } else { f.inks.text }
+        let sway = std.f32.sin(a.clock * 1.3 + i.to_f32()) * 5.0 * under
+        let now = std.f32.max(1.0 - away.abs(), 0.0)
+        // It crosses the surface unseen, so that it never has to be read on both grounds.
+        let crossing = std.f32.clamp((under * 2.0 - 1.0).abs() * 2.5 - 0.6, 0.0, 1.0)
+        let real = size * (0.8 + 0.2 * now)
+        let style = v.style(ui.Style { font: ui.Font { size_pt: real, face: DISPLAY }, color: .Some(ink.color(1.0)), skip_text_measure: true })
+        place(mut v, "line${i}", ui.Rect.new(SIDE + sway, y, f.w - SIDE * 2.0, size * 1.4), shown * fade * top * crossing) { mut v =>
+            v.text_box("words", song.lyrics[i], .Fill, .Fill, style)
+            v.on_click(Msg.Seek { to: (i.to_f32() + 0.02) / count.to_f32() })
+        }
+    }
+}
+
+/// The song's own wave is the seek bar.
+priv fn wave_view(a: App, f: Frame, risen: f32, mut v: ui.View<Msg>) {
+    let curve = a.curves[a.song].view_of()
+    let duration = a.songs[a.song].seconds
+    let now_y = f.base - song_height(f, curve, f.playhead)
+    place(mut v, "marker", ui.Rect.new(std.f32.clamp(f.playhead * f.w - 1.0, 0.0, f.w - 2.0), now_y - 14.0, 2.0, f.base + 4.0 - now_y + 14.0), risen) { mut v =>
+        v.rect("line", ui.Box { style: v.style(ui.Style { bg: .Some(f.inks.foam.color(1.0)) }), w: .Fill, h: .Fill })
+    }
+    time_label("now", f, f.playhead, now_y, a.seconds, true, risen, mut v)
+    if a.hover is .Some(to) {
+        if a.change is .None && (to - f.playhead).abs() * f.w > 56.0 {
+            time_label("there", f, to, f.base - song_height(f, curve, to), to * duration, false, risen, mut v)
+        }
+    }
+    place(mut v, "seek", ui.Rect.new(0.0, f.base - 78.0, f.w, 92.0), 1.0) { mut v =>
+        v.stack("wave", ui.Box { w: .Fill, h: .Fill }) { _ => }
+        v.on_input() { move e =>
+            let to = std.f32.clamp(e.x / std.f32.max(e.rect.w, 1.0), 0.0, 1.0)
+            match e.kind {
+                .Down { .. } => .Send(Msg.Press { to })
+                .Up { .. } => .Send(Msg.Release)
+                .Cancel => .Send(Msg.Release)
+                .Move => .Send(Msg.Hover { to })
+                .Leave => .Send(Msg.Unhover)
+                _ => .Pass
+            }
+        }
+        v.describe_label("Posición de la canción")
+    }
+}
+
+priv fn time_label(key: str, f: Frame, to: f32, top: f32, seconds: f32, strong: bool, opacity: f32, mut v: ui.View<Msg>) {
+    let (ground, ink) = if strong { (f.inks.front, f.inks.foam) } else { (f.inks.accent, f.inks.front.readable_on(f.inks.accent, 4.5)) }
+    let paper = v.style(ui.Style { bg: .Some(ground.color(1.0)), pad: ui.Insets { left: 0.0, top: 3.0, right: 0.0, bottom: 0.0 } })
+    let style = v.style(ui.Style { color: .Some(ink.color(1.0)), font: ui.Font { size_pt: 14.0, face: BOLD, align: .Center } })
+    let x = std.f32.clamp(to * f.w - 26.0, 8.0, f.w - 60.0)
+    place(mut v, key, ui.Rect.new(x, top - 42.0, 52.0, 26.0), opacity) { mut v =>
+        v.stack("paper", ui.Box { style: paper, w: .Fill, h: .Fill }) { mut v => v.text_box("time", clock(seconds), .Fill, .Fill, style) }
+    }
+}
+
+@derive(Copy, Eq)
+priv enum Icon { Play, Pause, Previous, Next, Heart, FullHeart }
+
+priv fn button(key: str, name: str, icon: Icon, size: f32, foam: ui.Color, front: ui.Color, move msg: Msg, mut v: ui.View<Msg>) {
+    let main = icon == Icon.Play || icon == Icon.Pause
+    let veil = ui.Color { a: 0.18, ..foam }
+    let style = if main {
+        v.style(ui.Style { bg: .Some(foam), corners: .Circle, hover_bg: .Some(ui.Color { a: 0.88, ..foam }) })
+    } else {
+        v.style(ui.Style { corners: .Circle, hover_bg: .Some(veil), pressed_bg: .Some(veil) })
+    }
+    let ink = if main { front } else { foam }
+    v.stack(key, ui.Box { style, w: .Fixed { pt: size }, h: .Fixed { pt: size } }) { mut v =>
+        let side = size * 0.44
+        place(mut v, "at", ui.Rect.new((size - side) * 0.5, (size - side) * 0.5, side, side), 1.0) { mut v => v.canvas("icon", ui.Size { w: side, h: side }) { mut c, _ => paint_icon(icon, side / 24.0, ink, mut c) } }
+    }
+    v.on_click(move msg)
+    v.describe_label(name)
+}
+
+priv fn paint_icon(icon: Icon, s: f32, ink: ui.Color, mut c: ui.canvas.Ctx) {
+    match icon {
+        .Play => wedge(7.0, 3.5, 20.5, 12.0, 7.0, 20.5, s, ink, mut c)
+        .Pause => {
+            bar(7.75, 4.0, 20.0, 4.5, s, ink, mut c)
+            bar(16.25, 4.0, 20.0, 4.5, s, ink, mut c)
+        }
+        .Previous => {
+            wedge(19.0, 5.0, 8.0, 12.0, 19.0, 19.0, s, ink, mut c)
+            bar(6.3, 5.0, 19.0, 2.6, s, ink, mut c)
+        }
+        .Next => {
+            wedge(5.0, 5.0, 16.0, 12.0, 5.0, 19.0, s, ink, mut c)
+            bar(17.7, 5.0, 19.0, 2.6, s, ink, mut c)
+        }
+        .Heart => heart(1.0, s, ink, mut c)
+        .FullHeart => {
+            // `canvas` has strokes and triangles but no filled paths: nested outlines fill it.
+            for i in 0..8u64 { heart(1.0 - i.to_f32() * 0.125, s, ink, mut c) }
+        }
+    }
+}
+
+priv fn wedge(ax: f32, ay: f32, bx: f32, by: f32, dx: f32, dy: f32, s: f32, ink: ui.Color, mut c: ui.canvas.Ctx) {
+    c.tri_solid(ui.canvas.Pt.new(ax * s, ay * s), ui.canvas.Pt.new(bx * s, by * s), ui.canvas.Pt.new(dx * s, dy * s), ink, 7u32)
+}
+
+priv fn bar(x: f32, top: f32, bottom: f32, thick: f32, s: f32, ink: ui.Color, mut c: ui.canvas.Ctx) {
+    c.line(ui.canvas.Pt.new(x * s, top * s), ui.canvas.Pt.new(x * s, bottom * s), ui.canvas.StrokeStyle { width: thick * s, ink })
+}
+
+priv fn petal(x: f32, y: f32, k: f32, s: f32) -> ui.canvas.Pt {
+    ui.canvas.Pt.new((12.0 + (x - 12.0) * k) * s, (11.5 + (y - 11.5) * k) * s)
+}
+
+priv fn heart(k: f32, s: f32, ink: ui.Color, mut c: ui.canvas.Ctx) {
+    let pen = ui.canvas.StrokeStyle { width: 2.2 * s, ink, caps: ui.CAP_ROUND }
+    c.cubic_bezier(petal(12.0, 20.5, k, s), petal(-3.0, 10.5, k, s), petal(6.0, -0.5, k, s), petal(12.0, 7.0, k, s), pen)
+    c.cubic_bezier(petal(12.0, 7.0, k, s), petal(18.0, -0.5, k, s), petal(27.0, 10.5, k, s), petal(12.0, 20.5, k, s), pen)
+}
+
+priv fn controls_view(a: App, f: Frame, risen: f32, mut v: ui.View<Msg>) {
+    let foam = f.inks.foam.color(1.0)
+    let front = f.inks.front.color(1.0)
+    let song = a.songs[a.song]
+    let format = f.w > 640.0
+    let words = f.w - SIDE * 2.0 - 156.0 - 48.0 - 44.0 - 84.0 - if format { 130.0 } else { 0.0 }
+    let strong = plain(mut v, BOLD, 17.0, 24.0, foam)
+    let quiet = plain(mut v, TEXT, 14.0, 20.0, f.inks.foam.mix(f.inks.front, 0.1).color(1.0))
+    let small = plain(mut v, BOLD, 15.0, 0.0, foam)
+    let time = plain(mut v, TEXT, 15.0, 0.0, foam)
+    let named = 1.0 - presence(a.now.at)
+    place(mut v, "controls", ui.Rect.new(SIDE - 8.0, f.base + 16.0, f.w - SIDE * 2.0 + 16.0, BAND - 28.0), 1.0) { mut v =>
+        v.row("bar", ui.Box { w: .Fill, h: .Fill, gap: 8.0, align: .Center }) { mut v =>
+            button("previous", "Anterior", .Previous, 48.0, foam, front, Msg.Previous, mut v)
+            button("play", if a.playing { "Pausar" } else { "Reproducir" }, if a.playing { Icon.Pause } else { Icon.Play }, 60.0, foam, front, Msg.Toggle, mut v)
+            button("next", "Siguiente", .Next, 48.0, foam, front, Msg.Next, mut v)
+            let hide = v.style(ui.Style { opacity: named * risen, pad: ui.Insets { left: 14.0, top: 0.0, right: 0.0, bottom: 0.0 } })
+            v.col("song", ui.Box { style: hide, w: .Fill, h: .Hug }) { mut v =>
+                let title = cut(mut v, song.title, ui.Font.sized(17.0, BOLD), words)
+                v.text_box("title", title, .Fill, .Fixed { pt: 24.0 }, strong)
+                let artists = cut(mut v, song.artists, ui.Font.sized(14.0, TEXT), words)
+                v.text_box("artists", artists, .Fill, .Fixed { pt: 20.0 }, quiet)
+            }
+            let liked = a.liked[a.song]
+            button("like", if liked { "Quitar de favoritos" } else { "Añadir a favoritos" }, if liked { Icon.FullHeart } else { Icon.Heart }, 48.0, foam, front, Msg.Like, mut v)
+            if format { v.text("format", song.format, small) }
+            v.text("length", clock(song.seconds), time)
+        }
+    }
+}
+
+priv fn modes_view(a: App, f: Frame, mut v: ui.View<Msg>) {
+    let ink = f.inks.text
+    let brand = plain(mut v, DISPLAY, 21.0, 0.0, ink.color(1.0))
+    place(mut v, "brand", ui.Rect.new(SIDE, 28.0, 120.0, 34.0), 1.0) { mut v => v.text("name", "Swell", brand) }
+    let names: [(str, Mode, f32); 3] = [("Lista", .List, a.list.at), ("Sonando", .Playing, a.now.at), ("Letra", .Lyrics, a.lyrics.at)]
+    let wide: f32 = 300.0
+    place(mut v, "modes", ui.Rect.new(f.w - SIDE - wide + 12.0, 20.0, wide, 48.0), 1.0) { mut v =>
+        v.row("names", ui.Box { w: .Fill, h: .Fill, gap: 4.0, justify: .End }) { mut v =>
+            for i in 0..3u64 {
+                let (name, mode, on) = names[i]
+                let font = ui.Font.sized(16.0, BOLD)
+                let room = v.measure_text(name, font)
+                let style = v.style(ui.Style { font, color: .Some(ink.color(1.0)), opacity: 1.0 })
+                let pad = v.style(ui.Style { pad: ui.Insets { left: 12.0, top: 9.0, right: 12.0, bottom: 0.0 } })
+                v.col_ix(i, ui.Box { style: pad, w: .Hug, h: .Fill }) { mut v =>
+                    v.text("name", name, style)
+                    v.canvas("wave", ui.Size { w: room, h: 10.0 }) { mut c, _ =>
+                        // The small wave under the current view's name.
+                        if on > 0.05 {
+                            for k in 0..18u64 { c.line(ripple(k, room * on, a.clock), ripple(k + 1, room * on, a.clock), ui.canvas.StrokeStyle { width: 2.5, ink: ink.color(1.0), caps: ui.CAP_ROUND }) }
+                        }
+                    }
+                }
+                v.on_click(Msg.Show { mode })
+                v.describe_label(name)
+            }
+        }
+    }
+}
+
+/// Point `i` of 18 along the small wave.
+priv fn ripple(i: u64, long: f32, clock: f32) -> ui.canvas.Pt {
+    let x = i.to_f32() / 18.0 * long
+    ui.canvas.Pt.new(x, 5.0 + std.f32.sin(x * 0.22 + clock * 2.0) * 2.4)
+}

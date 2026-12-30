@@ -1,0 +1,92 @@
+namespace marea
+
+priv fn check_readable(inks: [Ink]) {
+    let p = Palette.from_inks(inks)
+    assert p.text.contrast(p.sky) >= 4.5
+    assert p.foam.contrast(p.front) >= 4.5
+}
+
+test "text is always readable, even on awkward covers" {
+    let grey: Vec<Ink> = []
+    let black: Vec<Ink> = []
+    let pastel: Vec<Ink> = []
+    for i in 0..400u64 {
+        grey.push(Ink.from_srgb(128, 128, 128))
+        black.push(Ink.from_srgb(8, 8, 10))
+        pastel.push(if i % 2 == 0 { Ink.from_srgb(250, 220, 225) } else { Ink.from_srgb(225, 235, 250) })
+    }
+    check_readable(grey.view_of())
+    check_readable(black.view_of())
+    check_readable(pastel.view_of())
+}
+
+test "a colour survives the trip through Oklab" {
+    let c = Ink.from_srgb(200, 90, 40).rgb()
+    assert (c.r - 200.0).abs() < 0.6 && (c.g - 90.0).abs() < 0.6 && (c.b - 40.0).abs() < 0.6
+}
+
+test "every song has a loudness curve between 0 and 1.2" {
+    for i in 0..songs().len() {
+        let curve = loudness(i)
+        assert curve.len() == LOUDNESS_POINTS
+        for v in curve { assert v > 0.0 && v < 1.2 }
+    }
+}
+
+test "lyrics read on every sea, down to where the last line lies" {
+    let covers: [[u8; 9]; 3] = [
+        [240, 230, 208, 60, 143, 140, 18, 42, 72],
+        [16, 42, 44, 212, 244, 90, 245, 245, 230],
+        [235, 232, 245, 124, 132, 216, 36, 38, 112],
+    ]
+    for c in covers {
+        let inks: Vec<Ink> = []
+        for i in 0..300u64 {
+            let k = if i < 160 { 0u64 } else if i < 240 { 3 } else { 6 }
+            inks.push(Ink.from_srgb(c[k], c[k + 1], c[k + 2]))
+        }
+        let p = Palette.from_inks(inks.view_of())
+        // The lowest line stays above the song's wave: depth 0.45 in a tall window, less in others.
+        for d in 0..13u64 {
+            let depth = d.to_f32() / 20.0
+            assert ink_on_water(p, depth).contrast(water_ink(p, depth)) >= 3.0
+        }
+    }
+}
+
+priv fn player(song: u64, playing: bool) -> App {
+    let grey: Vec<u8> = Vec.filled<u8>(112 * 112 * 4, 128u8)
+    let covers: Vec<Cover> = []
+    for _ in 0..COVERS.len() { covers.push(Cover.from_pixels(grey.clone(), 112)) }
+    App.open(songs(), move covers, .List, song, 10.0, playing)
+}
+
+test "a new song comes in only once the old sun has set" {
+    let a = player(0, true)
+    a.on(.Next)
+    a.on(.Next)
+    a.advance(1.0)
+    assert a.song == 0 && a.set() > 0.9
+    a.advance(0.2)
+    assert a.song == 2 && a.seconds == 0.0
+    a.advance(1.2)
+    assert a.change is .None && a.set() == 0.0
+}
+
+test "dragging along the wave seeks until the release" {
+    let a = player(1, false)
+    a.on(.Hover { to: 0.9 })
+    assert a.seconds == 10.0
+    a.on(.Press { to: 0.2 })
+    a.on(.Hover { to: 0.5 })
+    a.on(.Release)
+    a.on(.Hover { to: 0.8 })
+    assert (a.playhead() - 0.5).abs() < 0.001
+}
+
+test "a paused and settled player stops asking for pictures" {
+    let a = player(0, false)
+    a.touched = false
+    for _ in 0..600 { a.advance(0.016) }
+    assert !a.moving()
+}
