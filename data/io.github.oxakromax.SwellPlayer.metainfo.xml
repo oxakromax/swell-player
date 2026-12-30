@@ -217,7 +217,7 @@
 
   <screenshots>
     <screenshot type="default">
-      <image>https://raw.githubusercontent.com/oxakromax/swell-player/v1.3.3/docs/screenshots/home.png</image>
+      <image>https://raw.githubusercontent.com/oxakromax/swell-player/v1.3.4/docs/screenshots/home.png</image>
       <caption>Home, your personalised TIDAL feed</caption>
       <caption xml:lang="de">Startseite, Ihr personalisierter TIDAL-Feed</caption>
       <caption xml:lang="es">Inicio, tu portada personalizada de TIDAL</caption>
@@ -231,7 +231,7 @@
       <caption xml:lang="zh_TW">首頁，你的個人化 TIDAL 動態</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/oxakromax/swell-player/v1.3.3/docs/screenshots/album.png</image>
+      <image>https://raw.githubusercontent.com/oxakromax/swell-player/v1.3.4/docs/screenshots/album.png</image>
       <caption>An album page</caption>
       <caption xml:lang="de">Eine Albumseite</caption>
       <caption xml:lang="es">La página de un álbum</caption>
@@ -245,7 +245,7 @@
       <caption xml:lang="zh_TW">專輯頁面</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/oxakromax/swell-player/v1.3.3/docs/screenshots/now-playing.png</image>
+      <image>https://raw.githubusercontent.com/oxakromax/swell-player/v1.3.4/docs/screenshots/now-playing.png</image>
       <caption>Now playing, with the queue</caption>
       <caption xml:lang="de">Aktuelle Wiedergabe, mit der Warteschlange</caption>
       <caption xml:lang="es">Sonando ahora, con la cola</caption>
@@ -259,7 +259,7 @@
       <caption xml:lang="zh_TW">正在播放，附帶佇列</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/oxakromax/swell-player/v1.3.3/docs/screenshots/narrow.png</image>
+      <image>https://raw.githubusercontent.com/oxakromax/swell-player/v1.3.4/docs/screenshots/narrow.png</image>
       <caption>The narrow layout, for small windows and phones</caption>
       <caption xml:lang="de">Das schmale Layout für kleine Fenster und Smartphones</caption>
       <caption xml:lang="es">El diseño estrecho, para ventanas pequeñas y teléfonos</caption>
@@ -359,6 +359,35 @@
   </keywords>
 
   <releases>
+    <release version="1.3.4" date="2026-12-30" type="stable">
+      <url type="details">https://github.com/oxakromax/swell-player/releases/tag/v1.3.4</url>
+      <description>
+        <p>The playback controls stay in place with long titles.</p>
+        <p xml:lang="de">Die Wiedergabesteuerung bleibt bei langen Titeln an ihrem Platz.</p>
+        <p xml:lang="es">Los controles de reproducción se quedan en su sitio con títulos largos.</p>
+        <p xml:lang="fr">Les contrôles de lecture restent en place avec les titres longs.</p>
+        <p xml:lang="it">I controlli di riproduzione restano al loro posto con i titoli lunghi.</p>
+        <p xml:lang="ja">長いタイトルでも再生コントロールの位置が変わらなくなりました。</p>
+        <p xml:lang="ko">제목이 길어도 재생 컨트롤이 제자리에 머뭅니다.</p>
+        <p xml:lang="pt_BR">Os controles de reprodução ficam no lugar com títulos longos.</p>
+        <p xml:lang="ru">Кнопки управления воспроизведением остаются на месте при длинных названиях.</p>
+        <p xml:lang="zh_CN">标题很长时，播放控制按钮也会保持原位。</p>
+        <p xml:lang="zh_TW">標題很長時，播放控制按鈕也會保持原位。</p>
+        <ul>
+          <li>A long title or many artists no longer push the controls aside or shrink the seek bar: text that doesn’t fit ends in “…” and its tooltip shows all of it</li>
+          <li xml:lang="de">Ein langer Titel oder viele Interpreten schieben die Steuerung nicht mehr zur Seite und verkürzen die Suchleiste nicht mehr: Text, der nicht passt, endet mit „…“, und sein Tooltip zeigt ihn ganz</li>
+          <li xml:lang="es">Un título largo o muchos artistas ya no desplazan los controles ni acortan la barra de progreso: el texto que no cabe termina en «…» y su tooltip lo muestra completo</li>
+          <li xml:lang="fr">Un titre long ou de nombreux artistes ne poussent plus les contrôles sur le côté et ne raccourcissent plus la barre de progression : un texte trop long se termine par « … » et son infobulle l’affiche en entier</li>
+          <li xml:lang="it">Un titolo lungo o molti artisti non spostano più i controlli né accorciano la barra di avanzamento: il testo che non entra termina con «…» e il suo suggerimento lo mostra per intero</li>
+          <li xml:lang="ja">長いタイトルや多数のアーティストで、コントロールが押し出されたりシークバーが縮んだりしなくなりました。収まらないテキストは「…」で省略され、ツールチップで全体を表示します</li>
+          <li xml:lang="ko">긴 제목이나 많은 아티스트 때문에 컨트롤이 밀려나거나 탐색 막대가 줄어들지 않습니다. 들어가지 않는 텍스트는 “…”로 끝나며 툴팁에 전체가 표시됩니다</li>
+          <li xml:lang="pt_BR">Um título longo ou muitos artistas não empurram mais os controles para o lado nem encolhem a barra de progresso: o texto que não cabe termina em “…” e a dica mostra tudo</li>
+          <li xml:lang="ru">Длинное название или много исполнителей больше не сдвигают кнопки управления и не укорачивают полосу перемотки: не поместившийся текст обрезается «…», а подсказка показывает его целиком</li>
+          <li xml:lang="zh_CN">长标题或众多艺人不再把控制按钮挤到一边或缩短进度条：放不下的文字以“…”结尾，悬停提示会显示完整内容</li>
+          <li xml:lang="zh_TW">長標題或眾多藝人不再把控制按鈕擠到一旁或縮短進度列：放不下的文字以「…」結尾，提示會顯示完整內容</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.3.3" date="2026-10-29" type="stable">
       <url type="details">https://github.com/oxakromax/swell-player/releases/tag/v1.3.3</url>
       <description>
