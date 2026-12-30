@@ -1819,13 +1819,13 @@ msgstr ""
 #: src/ui/shortcuts.rs:55
 #: src/ui/widgets/lyrics_view.rs:204
 #: src/ui/widgets/now_playing.rs:276
-#: src/ui/widgets/player_bar.rs:109
+#: src/ui/widgets/player_bar.rs:175
 msgid "Lyrics"
 msgstr ""
 
 #: src/ui/shortcuts.rs:56
 #: src/ui/widgets/now_playing.rs:279
-#: src/ui/widgets/player_bar.rs:110
+#: src/ui/widgets/player_bar.rs:176
 #: src/ui/widgets/queue_view.rs:124
 msgid "Queue"
 msgstr ""
@@ -2294,16 +2294,16 @@ msgstr ""
 msgid "Private"
 msgstr ""
 
-#: src/ui/widgets/player_bar.rs:54
-#: src/ui/widgets/player_bar.rs:56
+#: src/ui/widgets/player_bar.rs:120
+#: src/ui/widgets/player_bar.rs:122
 msgid "Show Now Playing"
 msgstr ""
 
-#: src/ui/widgets/player_bar.rs:136
+#: src/ui/widgets/player_bar.rs:202
 msgid "Player"
 msgstr ""
 
-#: src/ui/widgets/player_bar.rs:233
+#: src/ui/widgets/player_bar.rs:299
 msgid "{title} by {artists}"
 msgstr ""
 
