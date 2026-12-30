@@ -19,7 +19,7 @@ use crate::{
     house::{House, Stay},
     i18n::tr,
     library::Item,
-    lists::Door,
+    lists::{Door, List},
     menu::{Ask, Closed, Menu, Subject},
     palette::Palette,
     panel::{Done, Panel, Topic},
@@ -29,6 +29,7 @@ use crate::{
     scene::Scene,
     sea::{Art, BAND, Drop, Sea},
     settings::Repeat,
+    side::{self, Places, Side},
     song::{Song, Words},
     songs::Songs,
     tidal,
@@ -213,6 +214,13 @@ pub struct Marea {
     last: Instant,
     meter: Meter,
     songs_view: Entity<Songs>,
+    /// The queue, which stays open whatever else is shown, and how much of it is there.
+    queue_view: Entity<Songs>,
+    queued: bool,
+    aside: Spring,
+    /// The menu of pages, and whether it is open where it has no place of its own.
+    side: Entity<Side>,
+    siding: bool,
     heading: Entity<Heading>,
     controls: Entity<Controls>,
     tabs: Entity<Tabs>,
@@ -229,6 +237,7 @@ impl Marea {
         let shown = Shown {
             w: 0.0,
             h: 0.0,
+            room: 0.0,
             song: song.clone(),
             presence: 0.0,
             inks: plain.inks,
@@ -288,9 +297,17 @@ impl Marea {
                 ..Default::default()
             },
             songs_view: {
-                let (shown, home) = (shown.clone(), focus.clone());
-                cx.new(|cx| Songs::new(shown, home, window, cx))
+                let (shown, home, marea) = (shown.clone(), focus.clone(), marea.clone());
+                cx.new(|cx| Songs::new(shown, false, home, marea, window, cx))
             },
+            queue_view: {
+                let (shown, home, marea) = (shown.clone(), focus.clone(), marea.clone());
+                cx.new(|cx| Songs::new(shown, true, home, marea, window, cx))
+            },
+            queued: false,
+            aside: Spring::new(0.0, 9.0),
+            side: cx.new(|_| Side::new(shown.clone(), marea.clone())),
+            siding: false,
             heading: cx.new(|_| Heading {
                 shown: shown.clone(),
                 fits: HashMap::new(),
@@ -309,19 +326,20 @@ impl Marea {
             cx.notify();
         })
         .detach();
-        cx.subscribe_in(
-            &this.songs_view,
-            window,
-            |this, _, ask: &Ask, window, cx| {
+        for songs in [this.songs_view.clone(), this.queue_view.clone()] {
+            cx.subscribe_in(&songs, window, |this, songs, ask: &Ask, window, cx| {
                 let ask = match ask {
                     Ask::Menu(subject, at) => Ask::Menu(subject.clone(), *at),
                     Ask::NewPlaylist => Ask::NewPlaylist,
                     Ask::Panel(topic, at) => Ask::Panel(topic.clone(), *at),
                 };
-                this.ask_for(ask, window, cx);
-            },
-        )
-        .detach();
+                this.ask_from(ask, songs.clone(), window, cx);
+            })
+            .detach();
+        }
+        // The page may have changed by itself.
+        cx.observe(&this.songs_view, |this, _, cx| this.tell_side(cx))
+            .detach();
         gtk::set_focused(window.is_window_active());
         cx.observe_window_activation(window, |_, window, _| {
             gtk::set_focused(window.is_window_active());
@@ -364,6 +382,8 @@ impl Marea {
             self.swell = Some(swell.clone());
             self.songs_view
                 .update(cx, |songs, cx| songs.connect(swell.clone(), cx));
+            self.queue_view
+                .update(cx, |songs, cx| songs.connect(swell.clone(), cx));
             self.state = swell.playback.state();
             let song = swell.playback.current();
             if song.is_none() && cx.global::<House>().start.mode.is_none() {
@@ -376,7 +396,11 @@ impl Marea {
             self.options(cx);
         } else {
             self.swell = None;
-            self.songs_view.update(cx, |songs, cx| songs.sign_out(cx));
+            for songs in [&self.songs_view, &self.queue_view] {
+                songs.update(cx, |songs, cx| songs.sign_out(cx));
+            }
+            self.queued = false;
+            self.siding = false;
             self.state = PlayState::Stopped;
             self.now = Now::default();
             self.change = None;
@@ -392,6 +416,7 @@ impl Marea {
                 self.open_panel(Topic::SignIn(why), None, window, cx);
             }
         }
+        self.tell_lines(cx);
         self.tell_views(window, cx);
         self.wake(window, cx);
     }
@@ -411,7 +436,9 @@ impl Marea {
         self.listening = None;
         self.drops.clear();
         self.undress(cx);
-        self.songs_view.update(cx, |songs, cx| songs.undress(cx));
+        for songs in [&self.songs_view, &self.queue_view] {
+            songs.update(cx, |songs, cx| songs.undress(cx));
+        }
         crate::mem::trim_soon();
         crate::glue::poke();
     }
@@ -487,7 +514,7 @@ impl Marea {
                 self.ask_in = ASK_SECONDS;
             }
             News::Player(Event::Queue) => {
-                self.songs_view.update(cx, |songs, cx| songs.refresh(cx));
+                self.queue_view.update(cx, |songs, cx| songs.refresh(cx));
                 self.look_ahead(window, cx);
             }
             News::Player(Event::Options | Event::Format(_)) => self.options(cx),
@@ -501,11 +528,13 @@ impl Marea {
             News::Library => {
                 self.songs_view
                     .update(cx, |songs, cx| songs.library_changed(window, cx));
+                self.tell_lines(cx);
                 self.options(cx);
             }
             // The house takes care of these.
             News::Raise | News::Quit | News::Expired => {}
         }
+        self.tell_side(cx);
         self.wake(window, cx);
     }
 
@@ -520,6 +549,8 @@ impl Marea {
             shuffle: playback.shuffle(),
             repeat: playback.repeat(),
             format: playback.format().unwrap_or_default().into(),
+            volume: (!playback.is_muted()).then(|| (playback.volume() * 100.0).round() as u32),
+            queue: self.queued,
         };
         tell(&self.controls, self.now.clone(), |v| &mut v.now, cx);
     }
@@ -621,13 +652,25 @@ impl Marea {
 
     /// Opens a menu, or whatever else has to be asked, over the window.
     pub fn ask_for(&mut self, ask: Ask, window: &mut Window, cx: &mut Context<Self>) {
+        let songs = self.songs_view.clone();
+        self.ask_from(ask, songs, window, cx);
+    }
+
+    /// The same, about the songs of one of the lists.
+    fn ask_from(
+        &mut self,
+        ask: Ask,
+        songs: Entity<Songs>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(swell) = self.swell.clone() else {
             return;
         };
         if let Ask::Panel(topic, at) = ask {
             return self.open_panel(topic, at, window, cx);
         }
-        let (shown, songs) = (self.shown(window, 1.0), self.songs_view.clone());
+        let shown = self.shown(window, 1.0);
         let marea = cx.weak_entity();
         let menu = cx.new(|cx| Menu::new(ask, shown, swell, songs, window, cx, marea));
         cx.subscribe_in(&menu, window, |this, menu, _: &Closed, window, cx| {
@@ -960,11 +1003,78 @@ impl Marea {
         }
     }
 
+    /// How loud it is, from the slider: what is seen there needs no words.
+    pub fn loud(&mut self, volume: f64) {
+        if let Some(swell) = &self.swell {
+            swell.ask(|p| {
+                p.set_muted(false);
+                p.set_volume(volume.clamp(0.0, 1.0));
+            });
+        }
+    }
+
+    pub fn silence(&mut self, _: &mut Window, _: &mut Context<Self>) {
+        self.ask(|p| p.set_muted(!p.is_muted()));
+    }
+
+    /// Opens the queue beside whatever is shown, or closes it.
+    pub fn queue(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.queued = !self.queued && self.swell.is_some();
+        self.siding = false;
+        self.options(cx);
+        self.wake(window, cx);
+    }
+
+    pub fn open_side(&mut self, cx: &mut Context<Self>) {
+        self.siding = self.swell.is_some();
+        self.tell_side(cx);
+        cx.notify();
+    }
+
+    pub fn close_side(&mut self, cx: &mut Context<Self>) {
+        self.siding = false;
+        self.tell_side(cx);
+        cx.notify();
+    }
+
+    /// The pages in the menu: the user's playlists come and go.
+    fn tell_lines(&mut self, cx: &mut Context<Self>) {
+        let lines = self.swell.as_deref().map(side::lines).unwrap_or_default();
+        tell(&self.side, lines, |v| &mut v.places.lines, cx);
+        let swell = self.swell.clone();
+        self.side.update(cx, |side, _| side.swell = swell);
+        self.tell_side(cx);
+    }
+
+    /// Which of them is open, and which one plays.
+    fn tell_side(&mut self, cx: &mut Context<Self>) {
+        let source = self.swell.as_ref().and_then(|s| s.playback.source());
+        let listed = self.mode == Mode::List;
+        let now = Places {
+            lines: Vec::new(),
+            here: listed.then(|| self.songs_view.read(cx).here().clone()),
+            playing: source.and_then(|s| s.target).and_then(|to| List::of(&to)),
+            over: self.siding,
+        };
+        self.side.update(cx, |side, cx| {
+            let lines = std::mem::take(&mut side.places.lines);
+            let now = Places { lines, ..now };
+            let same = (&now.here, &now.playing, now.over)
+                == (&side.places.here, &side.places.playing, side.places.over);
+            side.places = now;
+            if !same {
+                cx.notify();
+            }
+        });
+    }
+
     pub fn show(&mut self, mode: Mode, window: &mut Window, cx: &mut Context<Self>) {
         if mode == Mode::List && self.mode != mode {
             self.songs_view.update(cx, |songs, cx| songs.find(cx));
         }
         self.mode = mode;
+        self.siding = false;
+        self.tell_side(cx);
         self.take_keys(window, cx);
         self.wake(window, cx);
     }
@@ -990,6 +1100,16 @@ impl Marea {
 
     /// Opens a page of the list, wherever it was asked for.
     pub fn open(&mut self, door: Door, window: &mut Window, cx: &mut Context<Self>) {
+        if door.to == List::Queue {
+            self.queued = false;
+            return self.queue(window, cx);
+        }
+        // Over a small window it would hide what is opened.
+        let w = window.viewport_size().width.as_f32();
+        if self.queued && views::beside_queue(w) == w {
+            self.queued = false;
+            self.options(cx);
+        }
         self.songs_view
             .update(cx, |songs, cx| songs.open(door, window, cx));
         self.show(Mode::List, window, cx);
@@ -1085,7 +1205,11 @@ impl Marea {
                 let at = gpui::point(window.viewport_size().width, px(76.0));
                 self.open_panel(Topic::Main, Some(at), window, cx);
             }
-            "q" => self.open(Door::queue(), window, cx),
+            "q" => self.queue(window, cx),
+            "f9" if self.siding => self.close_side(cx),
+            "f9" if self.mode != Mode::List || !views::roomy(self.shown(window, 1.0).w) => {
+                self.open_side(cx)
+            }
             "/" => {
                 self.open(Door::search(), window, cx);
                 // Or it would be the first letter of what is searched.
@@ -1102,6 +1226,8 @@ impl Marea {
                 }
             }
             "menu" => self.ask_in_the_middle(window, cx),
+            "escape" if self.siding => self.close_side(cx),
+            "escape" if self.queued => self.queue(window, cx),
             "escape" | "backspace" => self.back(window, cx),
             "f" => {
                 self.meter.shown = !self.meter.shown;
@@ -1294,6 +1420,12 @@ impl Marea {
             }
             moving = true;
         }
+        let target = self.queued as u8 as f32;
+        if still {
+            self.aside = Spring::new(target, self.aside.stiffness);
+        } else {
+            moving |= self.aside.step(target, dt);
+        }
         for (i, spring) in self.views.iter_mut().enumerate() {
             let target = (MODES[i].0 == self.mode) as u8 as f32;
             if still {
@@ -1400,20 +1532,22 @@ impl Marea {
         );
         let [list, now, lyrics] = self.views.map(|s| s.at);
         let base = h - BAND;
-        let column = views::column_width(w, h);
+        let cover = views::cover_side(h);
+        // What the queue leaves of the width.
+        let room = w - (w - views::beside_queue(w)) * self.aside.at.clamp(0.0, 1.0);
         // On whole pixels, or the water's rows would blur into each other.
         let level = (list * (base - 92.0) + now * h * 0.57 + lyrics * h * 0.46).round();
-        let (big, small) = ((h * 0.36).min(w * 0.24), (h * 0.2).min(w * 0.14));
+        let (big, small) = ((h * 0.36).min(room * 0.24), (h * 0.2).min(room * 0.14));
         // The sun goes down as the song goes by.
         let sinking = -0.62 + 0.9 * self.playhead();
-        let hung = if views::roomy(w) {
-            SIDE + column / 2.0
+        let hung = if views::roomy(w) && cover > 0.0 {
+            SIDE + cover / 2.0
         } else {
-            -column
+            -views::MENU
         };
-        let radius = (list * column / 2.0 + now * big + lyrics * small).max(8.0);
-        let x = list * hung + now * w * 0.7 + lyrics * w * 0.83;
-        let y = list * (100.0 + column / 2.0)
+        let radius = (list * cover / 2.0 + now * big + lyrics * small).max(8.0);
+        let x = list * hung + now * room * 0.7 + lyrics * room * 0.83;
+        let y = list * (base - 104.0 - cover / 2.0)
             + now * (h * 0.57 + big * sinking)
             + lyrics * (h * 0.46 + small * sinking);
         let away = (level - (y - radius) + 12.0).max(0.0);
@@ -1451,8 +1585,14 @@ impl Marea {
 
     fn shown(&self, window: &Window, presence: f32) -> Shown {
         let view = window.viewport_size();
+        let w = view.width.as_f32().max(320.0);
         Shown {
-            w: view.width.as_f32().max(320.0),
+            w,
+            room: if self.queued {
+                views::beside_queue(w)
+            } else {
+                w
+            },
             h: view.height.as_f32().max(320.0),
             song: self.song.clone(),
             presence,
@@ -1470,6 +1610,21 @@ impl Marea {
             let there = shown(list * self.list_risen(cx));
             tell(&self.songs_view, there, |v| &mut v.shown, cx);
             tell(&self.songs_view, played, |v| &mut v.played, cx);
+        }
+        // What stands over the picture is printed the other way round.
+        let over = |presence| {
+            let mut over = self.shown(window, presence);
+            over.inks = over.inks.turned();
+            over
+        };
+        if self.siding {
+            tell(&self.side, over(1.0), |v| &mut v.shown, cx);
+        } else if list > 0.0 {
+            tell(&self.side, shown(list), |v| &mut v.shown, cx);
+        }
+        if self.aside.at > 0.0 || self.queued {
+            let there = over(self.aside.at.clamp(0.0, 1.0));
+            tell(&self.queue_view, there, |v| &mut v.shown, cx);
         }
         if now > 0.0 {
             tell(&self.heading, shown(now * risen), |v| &mut v.shown, cx);
@@ -1537,6 +1692,7 @@ impl Render for Marea {
             ..
         } = sea;
         let risen = self.risen();
+        let room = self.shown(window, 1.0).room;
         let [list, now, words] = self.views.map(|s| presence(s.at));
         let real = self.song.is_real();
         let ghost = self.hover.filter(|_| self.change.is_none() && real);
@@ -1633,6 +1789,9 @@ impl Render for Marea {
         if list * self.list_risen(cx) > 0.0 {
             root = root.child(keep(&self.songs_view));
         }
+        if list > 0.0 && views::roomy(w) && !self.siding {
+            root = root.child(keep(&self.side));
+        }
         if now * risen > 0.0 {
             root = root.child(keep(&self.heading));
         }
@@ -1640,7 +1799,7 @@ impl Render for Marea {
             let (line, there) = (self.line.at, words * risen);
             match &mut self.verses {
                 Some(verses) if !verses.words.lines.is_empty() => {
-                    root = root.children(verses.show(&sea, line, there, window, cx));
+                    root = root.children(verses.show(&sea, room, line, there, window, cx));
                 }
                 other => {
                     let none: SharedString = if !real {
@@ -1733,6 +1892,12 @@ impl Render for Marea {
         );
 
         root = root.child(keep(&self.controls)).child(keep(&self.tabs));
+        if self.aside.at > 0.0 {
+            root = root.child(self.queue_view.clone());
+        }
+        if self.siding {
+            root = root.child(keep(&self.side));
+        }
         root = root
             .children(self.menu.clone())
             .children(self.panel.clone());

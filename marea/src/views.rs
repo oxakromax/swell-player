@@ -5,7 +5,7 @@ use gpui::{
     AnyElement, App, Context, Div, Entity, FontWeight, Hsla, Role, SharedString, Stateful,
     StyledText, TextRun, WeakEntity, Window, canvas, div, font, prelude::*, px,
 };
-use std::{collections::HashMap, sync::Arc};
+use std::{cell::Cell, collections::HashMap, rc::Rc, sync::Arc};
 
 use crate::{
     app::{MODES, Marea, Mode},
@@ -27,6 +27,8 @@ pub const SIDE: f32 = 48.0;
 pub struct Shown {
     pub w: f32,
     pub h: f32,
+    /// How much of the width the queue leaves.
+    pub room: f32,
     pub song: Arc<Song>,
     /// 0 is gone, 1 is fully there.
     pub presence: f32,
@@ -41,13 +43,87 @@ pub fn clock(seconds: f32) -> SharedString {
     crate::model::format_duration(seconds.max(0.0) as u64).into()
 }
 
-/// The list's left column, small enough for the playlist's name to fit under the cover.
-pub fn column_width(w: f32, h: f32) -> f32 {
-    (w * 0.27).min(h - 490.0).clamp(150.0, 360.0)
+/// How wide the menu beside the list is, and the queue.
+pub const MENU: f32 = 224.0;
+pub const ASIDE: f32 = 372.0;
+
+/// The cover that rests on the sea under the menu, unless the menu needs its place.
+pub fn cover_side(h: f32) -> f32 {
+    if h < 740.0 {
+        return 0.0;
+    }
+    (h * 0.17).min(MENU - 12.0).round()
 }
 
+/// Whether the menu has its own place beside the list.
 pub fn roomy(w: f32) -> bool {
     w >= 940.0
+}
+
+/// How much of the width is left while the queue is open. Without room it goes over the rest.
+pub fn beside_queue(w: f32) -> f32 {
+    if w >= 1180.0 { w - ASIDE - 8.0 } else { w }
+}
+
+/// Says what a button does once the pointer rests on it.
+struct Tip(SharedString, Hsla);
+
+impl Render for Tip {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let words = if self.1.l > 0.5 {
+            gpui::black()
+        } else {
+            gpui::white()
+        };
+        div().pt_2().pl_2().child(
+            div()
+                .px_3()
+                .py_1()
+                .rounded_md()
+                .bg(self.1)
+                .text_color(words)
+                .font_family(TEXT)
+                .font_weight(FontWeight::BOLD)
+                .text_size(px(13.0))
+                .line_height(px(18.0))
+                .child(self.0.clone()),
+        )
+    }
+}
+
+pub fn tip(
+    words: impl Into<SharedString>,
+    ink: Hsla,
+) -> impl Fn(&mut Window, &mut App) -> gpui::AnyView + 'static {
+    let words = words.into();
+    move |_, cx| cx.new(|_| Tip(words.clone(), ink.alpha(1.0))).into()
+}
+
+/// Asks something of the window. The view that is pressed is not being changed meanwhile, so
+/// it can be told what comes of it.
+pub fn press(
+    marea: &WeakEntity<Marea>,
+    act: impl Fn(&mut Marea, &mut Window, &mut Context<Marea>) + 'static,
+) -> impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static {
+    let marea = marea.clone();
+    move |_, window, cx| {
+        let _ = marea.update(cx, |m, cx| act(m, window, cx));
+    }
+}
+
+/// Something pressed to open a page.
+pub fn link_to(door: Door, marea: &WeakEntity<Marea>) -> Stateful<Div> {
+    let marea = marea.clone();
+    div()
+        .id("link")
+        .role(Role::Link)
+        .aria_label(door.title.clone())
+        .cursor_pointer()
+        .hover(|link| link.underline())
+        .on_click(move |_, window, cx| {
+            cx.stop_propagation();
+            let _ = marea.update(cx, |m, cx| m.open(door.clone(), window, cx));
+        })
 }
 
 /// A view of its own, filling the window, that keeps its last drawing.
@@ -63,6 +139,7 @@ pub fn icon_button(name: &'static str, icon: Icon, size: f32, ink: Hsla) -> Stat
         .id(name)
         .role(Role::Button)
         .aria_label(name)
+        .tooltip(tip(name, ink))
         .size(px(size))
         .flex_none()
         .flex()
@@ -82,7 +159,7 @@ pub fn icon_button(name: &'static str, icon: Icon, size: f32, ink: Hsla) -> Stat
 
 /// A song's artists, each of which leads to their page. GPUI's own `InteractiveText` misses
 /// the clicks that are over before the next frame.
-fn artists(song: &Arc<Song>, marea: &WeakEntity<Marea>) -> AnyElement {
+pub fn artists(song: &Arc<Song>, marea: &WeakEntity<Marea>) -> AnyElement {
     let names = StyledText::new(song.artists.clone());
     if !song.is_real() {
         return names.into_any_element();
@@ -94,7 +171,10 @@ fn artists(song: &Arc<Song>, marea: &WeakEntity<Marea>) -> AnyElement {
         .aria_label(song.artists.clone())
         .min_w_0()
         .cursor_pointer()
+        .hover(|names| names.underline())
         .on_click(move |click, window, cx| {
+            // It may be on a row that plays when it is pressed.
+            cx.stop_propagation();
             let Ok(letter) = at.index_for_position(click.position()) else {
                 return; // Beside the names.
             };
@@ -201,15 +281,18 @@ impl Heading {
 impl Render for Heading {
     fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let Shown {
-            w,
             h,
             song,
             presence,
             inks,
+            room: w,
+            ..
         } = self.shown.clone();
         // Beside where the sun stands once it has arrived, so that lines never reflow.
         let room = w * 0.7 - (h * 0.36).min(w * 0.24) - SIDE - 30.0;
         let size = self.fit(room, h * 0.57 - 188.0, (h * 0.15).min(128.0), window);
+        // Broken here, or a line could begin with the space it was broken at.
+        let title = fold(&song.title, room, |t| wide(t, size, window)).join("\n");
         div().size_full().child(
             at(SIDE, 80.0)
                 .w(px(room))
@@ -228,7 +311,7 @@ impl Render for Heading {
                         .text_ellipsis()
                         // Room for the tails of the last line's letters.
                         .pb(px(size * 0.14))
-                        .child(song.title.clone()),
+                        .child(title),
                 )
                 .child(
                     div()
@@ -314,13 +397,14 @@ impl Verses {
     pub fn show(
         &mut self,
         sea: &Sea,
+        w: f32,
         line: f32,
         presence: f32,
         window: &Window,
         cx: &mut Context<Marea>,
     ) -> Vec<AnyElement> {
-        let size = (sea.w * 0.036).clamp(24.0, 48.0).round();
-        let room = sea.w * 0.83 - (sea.h * 0.2).min(sea.w * 0.14) - SIDE - 24.0;
+        let size = (w * 0.036).clamp(24.0, 48.0).round();
+        let room = w * 0.83 - (sea.h * 0.2).min(w * 0.14) - SIDE - 24.0;
         self.lay(room, size, window);
         let horizon = self.horizon(line);
         let timed = !self.words.starts.is_empty();
@@ -391,19 +475,25 @@ pub struct Now {
     pub shuffle: bool,
     pub repeat: Repeat,
     pub format: SharedString,
+    /// In hundredths; nothing is muted.
+    pub volume: Option<u32>,
+    /// The queue is open.
+    pub queue: bool,
+}
+
+/// The volume's handle, while it is held.
+struct Handle;
+
+impl Render for Handle {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+    }
 }
 
 type Act = fn(&mut Marea, &mut Window, &mut Context<Marea>);
 
 impl Controls {
-    fn button(
-        &self,
-        name: &'static str,
-        icon: Icon,
-        size: f32,
-        act: Act,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
+    fn button(&self, name: &'static str, icon: Icon, size: f32, act: Act) -> AnyElement {
         let (front, foam) = (self.shown.inks.front.color(), self.shown.inks.foam.color());
         let main = matches!(icon, Icon::Play | Icon::Pause);
         let ink = if main { front } else { foam };
@@ -411,6 +501,7 @@ impl Controls {
             .id(name)
             .role(Role::Button)
             .aria_label(name)
+            .tooltip(tip(name, foam))
             .size(px(size))
             .flex_none()
             .flex()
@@ -420,9 +511,7 @@ impl Controls {
             .cursor_pointer()
             .when(main, |b| b.bg(foam))
             .hover(|b| b.bg(foam.opacity(if main { 0.88 } else { 0.16 })))
-            .on_click(cx.listener(move |this, _, window, cx| {
-                let _ = this.marea.update(cx, |m, cx| act(m, window, cx));
-            }))
+            .on_click(press(&self.marea, act))
             .child(
                 canvas(
                     |_, _, _| {},
@@ -434,14 +523,67 @@ impl Controls {
     }
 }
 
+impl Controls {
+    /// How loud it is, to be pressed or dragged.
+    fn slider(&self) -> AnyElement {
+        let foam = self.shown.inks.foam.color();
+        let full = self.now.volume.unwrap_or(0) as f32 / 100.0;
+        let place = Rc::new(Cell::new(gpui::Bounds::default()));
+        let seen = place.clone();
+        let marea = self.marea.clone();
+        let set = move |x: gpui::Pixels, b: gpui::Bounds<gpui::Pixels>, cx: &mut App| {
+            let to = (x - b.left()) / b.size.width.max(px(1.0));
+            let _ = marea.update(cx, |m, _| m.loud(to as f64));
+        };
+        let held = set.clone();
+        div()
+            .id("volume")
+            .role(Role::Slider)
+            .aria_label(tr("Volume"))
+            .w(px(92.0))
+            .h(px(32.0))
+            .mr_2()
+            .flex_none()
+            .cursor_pointer()
+            .on_mouse_down(
+                gpui::MouseButton::Left,
+                move |e: &gpui::MouseDownEvent, _, cx| set(e.position.x, place.get(), cx),
+            )
+            .on_drag(Handle, |_, _, _, cx| cx.new(|_| Handle))
+            .on_drag_move(move |e: &gpui::DragMoveEvent<Handle>, _, cx| {
+                held(e.event.position.x, e.bounds, cx)
+            })
+            .child(
+                canvas(
+                    move |b, _, _| seen.set(b),
+                    move |b, _, window, _| {
+                        let (x, y) = (b.left().as_f32(), b.center().y.as_f32());
+                        let w = b.size.width.as_f32();
+                        let line = |to: f32, ink: Hsla| {
+                            gpui::fill(draw::rect(x, y - 2.0, w * to, 4.0), ink)
+                                .corner_radii(px(2.0))
+                        };
+                        window.paint_quad(line(1.0, foam.opacity(0.3)));
+                        window.paint_quad(line(full, foam));
+                        let knob = draw::rect(x + (w - 12.0) * full, y - 6.0, 12.0, 12.0);
+                        window.paint_quad(gpui::fill(knob, foam).corner_radii(px(6.0)));
+                    },
+                )
+                .size_full(),
+            )
+            .into_any_element()
+    }
+}
+
 impl Render for Controls {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let Shown {
             w,
             h,
             song,
             presence,
             inks,
+            ..
         } = self.shown.clone();
         let now = self.now.clone();
         let (play, icon) = if now.playing {
@@ -473,15 +615,9 @@ impl Render for Controls {
                 .items_center()
                 .gap_2()
                 .text_color(inks.foam.color())
-                .child(self.button(
-                    tr("Previous Track"),
-                    Icon::Previous,
-                    48.0,
-                    Marea::previous,
-                    cx,
-                ))
-                .child(self.button(play, icon, 60.0, Marea::toggle, cx))
-                .child(self.button(tr("Next Track"), Icon::Next, 48.0, Marea::next, cx))
+                .child(self.button(tr("Previous Track"), Icon::Previous, 48.0, Marea::previous))
+                .child(self.button(play, icon, 60.0, Marea::toggle))
+                .child(self.button(tr("Next Track"), Icon::Next, 48.0, Marea::next))
                 .child(
                     div()
                         .flex_1()
@@ -510,28 +646,27 @@ impl Render for Controls {
                         }),
                 )
                 .when(song.is_real(), |bar| {
-                    bar.child(self.button(like, Icon::Heart(now.liked), 48.0, Marea::like, cx))
+                    bar.child(self.button(like, Icon::Heart(now.liked), 48.0, Marea::like))
                         .when(w > 560.0, |bar| {
                             bar.child(self.button(
                                 tr("More Options"),
                                 Icon::More,
                                 48.0,
                                 Marea::more,
-                                cx,
                             ))
                         })
                 })
-                .when(w > 760.0, |bar| {
+                .when(w > 860.0, |bar| {
                     let shuffle = Icon::Shuffle(now.shuffle);
                     let again = match now.repeat {
                         Repeat::Off => Icon::Repeat(false, false),
                         Repeat::All => Icon::Repeat(true, false),
                         Repeat::One => Icon::Repeat(true, true),
                     };
-                    bar.child(self.button(tr("Shuffle"), shuffle, 48.0, Marea::shuffle, cx))
-                        .child(self.button(repeat, again, 48.0, Marea::repeat, cx))
+                    bar.child(self.button(tr("Shuffle"), shuffle, 48.0, Marea::shuffle))
+                        .child(self.button(repeat, again, 48.0, Marea::repeat))
                 })
-                .when(w > 640.0, |bar| {
+                .when(w > 740.0, |bar| {
                     bar.child(
                         div()
                             .flex_none()
@@ -540,15 +675,30 @@ impl Render for Controls {
                             .child(detail),
                     )
                 })
-                .when(song.is_real(), |bar| {
+                .when(song.is_real() && w > 640.0, |bar| {
                     bar.child(
                         div()
-                            .ml_4()
+                            .mx_2()
                             .flex_none()
                             .text_size(px(15.0))
                             .child(clock(song.seconds)),
                     )
-                }),
+                })
+                .when(w > 480.0, |bar| {
+                    let name = match now.volume {
+                        Some(_) => tr("Mute"),
+                        None => tr("Unmute"),
+                    };
+                    let icon = Icon::Volume(now.volume.is_some_and(|v| v > 0));
+                    bar.child(self.button(name, icon, 44.0, Marea::silence))
+                })
+                .when(w > 1040.0, |bar| bar.child(self.slider()))
+                .child(
+                    div()
+                        .rounded_full()
+                        .when(now.queue, |b| b.bg(inks.foam.color().opacity(0.2)))
+                        .child(self.button(tr("Queue"), Icon::Queue, 48.0, Marea::queue)),
+                ),
         )
     }
 }
@@ -562,18 +712,30 @@ pub struct Tabs {
 }
 
 impl Render for Tabs {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let text = self.shown.inks.text.color();
+        // While the menu is beside the list there is nothing to open.
+        let hidden = !(self.mode == Mode::List && roomy(self.shown.w));
+        let open = press(&self.marea, |m, _, cx| m.open_side(cx));
         div()
             .size_full()
             .text_color(text)
-            .child(
-                at(SIDE, 34.0)
-                    .font_family(DISPLAY)
-                    .text_size(px(24.0))
-                    .line_height(px(32.0))
-                    .child("Swell"),
-            )
+            .when(hidden, |all| {
+                all.child(
+                    at(SIDE - 32.0, 28.0).child(
+                        icon_button(tr("Show Sidebar"), Icon::Side, 44.0, text).on_click(open),
+                    ),
+                )
+            })
+            .when(self.shown.w > 620.0, |all| {
+                all.child(
+                    at(if hidden { SIDE + 20.0 } else { SIDE }, 34.0)
+                        .font_family(DISPLAY)
+                        .text_size(px(24.0))
+                        .line_height(px(32.0))
+                        .child("Swell"),
+                )
+            })
             .child(
                 at(0.0, 30.0)
                     .left_auto()
@@ -581,29 +743,11 @@ impl Render for Tabs {
                     .flex()
                     .gap_2()
                     .child(
-                        icon_button(tr("Search"), Icon::Search, 44.0, text).on_click(cx.listener(
-                            |this, _, window, cx| {
-                                let _ = this
-                                    .marea
-                                    .update(cx, |m, cx| m.open(Door::search(), window, cx));
-                            },
-                        )),
+                        icon_button(tr("Search"), Icon::Search, 44.0, text)
+                            .on_click(press(&self.marea, |m, window, cx| {
+                                m.open(Door::search(), window, cx)
+                            })),
                     )
-                    .when(roomy(self.shown.w), |tabs| {
-                        let home = |this: &mut Self,
-                                    _: &gpui::ClickEvent,
-                                    window: &mut Window,
-                                    cx: &mut Context<Self>| {
-                            let open = |m: &mut Marea, cx: &mut Context<Marea>| {
-                                m.open(Door::home(), window, cx)
-                            };
-                            let _ = this.marea.update(cx, open);
-                        };
-                        tabs.child(
-                            icon_button(tr("Home"), Icon::Home, 44.0, text)
-                                .on_click(cx.listener(home)),
-                        )
-                    })
                     .children(MODES.map(|(mode, name)| {
                         let name = tr(name);
                         div()
@@ -619,8 +763,8 @@ impl Render for Tabs {
                             .text_size(px(16.0))
                             .font_weight(FontWeight::BOLD)
                             .hover(|t| t.bg(text.opacity(0.08)))
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                let _ = this.marea.update(cx, |m, cx| m.choose(mode, window, cx));
+                            .on_click(press(&self.marea, move |m, window, cx| {
+                                m.choose(mode, window, cx)
                             }))
                             .child(name)
                             .when(mode == self.mode, |tab| {
@@ -640,11 +784,8 @@ impl Render for Tabs {
                             })
                     }))
                     .child(
-                        icon_button(tr("Main Menu"), Icon::Menu, 44.0, text).on_click(cx.listener(
-                            |this, _, window, cx| {
-                                let _ = this.marea.update(cx, |m, cx| m.main_menu(window, cx));
-                            },
-                        )),
+                        icon_button(tr("Main Menu"), Icon::Menu, 44.0, text)
+                            .on_click(press(&self.marea, |m, window, cx| m.main_menu(window, cx))),
                     ),
             )
     }

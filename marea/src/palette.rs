@@ -188,6 +188,17 @@ impl Palette {
         }
     }
 
+    /// The same inks the other way round, for what stands before the sky and the sea.
+    pub fn turned(&self) -> Self {
+        Self {
+            sky: self.front,
+            text: self.foam,
+            front: self.foam,
+            foam: self.front,
+            ..*self
+        }
+    }
+
     /// `pixels` is RGB, already reduced to a small thumbnail.
     pub fn from_pixels(pixels: &[[u8; 3]]) -> Self {
         let inks: Vec<Ink> = pixels.iter().map(|p| Ink::from_srgb8(*p)).collect();

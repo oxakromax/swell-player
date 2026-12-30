@@ -272,7 +272,6 @@ fn rows(songs: Vec<TrackInfo>) -> Vec<Row> {
 
 /// The user's own lists.
 pub fn collection(swell: &Swell, favourite: Option<Picture>) -> Vec<Row> {
-    let queue = queue(swell);
     let loved = |i: &library::Item| matches!(i, library::Item::Track(_));
     let loved = (swell.library.is_loaded()).then(|| tracks(swell.library.favorite_count(loved)));
     let mut all = vec![
@@ -283,13 +282,6 @@ pub fn collection(swell: &Swell, favourite: Option<Picture>) -> Vec<Row> {
             more: loved.unwrap_or_default(),
             picture: favourite,
             ..Door::favourites()
-        }),
-        Row::Door(Door {
-            more: tracks(queue.len()),
-            picture: queue
-                .iter()
-                .find_map(|row| row.song().and_then(|s| s.picture())),
-            ..Door::queue()
         }),
     ];
     all.extend([Door::albums(), Door::artists(), Door::mixes()].map(Row::Door));
@@ -345,6 +337,18 @@ impl List {
             Self::Album(id) => Target::Album(*id),
             Self::Artist(id) => Target::Artist(*id),
             Self::Mix(id) => Target::Mix(id.clone()),
+            _ => return None,
+        })
+    }
+
+    /// Where the player says that its music comes from.
+    pub fn of(target: &Target) -> Option<Self> {
+        Some(match target {
+            Target::Collection(view) if view == "tracks" => Self::Favourites,
+            Target::Playlist(id) => Self::Playlist(id.clone()),
+            Target::Album(id) => Self::Album(*id),
+            Target::Artist(id) => Self::Artist(*id),
+            Target::Mix(id) => Self::Mix(id.clone()),
             _ => return None,
         })
     }

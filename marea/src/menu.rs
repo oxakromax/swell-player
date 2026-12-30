@@ -72,6 +72,19 @@ impl Subject {
         }
     }
 
+    /// What a row or a line leads to.
+    pub fn door(door: &Door, swell: &Swell) -> Self {
+        let mut own = swell.library.own_playlists().into_iter();
+        Self {
+            title: door.title.clone(),
+            songs: Load::Of(door.to.clone()),
+            door: Some(door.clone()),
+            place: None,
+            own: own.find(|p| door.to == List::Playlist(p.uuid.clone())),
+            playing: false,
+        }
+    }
+
     fn one(&self) -> Option<&TrackInfo> {
         match (&self.songs, &self.door) {
             (Load::Here(songs), None) => songs.first(),

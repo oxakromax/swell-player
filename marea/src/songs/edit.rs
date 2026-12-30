@@ -4,7 +4,7 @@
 use gpui::{Context, Entity, Pixels, Point, Render, Task, Window, div, prelude::*, px};
 use std::{cell::Cell, rc::Rc, sync::Arc, time::Duration};
 
-use super::{Page, ROW, Songs};
+use super::{Page, Songs};
 use crate::{
     i18n::tr,
     lists::{Door, List, Row},
@@ -197,12 +197,18 @@ impl Draft {
 }
 
 /// A song being dragged to another place of the list.
-pub(super) struct Carried {
+pub struct Carried {
     page: u64,
     from: usize,
-    song: Arc<Song>,
+    pub song: Arc<Song>,
     ink: gpui::Hsla,
     ground: gpui::Hsla,
+}
+
+impl Carried {
+    pub(super) fn page(&self) -> u64 {
+        self.page
+    }
 }
 
 /// What follows the pointer.
@@ -387,7 +393,8 @@ impl Songs {
     }
 
     /// The song is held somewhere else, `y` under the top of a list that is `h` high.
-    pub(super) fn carry(&mut self, y: f32, h: f32, cx: &mut Context<Self>) {
+    pub(super) fn carry(&mut self, page: u64, y: f32, h: f32, cx: &mut Context<Self>) {
+        self.guest = page != self.page.id;
         self.held = (y, h);
         self.point_at_gap(cx);
         if self.pull() != 0.0 && self.pulling.is_none() {
@@ -435,8 +442,10 @@ impl Songs {
     fn point_at_gap(&mut self, cx: &mut Context<Self>) {
         let movable = self.movable();
         let scrolled = self.scrolled();
-        let gap = ((self.held.0 - scrolled) / ROW).round().max(0.0) as usize;
-        let gap = Some(gap.clamp(movable.start, movable.end));
+        let gap = ((self.held.0 - scrolled) / self.tall()).round().max(0.0) as usize;
+        // Songs of other lists only find a place in the queue.
+        let mine = self.guest || !movable.is_empty();
+        let gap = mine.then(|| gap.clamp(movable.start, movable.end));
         if self.gap != gap {
             self.gap = gap;
             cx.notify();
@@ -458,6 +467,14 @@ impl Songs {
                 return;
             };
             self.move_row(from, carried.song.id, landing(from, gap), cx);
+        } else if let Some(swell) = self.swell.as_ref().filter(|_| self.pinned) {
+            let last = swell.playback.upcoming().len();
+            let place = gap.map_or(last, |gap| gap.saturating_sub(1)).min(last);
+            let song = carried.song.info.clone();
+            swell.ask(|p| {
+                p.play_next(vec![song]);
+                p.move_item(0, place);
+            });
         }
     }
 

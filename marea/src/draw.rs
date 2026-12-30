@@ -137,6 +137,13 @@ pub enum Icon {
     Person,
     Waves,
     Menu,
+    /// A window with a menu at its side.
+    Side,
+    /// Lines, one of which plays.
+    Queue,
+    Bin,
+    /// Whether there is sound.
+    Volume(bool),
     Sort,
     Check,
     /// To the next thing.
@@ -218,6 +225,41 @@ pub fn paint_icon(icon: Icon, b: Bounds<Pixels>, ink: Hsla, window: &mut Window)
                 let less = if matches!(icon, Icon::Sort) { 5.5 } else { 0.0 };
                 let to = 21.5 - less * i as f32;
                 shape(&[(2.5, y), (to, y), (to, y + 2.4), (2.5, y + 2.4)]);
+            }
+        }
+        Icon::Side => {
+            shape(&[(1.5, 3.5), (22.5, 3.5), (22.5, 5.7), (1.5, 5.7)]);
+            shape(&[(1.5, 18.3), (22.5, 18.3), (22.5, 20.5), (1.5, 20.5)]);
+            shape(&[(20.3, 5.7), (22.5, 5.7), (22.5, 18.3), (20.3, 18.3)]);
+            shape(&[(1.5, 5.7), (9.0, 5.7), (9.0, 18.3), (1.5, 18.3)]);
+        }
+        Icon::Queue => {
+            shape(&[(2.0, 1.5), (9.5, 6.0), (2.0, 10.5)]);
+            for (y, from) in [(4.9, 12.5), (12.6, 2.0), (19.0, 2.0)] {
+                shape(&[(from, y), (22.0, y), (22.0, y + 2.3), (from, y + 2.3)]);
+            }
+        }
+        Icon::Bin => {
+            shape(&[(9.0, 1.5), (15.0, 1.5), (15.0, 4.0), (9.0, 4.0)]);
+            shape(&[(3.0, 4.0), (21.0, 4.0), (21.0, 6.4), (3.0, 6.4)]);
+            shape(&[(4.8, 8.2), (19.2, 8.2), (18.0, 22.5), (6.0, 22.5)]);
+        }
+        Icon::Volume(on) => {
+            shape(&[(1.5, 8.5), (6.0, 8.5), (6.0, 15.5), (1.5, 15.5)]);
+            shape(&[(6.0, 8.5), (12.0, 3.0), (12.0, 21.0), (6.0, 15.5)]);
+            if on {
+                for r in [5.5, 10.0] {
+                    let on = |r: f32, i: i32| {
+                        let turn = i as f32 * 0.11;
+                        (11.5 + turn.cos() * r, 12.0 + turn.sin() * r)
+                    };
+                    let mut arc: Vec<_> = (-8..=8).map(|i| on(r, i)).collect();
+                    arc.extend((-8..=8).rev().map(|i| on(r - 2.2, i)));
+                    shape(&arc);
+                }
+            } else {
+                shape(&[(15.0, 7.9), (16.5, 6.4), (23.5, 15.1), (22.0, 16.6)]);
+                shape(&[(22.0, 6.4), (23.5, 7.9), (16.5, 16.6), (15.0, 15.1)]);
             }
         }
         Icon::Check => shape(&[

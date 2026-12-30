@@ -64,7 +64,9 @@ can be open at a time: they share the queue and the media keys.
 | /, Ctrl+F | search |
 | A, T | album and artist of the song |
 | Esc, Backspace, Alt+← | back |
-| C, Q | the collection, the queue |
+| C | the collection |
+| Q | show or hide the queue |
+| F9 | show or hide the sidebar, where it is not always in sight |
 | H, E | home, explore |
 | F10 | main menu |
 | Ctrl+, and Ctrl+? | preferences, keyboard shortcuts |
@@ -75,7 +77,13 @@ can be open at a time: they share the queue and the media keys.
 
 A right click on a song, an album or a playlist, or its … button, opens what can
 be done with it: play it next, queue it, add it to a playlist. Songs of the queue
-and of your own playlists can also be dragged to another place or removed.
+and of your own playlists can also be dragged to another place or removed, and any
+song can be dragged to the queue or to one of your playlists in the sidebar.
+
+The sidebar (`src/side.rs`) stays beside the list in a window wide enough, and
+opens over everything else from the button at the top left. The queue opens from
+the last button of the controls, whatever is in sight; it is a second list
+(`src/songs.rs`) that never leaves its page.
 
 Pressing the title or an artist's name opens the album or the artist. Going
 back leaves each page where it was. A TIDAL link can be pasted in the search.

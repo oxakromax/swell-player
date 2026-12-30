@@ -258,6 +258,7 @@ pub(super) fn shortcuts() -> Vec<Line> {
                 (tr("Go to Album"), "A"),
                 (tr("Go to Artist"), "T"),
                 (tr("Queue"), "Q"),
+                (tr("Sidebar"), "F9"),
                 (tr("Now Playing"), "2"),
                 (tr("Lyrics"), "3"),
                 (tr("Back"), "Esc  Alt ←"),

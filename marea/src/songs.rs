@@ -2,17 +2,19 @@
 
 mod edit;
 
-use edit::{Carried, Draft, songs_of};
+pub use edit::Carried;
+use edit::{Draft, songs_of};
 use gpui::{
     AnyElement, Context, Entity, EventEmitter, FocusHandle, FontWeight, Hsla, MouseButton,
     MouseDownEvent, RenderImage, Role, ScrollStrategy, SharedString, Task, UniformListScrollHandle,
-    Window, canvas, div, prelude::*, px, uniform_list,
+    WeakEntity, Window, canvas, div, prelude::*, px, uniform_list,
 };
 use lru::LruCache;
 use std::{collections::HashMap, num::NonZeroUsize, ops::Range, rc::Rc, sync::Arc, time::Duration};
 use tokio::sync::Notify;
 
 use crate::{
+    app::Marea,
     covers::{self, Picture},
     draw::{self, Icon},
     field::{Field, Typed},
@@ -28,11 +30,13 @@ use crate::{
     sea::{self, BAND},
     search_data,
     song::Song,
-    views::{DISPLAY, SIDE, Shown, at, clock, column_width, icon_button, roomy},
+    views::{ASIDE, DISPLAY, MENU, SIDE, Shown, artists, at, clock, icon_button, link_to, roomy},
     wave,
 };
 
 const ROW: f32 = 62.0;
+/// The queue's are lower: it is there to be looked over.
+const LOW: f32 = 52.0;
 /// Small pictures and silhouettes kept for rows out of sight.
 const KEPT: NonZeroUsize = NonZeroUsize::new(300).unwrap();
 /// While the list flies past, only the rows where it stops are worth fetching.
@@ -182,6 +186,9 @@ pub struct Songs {
     pub shown: Shown,
     /// How much of the current song's silhouette is inked, in fortieths.
     pub played: u32,
+    /// It is the queue, beside or over whatever else is shown, and leads nowhere else.
+    pinned: bool,
+    marea: WeakEntity<Marea>,
     swell: Option<Rc<Swell>>,
     page: Page,
     /// The pages behind this one, which are gone back to.
@@ -202,6 +209,8 @@ pub struct Songs {
     /// Between which rows a song would be dropped, how far down the list it is held and how
     /// high the list is.
     gap: Option<usize>,
+    /// The song held comes from another list.
+    guest: bool,
     held: (f32, f32),
     pulling: Option<Task<()>>,
 }
@@ -211,7 +220,9 @@ impl EventEmitter<Ask> for Songs {}
 impl Songs {
     pub fn new(
         shown: Shown,
+        pinned: bool,
         home: FocusHandle,
+        marea: WeakEntity<Marea>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -233,11 +244,17 @@ impl Songs {
             Typed::Leave => this.back(window, cx),
         })
         .detach();
-        let mut page = Page::new(0, Door::favourites());
-        page.loading = true;
+        // Its number tells its songs from those of any other page.
+        let mut page = match pinned {
+            true => Page::new(u64::MAX, Door::queue()),
+            false => Page::new(0, Door::favourites()),
+        };
+        page.loading = !pinned;
         Self {
             shown,
             played: 0,
+            pinned,
+            marea,
             swell: None,
             page,
             past: Vec::new(),
@@ -251,6 +268,7 @@ impl Songs {
             settling: None,
             drafts: HashMap::new(),
             gap: None,
+            guest: false,
             held: (0.0, 0.0),
             pulling: None,
         }
@@ -269,9 +287,13 @@ impl Songs {
     /// Forgets everything of an account.
     pub fn sign_out(&mut self, cx: &mut Context<Self>) {
         self.swell = None;
-        self.pages += 1;
-        self.page = Page::new(self.pages, Door::favourites());
-        self.page.loading = true;
+        if self.pinned {
+            self.page.rows.clear();
+        } else {
+            self.pages += 1;
+            self.page = Page::new(self.pages, Door::favourites());
+            self.page.loading = true;
+        }
         self.past.clear();
         self.favourite = None;
         self.drafts.clear();
@@ -314,6 +336,30 @@ impl Songs {
     pub fn learn(&mut self, song: u64, wave: Wave, cx: &mut Context<Self>) {
         self.waves.put(song, Some(wave));
         cx.notify();
+    }
+
+    /// The page that is open.
+    pub fn here(&self) -> &List {
+        &self.page.door.to
+    }
+
+    fn tall(&self) -> f32 {
+        if self.pinned { LOW } else { ROW }
+    }
+
+    /// How wide the list is.
+    fn across(&self) -> f32 {
+        match self.pinned {
+            true => ASIDE,
+            false => self.shown.room - self.left() - SIDE,
+        }
+    }
+
+    fn left(&self) -> f32 {
+        match roomy(self.shown.w) {
+            true => SIDE + MENU + 28.0,
+            false => SIDE - 16.0,
+        }
     }
 
     // ---- From page to page ---------------------------------------------------------
@@ -635,18 +681,8 @@ impl Songs {
                 Subject::song(&song.info, place)
             }
             Some(Row::Door(door)) if door.to.link().is_some() => {
-                let own = self.swell.as_ref().and_then(|swell| {
-                    let mut all = swell.library.own_playlists().into_iter();
-                    all.find(|p| door.to == List::Playlist(p.uuid.clone()))
-                });
-                Subject {
-                    title: door.title.clone(),
-                    songs: Load::Of(door.to.clone()),
-                    door: Some(door.clone()),
-                    place: None,
-                    own,
-                    playing: false,
-                }
+                let Some(swell) = &self.swell else { return };
+                Subject::door(door, swell)
             }
             _ => return,
         };
@@ -802,9 +838,10 @@ impl Songs {
         };
         let text = self.shown.inks.text.color();
         let of_album = matches!(self.page.door.to, List::Album(_));
+        let (tall, sign) = (self.tall(), self.tall() - 18.0);
         let square = || {
             div()
-                .size(px(44.0))
+                .size(px(sign))
                 .flex_none()
                 .flex()
                 .items_center()
@@ -827,7 +864,7 @@ impl Songs {
                         .child(number)
                         .into_any_element()
                 } else {
-                    self.worn(song.picture(), false, 44.0).into_any_element()
+                    self.worn(song.picture(), false, sign).into_any_element()
                 };
                 (sign, song.title.clone(), song.artists.clone())
             }
@@ -845,7 +882,7 @@ impl Songs {
                         patch.child(shape.size(px(22.0))).into_any_element()
                     }
                     None => {
-                        let sign = self.worn(door.picture.clone(), round, 44.0);
+                        let sign = self.worn(door.picture.clone(), round, sign);
                         sign.into_any_element()
                     }
                 };
@@ -876,7 +913,7 @@ impl Songs {
         let song = row.song();
         let wave = song.and_then(|s| self.waves.get(&s.id).cloned().flatten());
         let last = song.map(|s| clock(s.seconds));
-        let w = self.shown.w;
+        let across = self.across();
         let (on, off) = (text, text.opacity(if current { 0.3 } else { 0.2 }));
         let played = if current {
             self.played as f32 / 40.0
@@ -885,6 +922,19 @@ impl Songs {
         };
         let movable = self.movable().contains(&i);
         let mut tools = Vec::new();
+        if let (Some(song), Some(swell)) = (song.filter(|_| !self.pinned), &self.swell) {
+            let item = library::Item::Track(song.id);
+            let (liked, swell) = (swell.is_liked(&item), swell.clone());
+            let words = match liked {
+                true => tr("Remove from Favourites"),
+                false => tr("Add to Favourites"),
+            };
+            let like = move |_: &gpui::ClickEvent, _: &mut Window, cx: &mut gpui::App| {
+                cx.stop_propagation();
+                swell.like(item.clone());
+            };
+            tools.push(icon_button(words, Icon::Heart(liked), 36.0, text).on_click(like));
+        }
         if let Some(song) = song.filter(|_| movable) {
             let (id, words) = (
                 song.id,
@@ -907,7 +957,32 @@ impl Songs {
             tools.push(icon_button(tr("More…"), Icon::More, 36.0, text).on_click(open));
         }
         let sky = self.shown.inks.sky.color();
-        let carried = song.filter(|_| movable).map(|song| self.carried(i, song));
+        // To another place, to the queue or to a playlist in the menu.
+        let carried = song.filter(|_| available).map(|song| self.carried(i, song));
+        // In the queue a press plays: its rows are too small to be links too.
+        let words = match song {
+            Some(song) if !self.pinned => artists(song, &self.marea),
+            _ => more.clone().into_any_element(),
+        };
+        // An album says once what it is called.
+        let album = song
+            .filter(|_| !of_album && across > 760.0)
+            .and_then(|song| Door::album_of(&song.info))
+            .map(|door| {
+                div().w(px(across * 0.22)).flex_none().flex().child(
+                    link_to(door.clone(), &self.marea)
+                        .min_w_0()
+                        .truncate()
+                        .text_size(px(14.0))
+                        .line_height(px(20.0))
+                        .opacity(0.8)
+                        .child(door.title),
+                )
+            });
+        let (large, small) = match self.pinned {
+            true => (15.0, 13.0),
+            false => (17.0, 14.0),
+        };
         div()
             .id(i)
             .group("row")
@@ -929,8 +1004,9 @@ impl Songs {
             .items_center()
             .gap_4()
             .w_full()
-            .h(px(ROW))
-            .px_4()
+            .h(px(tall))
+            .px(px(if self.pinned { 8.0 } else { 16.0 }))
+            .rounded_md()
             .when(available, |row| {
                 row.cursor_pointer().hover(|r| r.bg(text.opacity(0.08)))
             })
@@ -944,26 +1020,27 @@ impl Songs {
                     .child(
                         div()
                             .truncate()
-                            .text_size(px(17.0))
-                            .line_height(px(24.0))
+                            .text_size(px(large))
+                            .line_height(px(large + 6.0))
                             .font_weight(FontWeight::BOLD)
                             .when(current, |t| {
                                 t.font_family(DISPLAY).font_weight(FontWeight::NORMAL)
                             })
                             .child(title),
                     )
-                    .when(!more.is_empty(), |words| {
-                        words.child(
+                    .when(!more.is_empty(), |both| {
+                        both.child(
                             div()
                                 .truncate()
-                                .text_size(px(14.0))
-                                .line_height(px(20.0))
+                                .text_size(px(small))
+                                .line_height(px(small + 5.0))
                                 .opacity(0.8)
-                                .child(more),
+                                .child(words),
                         )
                     }),
             )
-            .when(w > 720.0 && song.is_some(), |row| {
+            .children(album)
+            .when(across > 560.0 && song.is_some(), |row| {
                 let shape = canvas(
                     |_, _, _| {},
                     move |b, _, window, _| {
@@ -973,7 +1050,7 @@ impl Songs {
                     },
                 );
                 let shape = div()
-                    .w(px((w * 0.13).min(190.0)))
+                    .w(px((across * 0.17).min(190.0)))
                     .h(px(30.0))
                     .flex_none()
                     .child(shape.size_full());
@@ -996,7 +1073,7 @@ impl Songs {
                     div()
                         .absolute()
                         .right(px(8.0))
-                        .top(px((ROW - 40.0) / 2.0))
+                        .top(px((tall - 40.0) / 2.0))
                         .p(px(2.0))
                         .flex()
                         .rounded_full()
@@ -1064,7 +1141,7 @@ impl Songs {
     // ---- The page's own name -----------------------------------------------------------
 
     /// What the page is about: its name, which opens the other lists, or what is searched.
-    fn name(&mut self, size: f32, lines: usize, cx: &mut Context<Self>) -> AnyElement {
+    fn name(&mut self, size: f32, cx: &mut Context<Self>) -> AnyElement {
         let text = self.shown.inks.text.color();
         let Door {
             to,
@@ -1100,15 +1177,11 @@ impl Songs {
                 .children(found.map(|found| found.font_family(crate::views::TEXT)))
                 .into_any_element();
         }
-        // A long name gets smaller letters and more lines instead of losing its end.
-        let whole = lines > 1;
-        let tight = roomy(self.shown.w) && low(self.shown.h);
-        let (size, lines) = match title.chars().count() {
-            40.. if whole => (size * 0.56, 4),
-            17.. if whole => (size * 0.74, 3),
-            17.. => (size * 0.72, 2),
-            10.. if tight => (size * 0.72, 2),
-            _ => (size, lines),
+        // A long name gets smaller letters and another line instead of losing its end.
+        let room = (self.across() - 260.0) / size;
+        let (size, lines) = match title.chars().count() as f32 {
+            n if n * 0.7 > room => (size * 0.72, 2),
+            _ => (size, 1),
         };
         let about = matches!(
             to,
@@ -1136,13 +1209,21 @@ impl Songs {
                 .opacity(0.85)
                 .child(words)
         };
-        let opens = to != List::Collection;
-        // A low window needs all of the narrow column for the words.
-        let sign = picture.filter(|_| !tight && (about || matches!(to, List::Playlist(_))));
+        // The menu beside the list says the same.
+        let opens = to != List::Collection && !roomy(self.shown.w);
+        let sign = picture.filter(|_| about || matches!(to, List::Playlist(_)));
         let sign = sign.map(|picture| {
             self.fetch_picture(picture.clone(), cx);
             self.worn(Some(picture), matches!(to, List::Artist(_)), 64.0)
         });
+        let mut words = Vec::new();
+        if about && !more.is_empty() {
+            words.push(more.to_string());
+        }
+        if listed && (self.page.songs > 0 || !about) && (!about || roomy(self.shown.w)) {
+            let songs = tracks(self.page.songs);
+            words.push(tracks_and_time(&songs, self.page.minutes).to_string());
+        }
         div()
             .id("list")
             .rounded_sm()
@@ -1169,19 +1250,14 @@ impl Songs {
                         div()
                             .font_family(DISPLAY)
                             .text_size(px(size))
-                            .line_height(gpui::relative(1.12))
+                            .line_height(gpui::relative(1.24))
                             .line_clamp(lines)
                             .text_ellipsis()
                             .child(title),
                     )
-                    .when(about && !more.is_empty(), |name| name.child(detail(more)))
-                    .when(
-                        listed && (self.page.songs > 0 || !about) && (whole || !about),
-                        |name| {
-                            let songs = tracks(self.page.songs);
-                            name.child(detail(tracks_and_time(&songs, self.page.minutes)))
-                        },
-                    ),
+                    .when(!words.is_empty(), |name| {
+                        name.child(detail(words.join(", ").into()))
+                    }),
             )
             .when(opens, |name| {
                 name.child(
@@ -1225,7 +1301,7 @@ impl Songs {
                     .on_click(cx.listener(|this, _, _, cx| this.play(false, cx)))
                     .into_any_element(),
             );
-            if self.shown.w > 700.0 {
+            if self.across() > 480.0 {
                 all.push(
                     icon_button(tr("Shuffle"), Icon::Shuffle(false), 40.0, text)
                         .on_click(cx.listener(|this, _, _, cx| this.play(true, cx)))
@@ -1256,13 +1332,6 @@ impl Songs {
         let Some(swell) = &self.swell else {
             return all;
         };
-        if *to == List::Queue && self.page.rows.len() > 1 {
-            all.push(
-                icon_button(tr("Clear Queue"), Icon::Cross, 40.0, text)
-                    .on_click(cx.listener(|this, _, _, _| this.clear_queue()))
-                    .into_any_element(),
-            );
-        }
         let more =
             icon_button(tr("More Options"), Icon::More, 40.0, text)
                 .on_click(cx.listener(|this, e: &gpui::ClickEvent, _, cx| {
@@ -1270,7 +1339,7 @@ impl Songs {
                 }))
                 .into_any_element();
         let Some(item) = to.item() else {
-            if self.page.songs > 0 && matches!(to, List::Favourites | List::Queue) {
+            if self.page.songs > 0 && *to == List::Favourites {
                 all.push(more);
             }
             return all;
@@ -1300,12 +1369,12 @@ impl Songs {
 }
 
 /// What stands for a page without a picture.
-fn icon_of(to: &List) -> Option<Icon> {
+pub fn icon_of(to: &List) -> Option<Icon> {
     Some(match to {
         List::Home => Icon::Home,
         List::Explore | List::Page(_) => Icon::Compass,
         List::History => Icon::Clock,
-        List::Queue => Icon::Menu,
+        List::Queue => Icon::Queue,
         List::Albums => Icon::Disc,
         List::Artists => Icon::Person,
         List::Mixes | List::Mix(_) => Icon::Waves,
@@ -1323,71 +1392,72 @@ fn tracks_and_time(tracks: &str, minutes: u32) -> SharedString {
 
 impl Render for Songs {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let Shown { w, h, presence, .. } = self.shown;
-        let column = column_width(w, h);
-        let (left, top) = if roomy(w) {
-            (SIDE + column + 56.0, 92.0)
-        } else {
-            (SIDE - 16.0, 158.0)
-        };
+        let Shown {
+            w, room, presence, ..
+        } = self.shown;
+        let (left, top) = (self.left(), if self.pinned { 60.0 } else { 158.0 });
         let rows = cx.processor(|this: &mut Self, rows: Range<usize>, _, cx| {
             this.look(rows.clone(), cx);
             rows.map(|i| this.row(i, cx)).collect::<Vec<_>>()
         });
         let quiet = self.page.quiet();
         let (ink, held) = (self.shown.inks.text.color(), cx.has_active_drag());
-        let gap = (self.gap.filter(|_| held)).map(|gap| self.scrolled() + gap as f32 * ROW);
+        let gap = (self.gap.filter(|_| held)).map(|gap| self.scrolled() + gap as f32 * self.tall());
+        let list = div()
+            .id("list-of-songs")
+            .role(Role::List)
+            .on_drag_move(
+                cx.listener(|this, e: &gpui::DragMoveEvent<Carried>, _, cx| {
+                    if e.bounds.contains(&e.event.position) {
+                        let y = (e.event.position.y - e.bounds.top()).as_f32();
+                        let (page, h) = (e.drag(cx).page(), e.bounds.size.height.as_f32());
+                        this.carry(page, y, h, cx);
+                    } else if this.gap.take().is_some() {
+                        cx.notify();
+                    }
+                }),
+            )
+            .on_drop(cx.listener(|this, carried: &Carried, _, cx| {
+                this.dropped(carried, cx);
+            }))
+            .child(
+                uniform_list("songs", self.page.rows.len(), rows)
+                    .track_scroll(&self.page.scroll)
+                    .size_full(),
+            )
+            .children(gap.map(|y| {
+                at(16.0, y - 5.0).right(px(16.0)).h(px(10.0)).child(
+                    canvas(
+                        |_, _, _| {},
+                        move |b, _, window, _| draw::paint_underline(b, ink, window),
+                    )
+                    .size_full(),
+                )
+            }));
+        if self.pinned {
+            return self.card(list, quiet, cx);
+        }
         let (back, buttons) = (self.back_button(cx), self.buttons(cx));
+        let end = w - room + SIDE;
         div()
             .size_full()
             .opacity(presence)
             .child(
-                at(left, top)
-                    .id("list-of-songs")
-                    .role(Role::List)
-                    .right(px(SIDE - 16.0))
-                    .bottom(px(BAND + 98.0))
-                    .on_drag_move(
-                        cx.listener(|this, e: &gpui::DragMoveEvent<Carried>, _, cx| {
-                            let y = (e.event.position.y - e.bounds.top()).as_f32();
-                            this.carry(y, e.bounds.size.height.as_f32(), cx);
-                        }),
-                    )
-                    .on_drop(cx.listener(|this, carried: &Carried, _, cx| {
-                        this.dropped(carried, cx);
-                    }))
-                    .child(
-                        uniform_list("songs", self.page.rows.len(), rows)
-                            .track_scroll(&self.page.scroll)
-                            .size_full(),
-                    )
-                    .children(gap.map(|y| {
-                        at(16.0, y - 5.0).right(px(16.0)).h(px(10.0)).child(
-                            canvas(
-                                |_, _, _| {},
-                                move |b, _, window, _| draw::paint_underline(b, ink, window),
-                            )
-                            .size_full(),
-                        )
-                    })),
+                list.absolute()
+                    .left(px(left))
+                    .top(px(top))
+                    .right(px(end - 16.0))
+                    .bottom(px(BAND + 98.0)),
             )
             .children(quiet.map(|words| {
                 at(left + 16.0, top + 16.0)
-                    .right(px(SIDE))
+                    .right(px(end))
                     .text_size(px(17.0))
                     .child(words)
             }))
-            .child(if roomy(w) {
-                let size = (column * 0.1).clamp(20.0, 34.0);
-                // A low window has room for one line of the name.
-                let lines = if low(h) { 1 } else { 2 };
-                at(SIDE - 8.0, 100.0 + column + 14.0)
-                    .w(px(column + 32.0))
-                    .child(div().px_2().child(self.name(size, lines, cx)))
-                    .child(div().mt_1().flex().gap_1().children(back).children(buttons))
-            } else {
-                at(SIDE - 8.0, 84.0)
-                    .right(px(SIDE - 8.0))
+            .child(
+                at(left + 8.0, 84.0)
+                    .right(px(end - 8.0))
                     .h(px(70.0))
                     .flex()
                     .items_center()
@@ -1398,16 +1468,97 @@ impl Render for Songs {
                             .flex_1()
                             .min_w_0()
                             .px_2()
-                            .child(self.name(24.0, 1, cx)),
+                            .child(self.name(if roomy(w) { 30.0 } else { 24.0 }, cx)),
                     )
-                    .children(buttons)
-            })
+                    .children(buttons),
+            )
+            .into_any_element()
     }
 }
 
-/// Whether there is little height under the sun.
-fn low(h: f32) -> bool {
-    h <= 700.0
+impl Songs {
+    /// The queue: what plays, what comes next, and where it all comes from.
+    fn card(
+        &self,
+        list: gpui::Stateful<gpui::Div>,
+        quiet: Option<SharedString>,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let Shown {
+            w, presence, inks, ..
+        } = self.shown.clone();
+        let text = inks.text.color();
+        let source = (self.swell.as_ref())
+            .and_then(|swell| swell.playback.source())
+            .map(|source| tr("Playing from {source}").replace("{source}", &source.title));
+        let clears = self.page.rows.len() > 1;
+        let marea = self.marea.clone();
+        at(0.0, 84.0)
+            .left_auto()
+            .right(px(24.0))
+            .w(px(ASIDE.min(w - 32.0)))
+            .when(w < ASIDE + 48.0, |card| card.right(px(16.0)))
+            .bottom(px(BAND + 92.0))
+            .flex()
+            .flex_col()
+            .gap_2()
+            .p_3()
+            .rounded_lg()
+            .shadow_lg()
+            .occlude()
+            // The wheel is not for the lyrics behind it.
+            .on_scroll(|_, _, cx| cx.stop_propagation())
+            .opacity(presence)
+            .bg(inks.sky.color())
+            .text_color(text)
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_1()
+                    .pl_2()
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .child(
+                                div()
+                                    .font_family(DISPLAY)
+                                    .text_size(px(20.0))
+                                    .line_height(px(26.0))
+                                    .child(tr("Queue")),
+                            )
+                            .children(source.map(|source| {
+                                div()
+                                    .truncate()
+                                    .text_size(px(13.0))
+                                    .line_height(px(18.0))
+                                    .opacity(0.85)
+                                    .child(source)
+                            })),
+                    )
+                    .when(clears, |head| {
+                        head.child(
+                            icon_button(tr("Clear Queue"), Icon::Bin, 36.0, text)
+                                .on_click(cx.listener(|this, _, _, _| this.clear_queue())),
+                        )
+                    })
+                    .child(icon_button(tr("Close"), Icon::Cross, 36.0, text).on_click(
+                        move |_, window, cx| {
+                            let _ = marea.update(cx, |m, cx| m.queue(window, cx));
+                        },
+                    )),
+            )
+            .child(
+                div()
+                    .relative()
+                    .flex_1()
+                    .min_h_0()
+                    .child(list.size_full())
+                    .children(quiet.map(|words| at(8.0, 8.0).text_size(px(15.0)).child(words))),
+            )
+            .into_any_element()
+    }
 }
 
 #[cfg(test)]

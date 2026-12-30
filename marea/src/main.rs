@@ -66,6 +66,7 @@ mod player;
 mod playlists;
 mod scene;
 mod sea;
+mod side;
 mod song;
 mod songs;
 mod video;
