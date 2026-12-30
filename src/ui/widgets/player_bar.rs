@@ -9,6 +9,7 @@ use std::cell::Cell;
 use std::rc::{Rc, Weak};
 
 use adw::prelude::*;
+use gtk::glib;
 
 use super::super::context::{Ctx, PanelTab};
 use super::np_common::{
@@ -20,6 +21,71 @@ use crate::i18n::tr;
 use crate::playback::Event;
 
 const COVER_SIZE: i32 = 56;
+/// The most width the title and artists ask for. The start gets at least
+/// as much room as the end, so they are usually given more.
+const TEXT_WIDTH: i32 = 200;
+
+mod imp {
+    use gtk::glib;
+    use gtk::prelude::*;
+    use gtk::subclass::prelude::*;
+
+    #[derive(Default)]
+    pub struct CappedBin;
+
+    #[glib::object_subclass]
+    impl ObjectSubclass for CappedBin {
+        const NAME: &'static str = "SwellCappedBin";
+        type Type = super::CappedBin;
+        type ParentType = gtk::Widget;
+    }
+
+    impl ObjectImpl for CappedBin {
+        fn dispose(&self) {
+            while let Some(child) = self.obj().first_child() {
+                child.unparent();
+            }
+        }
+    }
+
+    impl WidgetImpl for CappedBin {
+        fn measure(&self, orientation: gtk::Orientation, for_size: i32) -> (i32, i32, i32, i32) {
+            let Some(child) = self.obj().first_child() else {
+                return (0, 0, -1, -1);
+            };
+            let (min, natural, _, _) = child.measure(orientation, for_size);
+            let natural = match orientation {
+                gtk::Orientation::Horizontal => natural.min(super::TEXT_WIDTH).max(min),
+                _ => natural,
+            };
+            (min, natural, -1, -1)
+        }
+
+        fn size_allocate(&self, width: i32, height: i32, baseline: i32) {
+            if let Some(child) = self.obj().first_child() {
+                child.allocate(width, height, baseline, None);
+            }
+        }
+    }
+}
+
+glib::wrapper! {
+    /// Holds the title and artists: asks for at most [`TEXT_WIDTH`] but
+    /// fills whatever it is given. The centre box serves the start's
+    /// natural width before it expands the centre, so a long title would
+    /// otherwise push the transport aside and shrink the seek bar.
+    pub struct CappedBin(ObjectSubclass<imp::CappedBin>)
+        @extends gtk::Widget,
+        @implements gtk::Accessible, gtk::Buildable, gtk::ConstraintTarget;
+}
+
+impl CappedBin {
+    fn new(child: &impl IsA<gtk::Widget>) -> Self {
+        let bin: Self = glib::Object::builder().property("hexpand", true).build();
+        child.set_parent(&bin);
+        bin
+    }
+}
 
 pub struct PlayerBar {
     pub widget: gtk::Widget,
@@ -63,10 +129,10 @@ impl PlayerBar {
         let text = gtk::Box::builder()
             .orientation(gtk::Orientation::Vertical)
             .valign(gtk::Align::Center)
-            .hexpand(true)
             .build();
         text.append(&title_row);
         text.append(&artists);
+        let text = CappedBin::new(&text);
         let heart = Heart::new(ctx);
         let start = gtk::Box::builder().spacing(12).width_request(240).build();
         start.append(&cover_button);
