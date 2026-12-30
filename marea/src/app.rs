@@ -1528,6 +1528,8 @@ impl Render for Marea {
             root = root.child(
                 at(0.0, base - 62.0).w_full().flex().justify_center().child(
                     div()
+                        // A press on it is not one on the wave behind.
+                        .occlude()
                         .max_w(px(w - 2.0 * SIDE))
                         .px_5()
                         .py_2()
