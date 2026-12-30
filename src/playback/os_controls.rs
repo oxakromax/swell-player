@@ -235,5 +235,8 @@ fn command(event: MediaControlEvent, track_id: u64) -> Option<Command> {
         MediaControlEvent::OpenUri(uri) => Command::OpenUri(uri),
         MediaControlEvent::Raise => Command::Raise,
         MediaControlEvent::Quit => Command::Quit,
+        MediaControlEvent::SetShuffle(shuffle) => Command::Shuffle(shuffle),
+        // The enum is non-exhaustive: ignore events added in later releases.
+        _ => return None,
     })
 }
