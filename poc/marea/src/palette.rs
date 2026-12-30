@@ -1,0 +1,248 @@
+//! Turns a cover into the five inks the whole window is printed with.
+
+use gpui::{Hsla, Rgba};
+
+/// A colour in Oklab, where mixing and distances match what the eye sees.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Ink {
+    l: f32,
+    a: f32,
+    b: f32,
+}
+
+impl Ink {
+    fn from_srgb8(px: [u8; 3]) -> Self {
+        let [r, g, b] = px.map(|c| {
+            let c = c as f32 / 255.0;
+            if c <= 0.04045 {
+                c / 12.92
+            } else {
+                ((c + 0.055) / 1.055).powf(2.4)
+            }
+        });
+        let l = (0.412_221_46 * r + 0.536_332_55 * g + 0.051_445_995 * b).cbrt();
+        let m = (0.211_903_5 * r + 0.680_699_5 * g + 0.107_396_96 * b).cbrt();
+        let s = (0.088_302_46 * r + 0.281_718_85 * g + 0.629_978_7 * b).cbrt();
+        Self {
+            l: 0.210_454_26 * l + 0.793_617_8 * m - 0.004_072_047 * s,
+            a: 1.977_998_5 * l - 2.428_592_2 * m + 0.450_593_7 * s,
+            b: 0.025_904_037 * l + 0.782_771_77 * m - 0.808_675_77 * s,
+        }
+    }
+
+    fn linear(self) -> [f32; 3] {
+        let l = (self.l + 0.396_337_78 * self.a + 0.215_803_76 * self.b).powi(3);
+        let m = (self.l - 0.105_561_35 * self.a - 0.063_854_17 * self.b).powi(3);
+        let s = (self.l - 0.089_484_18 * self.a - 1.291_485_5 * self.b).powi(3);
+        [
+            4.076_741_7 * l - 3.307_711_6 * m + 0.230_969_94 * s,
+            -1.268_438 * l + 2.609_757_4 * m - 0.341_319_38 * s,
+            -0.004_196_086_3 * l - 0.703_418_6 * m + 1.707_614_7 * s,
+        ]
+        .map(|c| c.clamp(0.0, 1.0))
+    }
+
+    pub fn color(self) -> Hsla {
+        let [r, g, b] = self.linear().map(|c| {
+            if c <= 0.003_130_8 {
+                c * 12.92
+            } else {
+                1.055 * c.powf(1.0 / 2.4) - 0.055
+            }
+        });
+        Rgba { r, g, b, a: 1.0 }.into()
+    }
+
+    pub fn mix(self, other: Self, t: f32) -> Self {
+        Self {
+            l: self.l + (other.l - self.l) * t,
+            a: self.a + (other.a - self.a) * t,
+            b: self.b + (other.b - self.b) * t,
+        }
+    }
+
+    fn chroma(self) -> f32 {
+        self.a.hypot(self.b)
+    }
+
+    fn distance(self, o: Self) -> f32 {
+        ((self.l - o.l).powi(2) + (self.a - o.a).powi(2) + (self.b - o.b).powi(2)).sqrt()
+    }
+
+    fn luminance(self) -> f32 {
+        let [r, g, b] = self.linear();
+        0.2126 * r + 0.7152 * g + 0.0722 * b
+    }
+
+    /// WCAG contrast ratio.
+    pub fn contrast(self, o: Self) -> f32 {
+        let (a, b) = (self.luminance(), o.luminance());
+        (a.max(b) + 0.05) / (a.min(b) + 0.05)
+    }
+
+    /// The same hue, made lighter or darker until it reads on `ground`.
+    fn readable_on(mut self, ground: Self, ratio: f32) -> Self {
+        let step = if ground.luminance() > 0.18 {
+            -0.02
+        } else {
+            0.02
+        };
+        for _ in 0..50 {
+            if self.contrast(ground) >= ratio {
+                break;
+            }
+            self.l = (self.l + step).clamp(0.0, 1.0);
+            self.a *= 0.97;
+            self.b *= 0.97;
+        }
+        self
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Palette {
+    /// Paper: the ground of the whole window.
+    pub sky: Ink,
+    /// Text on the sky.
+    pub text: Ink,
+    /// The body of the sea.
+    pub mid: Ink,
+    /// The nearest wave, which holds the controls.
+    pub front: Ink,
+    /// Text on the nearest wave.
+    pub foam: Ink,
+    /// What has already sounded.
+    pub accent: Ink,
+}
+
+impl Palette {
+    /// Whichever of the two text inks reads better on `ground`.
+    pub fn legible_on(&self, ground: Ink) -> Ink {
+        let foam = self.foam.contrast(ground) > self.text.contrast(ground);
+        if foam { self.foam } else { self.text }.readable_on(ground, 4.5)
+    }
+
+    /// `pixels` is RGB, already reduced to a small thumbnail.
+    pub fn from_pixels(pixels: &[[u8; 3]]) -> Self {
+        let inks: Vec<Ink> = pixels.iter().map(|p| Ink::from_srgb8(*p)).collect();
+        let clusters = cluster(&inks, 7);
+        let total = inks.len() as f32;
+
+        let pick = |score: &dyn Fn(Ink, f32) -> f32| {
+            clusters
+                .iter()
+                .map(|(ink, n)| (*ink, score(*ink, *n as f32 / total)))
+                .max_by(|a, b| a.1.total_cmp(&b.1))
+                .map(|(ink, _)| ink)
+                .unwrap_or(Ink {
+                    l: 0.9,
+                    a: 0.0,
+                    b: 0.0,
+                })
+        };
+
+        let sky = pick(&|ink, share| share * (0.55 + ink.l));
+        let front = pick(&|ink, share| (ink.l - sky.l).abs() * (0.5 + share.min(0.25)))
+            .readable_on(sky, 5.0);
+        let accent = pick(&|ink, share| {
+            let apart = ink.distance(sky).min(ink.distance(front));
+            (ink.chroma() + 0.02) * apart.min(0.3) * (0.4 + share.sqrt())
+        });
+        let mid = pick(&|ink, share| {
+            let apart = ink
+                .distance(sky)
+                .min(ink.distance(front))
+                .min(ink.distance(accent) * 1.4);
+            apart.min(0.25) * (0.3 + share.sqrt())
+        });
+        Self {
+            sky,
+            text: front.readable_on(sky, 7.0),
+            mid,
+            front,
+            foam: sky.readable_on(front, 7.0),
+            accent: accent.readable_on(front, 2.4),
+        }
+    }
+}
+
+fn cluster(inks: &[Ink], k: usize) -> Vec<(Ink, usize)> {
+    let Some(first) = inks.first() else {
+        return Vec::new();
+    };
+    // Farthest-point seeding: deterministic, and keeps small vivid areas.
+    let mut centres = vec![*first];
+    while centres.len() < k {
+        let nearest = |i: &Ink| {
+            centres
+                .iter()
+                .map(|c| c.distance(*i))
+                .fold(f32::MAX, f32::min)
+        };
+        let far = inks
+            .iter()
+            .copied()
+            .max_by(|a, b| nearest(a).total_cmp(&nearest(b)));
+        centres.extend(far);
+    }
+    let mut counts = vec![0; k];
+    for _ in 0..10 {
+        let mut sums = vec![(0.0, 0.0, 0.0, 0usize); k];
+        for ink in inks {
+            let at = (0..k)
+                .min_by(|a, b| {
+                    centres[*a]
+                        .distance(*ink)
+                        .total_cmp(&centres[*b].distance(*ink))
+                })
+                .unwrap_or(0);
+            let s = &mut sums[at];
+            *s = (s.0 + ink.l, s.1 + ink.a, s.2 + ink.b, s.3 + 1);
+        }
+        for (i, (l, a, b, n)) in sums.into_iter().enumerate() {
+            counts[i] = n;
+            if n > 0 {
+                let n = n as f32;
+                centres[i] = Ink {
+                    l: l / n,
+                    a: a / n,
+                    b: b / n,
+                };
+            }
+        }
+    }
+    let floor = inks.len() / 33;
+    centres
+        .into_iter()
+        .zip(counts)
+        .filter(|(_, n)| *n > floor)
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn text_is_always_readable() {
+        // Awkward covers: one flat grey, near-black, and two close pastels.
+        let covers: [Vec<[u8; 3]>; 3] = [
+            vec![[128, 128, 128]; 400],
+            vec![[8, 8, 10]; 400],
+            (0..400)
+                .map(|i| {
+                    if i % 2 == 0 {
+                        [250, 220, 225]
+                    } else {
+                        [225, 235, 250]
+                    }
+                })
+                .collect(),
+        ];
+        for cover in covers {
+            let p = Palette::from_pixels(&cover);
+            assert!(p.text.contrast(p.sky) >= 4.5, "{p:?}");
+            assert!(p.foam.contrast(p.front) >= 4.5, "{p:?}");
+        }
+    }
+}
