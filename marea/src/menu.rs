@@ -15,6 +15,7 @@ use crate::{
     library::Item,
     lists::{self, Door, List},
     model::TrackInfo,
+    panel::Topic,
     player::Swell,
     playlists::About,
     runtime,
@@ -55,6 +56,8 @@ pub struct Subject {
     pub place: Option<Place>,
     /// The user's own playlist, if it is one.
     pub own: Option<Playlist>,
+    /// It is the song that plays.
+    pub playing: bool,
 }
 
 impl Subject {
@@ -65,6 +68,7 @@ impl Subject {
             door: None,
             place,
             own: None,
+            playing: false,
         }
     }
 
@@ -80,15 +84,22 @@ impl Subject {
 pub enum Ask {
     Menu(Box<Subject>, Point<Pixels>),
     NewPlaylist,
+    /// Whatever else there is, in the middle or where it was asked for.
+    Panel(Topic, Option<Point<Pixels>>),
 }
 
 #[derive(Clone, Debug)]
 enum Act {
-    Queue { next: bool },
+    Queue {
+        next: bool,
+    },
     ToPlaylist,
     Open(Door),
     Like(Item),
     Copy(String),
+    /// More to read about it, or to set.
+    Panel(Topic),
+    Block(u64, SharedString),
     Move(usize),
     Remove,
     Edit,
@@ -194,7 +205,7 @@ impl Menu {
                 this.subject = Some(*subject);
                 window.focus(&this.focus, cx);
             }
-            Ask::NewPlaylist => this.form(None, window, cx),
+            Ask::NewPlaylist | Ask::Panel(..) => this.form(None, window, cx),
         }
         this
     }
@@ -250,6 +261,17 @@ impl Menu {
                 let _ = self
                     .marea
                     .update(cx, |marea, cx| marea.open(door, window, cx));
+            }
+            Act::Panel(topic) => {
+                let at = (topic == Topic::Sleep).then_some(self.at);
+                let _ = self.marea.update(cx, |marea, cx| {
+                    marea.ask_for(Ask::Panel(topic, at), window, cx)
+                });
+                return;
+            }
+            Act::Block(artist, name) => {
+                cx.spawn(async move |_, _| swell.block(artist, name.to_string(), true).await)
+                    .detach();
             }
             Act::Like(item) => swell.like(item),
             Act::Copy(link) => {
@@ -781,7 +803,7 @@ fn groups(subject: &Subject, liked: impl Fn(&Item) -> Option<bool>) -> [Group; 5
     let song = subject.one();
     let none = match &subject.songs {
         Load::Here(songs) => songs.is_empty(),
-        Load::Of(list) => !matches!(list, List::Album(_) | List::Playlist(_)),
+        Load::Of(list) => !matches!(list, List::Album(_) | List::Playlist(_) | List::Mix(_)),
     };
     if !none {
         listen.push((tr("Play Next").into(), Act::Queue { next: true }));
@@ -831,7 +853,17 @@ fn groups(subject: &Subject, liked: impl Fn(&Item) -> Option<bool>) -> [Group; 5
             };
             go.push((words, Act::Open(door)));
         }
-        go.push((tr("Copy Link").into(), Act::Copy(song.share_url())));
+        let radio = Door::radio(List::TrackRadio(song.id), &song.title);
+        go.push((tr("Track Radio").into(), Act::Open(radio)));
+        own.push((
+            tr("Credits").into(),
+            Act::Panel(Topic::TrackCredits(song.id)),
+        ));
+        if subject.playing {
+            own.push((tr("Audio Format").into(), Act::Panel(Topic::Format)));
+            own.push((tr("Sleep Timer").into(), Act::Panel(Topic::Sleep)));
+        }
+        own.push((tr("Copy Link").into(), Act::Copy(song.share_url())));
     }
     if let Some(playlist) = &subject.own {
         own.push((tr("Edit Details…").into(), Act::Edit));
@@ -841,6 +873,19 @@ fn groups(subject: &Subject, liked: impl Fn(&Item) -> Option<bool>) -> [Group; 5
         };
         own.push((words.into(), Act::Publish(!playlist.public_playlist)));
         last.push((tr("Delete Playlist…").into(), Act::Delete));
+    }
+    match subject.door.as_ref().map(|door| (&door.to, &door.title)) {
+        Some((List::Album(id), _)) => {
+            own.push((tr("Credits").into(), Act::Panel(Topic::AlbumCredits(*id))));
+            own.push((tr("Review").into(), Act::Panel(Topic::Review(*id))));
+        }
+        Some((List::Artist(id), name)) => {
+            let radio = Door::radio(List::ArtistRadio(*id), name);
+            go.push((tr("Artist Radio").into(), Act::Open(radio)));
+            own.push((tr("Biography").into(), Act::Panel(Topic::Biography(*id))));
+            last.push((tr("Block Artist").into(), Act::Block(*id, name.clone())));
+        }
+        _ => {}
     }
     if let Some(link) = subject.door.as_ref().and_then(|door| door.to.link()) {
         own.push((tr("Copy Link").into(), Act::Copy(link)));
@@ -916,6 +961,7 @@ mod tests {
             door: Some(Door::new(list, "x")),
             place: None,
             own: None,
+            playing: false,
         };
         let deletes = |s: &Subject| acts(s).iter().any(|act| matches!(act, Act::Delete));
         assert!(!deletes(&subject));

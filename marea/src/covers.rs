@@ -1,6 +1,7 @@
 //! Pictures and animated covers from TIDAL, kept in the same folder as Swell keeps its own.
 
 use anyhow::{Context, Result, ensure};
+use sha2::{Digest, Sha256};
 use std::{
     path::{Path, PathBuf},
     sync::{
@@ -24,22 +25,45 @@ pub enum Picture {
     Cover(String),
     Artist(String),
     Playlist(String),
+    /// A whole address: mixes keep their pictures somewhere else.
+    Url(String),
 }
 
 impl Picture {
-    fn id(&self) -> &str {
-        match self {
-            Self::Cover(id) | Self::Artist(id) | Self::Playlist(id) => id,
-        }
+    /// The name of its file and its address. Both are made from what TIDAL sends, so nothing
+    /// but its ids and its own hosts passes.
+    fn place(&self, size: u32) -> Result<(String, String)> {
+        let (kind, id) = match self {
+            Self::Cover(id) => ("", id),
+            Self::Artist(id) => ("artist-", id),
+            Self::Playlist(id) => ("playlist-", id),
+            Self::Url(url) => {
+                ensure!(is_tidals(url), "not an address of TIDAL's");
+                let digest = Sha256::digest(url.as_bytes());
+                let name: String = digest[..16].iter().map(|b| format!("{b:02x}")).collect();
+                return Ok((format!("url/{name}.jpg"), url.clone()));
+            }
+        };
+        check(id)?;
+        let path = id.replace('-', "/");
+        Ok((
+            format!("{kind}{size}/{id}.jpg"),
+            format!("{HOST}/images/{path}/{size}x{size}.jpg"),
+        ))
     }
+}
 
-    fn file(&self, size: u32) -> String {
-        match self {
-            Self::Cover(id) => format!("{size}/{id}.jpg"),
-            Self::Artist(id) => format!("artist-{size}/{id}.jpg"),
-            Self::Playlist(id) => format!("playlist-{size}/{id}.jpg"),
-        }
-    }
+fn is_tidals(url: &str) -> bool {
+    let Ok(url) = url::Url::parse(url) else {
+        return false;
+    };
+    let host = url.host_str().unwrap_or_default();
+    url.scheme() == "https"
+        && url.port().is_none()
+        && ["tidal.com", "tidalhifi.com"].iter().any(|own| {
+            host.strip_suffix(own)
+                .is_some_and(|sub| sub.is_empty() || sub.ends_with('.'))
+        })
 }
 
 fn folder() -> PathBuf {
@@ -62,14 +86,13 @@ fn check(id: &str) -> Result<()> {
 /// A picture `size` wide: 160, 320, 640, or 1280 for covers.
 pub async fn picture(picture: &Picture, size: u32) -> Result<Vec<u8>> {
     static TURN: Semaphore = Semaphore::const_new(AT_ONCE);
-    check(picture.id())?;
-    let path = folder().join(picture.file(size));
+    let (file, url) = picture.place(size)?;
+    let path = folder().join(file);
     let _turn = TURN.acquire().await?;
     if let Ok(bytes) = tokio::fs::read(&path).await {
         return Ok(bytes);
     }
-    let id = picture.id().replace('-', "/");
-    let bytes = download(&format!("{HOST}/images/{id}/{size}x{size}.jpg"), 15).await?;
+    let bytes = download(&url, 15).await?;
     ensure!(image::guess_format(&bytes).is_ok(), "not a picture");
     if let Err(err) = store(&path, &bytes).await {
         log::debug!("could not keep a cover: {err:#}");
@@ -161,6 +184,25 @@ pub fn prune_disk_cache(max_bytes: u64, max_age: Duration) -> std::io::Result<()
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_tidals_addresses_are_asked() {
+        for url in [
+            "https://images.tidal.com/im/im?w=320",
+            "https://tidal.com/x.jpg",
+        ] {
+            assert!(is_tidals(url), "{url}");
+        }
+        for url in [
+            "http://images.tidal.com/x",
+            "https://nottidal.com/x",
+            "https://images.tidal.com:8080/x",
+            "https://tidal.com.evil.org/x",
+            "file:///etc/passwd",
+        ] {
+            assert!(!is_tidals(url), "{url}");
+        }
+    }
 
     #[test]
     fn only_ids_become_file_names() {

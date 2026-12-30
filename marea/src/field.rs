@@ -12,6 +12,8 @@ use unicode_segmentation::UnicodeSegmentation;
 
 /// No name of anything is this long.
 const LONGEST: usize = 200;
+/// An address can be.
+const LONGEST_ADDRESS: usize = 8000;
 
 pub enum Typed {
     Changed,
@@ -24,6 +26,7 @@ pub enum Typed {
 pub struct Field {
     pub focus: FocusHandle,
     hint: SharedString,
+    longest: usize,
     text: String,
     /// What is selected; empty, it is the caret.
     selected: Range<usize>,
@@ -43,6 +46,7 @@ impl Field {
         Self {
             focus: cx.focus_handle(),
             hint: hint.into(),
+            longest: LONGEST,
             text: String::new(),
             selected: 0..0,
             backwards: false,
@@ -50,6 +54,16 @@ impl Field {
             line: None,
             start: Point::default(),
         }
+    }
+
+    /// To write a whole address in.
+    pub fn for_address(mut self) -> Self {
+        self.longest = LONGEST_ADDRESS;
+        self
+    }
+
+    pub fn hint(&mut self, hint: &'static str) {
+        self.hint = hint.into();
     }
 
     pub fn text(&self) -> &str {
@@ -119,7 +133,7 @@ impl Field {
             .chars()
             .map(|c| if c.is_control() { ' ' } else { c })
             .collect();
-        if self.text.len() - range.len() + new.len() > LONGEST {
+        if self.text.len() - range.len() + new.len() > self.longest {
             return;
         }
         self.text.replace_range(range.clone(), &new);

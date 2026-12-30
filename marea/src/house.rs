@@ -202,6 +202,12 @@ impl House {
         cx.defer(Self::quit);
     }
 
+    /// Closes the window, as its own button would.
+    pub fn close(window: &mut Window, cx: &App) {
+        Self::measure(window, cx);
+        window.remove_window();
+    }
+
     /// Remembers how large the window was left.
     fn measure(window: &Window, cx: &App) {
         let bounds = window.window_bounds();

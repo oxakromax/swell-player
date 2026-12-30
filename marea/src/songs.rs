@@ -21,6 +21,8 @@ use crate::{
     lists::{self, Arrival, Door, List, Row, tracks},
     menu::{Ask, Load, Place, Subject},
     model::TrackInfo,
+    order::{Order, Sort, filter_hint},
+    panel::Topic,
     player::Swell,
     runtime, scene,
     sea::{self, BAND},
@@ -49,6 +51,9 @@ struct Page {
     id: u64,
     door: Door,
     rows: Vec<Row>,
+    order: Order,
+    /// Every row, while only some are shown or in another order.
+    all: Option<Vec<Row>>,
     songs: usize,
     minutes: u32,
     loading: bool,
@@ -68,6 +73,8 @@ impl Page {
             loading: !door.to.is_here(),
             door,
             rows: Vec::new(),
+            order: Order::default(),
+            all: None,
             songs: 0,
             minutes: 0,
             failed: false,
@@ -76,6 +83,26 @@ impl Page {
             wanted: Arc::default(),
             scroll: UniformListScrollHandle::new(),
         }
+    }
+
+    /// Every row there is, to change them. `sift` has to follow.
+    fn all(&mut self) -> &mut Vec<Row> {
+        self.all.as_mut().unwrap_or(&mut self.rows)
+    }
+
+    /// Shows the rows that are wanted in the order they are wanted.
+    fn sift(&mut self) {
+        if self.order.is_plain() {
+            if let Some(all) = self.all.take() {
+                self.rows = all;
+            }
+        } else {
+            let all = self
+                .all
+                .get_or_insert_with(|| std::mem::take(&mut self.rows));
+            self.rows = self.order.view(all);
+        }
+        self.count();
     }
 
     fn count(&mut self) {
@@ -91,6 +118,9 @@ impl Page {
             (1.., ..) => return None,
             (_, true, _) => tr("Loading…").into(),
             (_, _, true) => to.failed().into(),
+            _ if !self.order.query().is_empty() => tr("No Matches for “{query}”")
+                .replace("{query}", self.order.query())
+                .into(),
             _ if !self.query.is_empty() => tr("No Results for “{query}”")
                 .replace("{query}", &self.query)
                 .into(),
@@ -101,7 +131,15 @@ impl Page {
     /// The songs that go on after one is played, and where it is among them.
     fn songs_from(&self, i: usize) -> (Vec<TrackInfo>, usize) {
         // On these pages each section is a list of its own.
-        let apart = matches!(self.door.to, List::Search | List::Artist(_));
+        let apart = matches!(
+            self.door.to,
+            List::Search
+                | List::Artist(_)
+                | List::Home
+                | List::Explore
+                | List::Page(_)
+                | List::History
+        );
         let is_song = |row: &Row| row.song().is_some();
         let (mut from, mut to) = (0, self.rows.len());
         if apart {
@@ -123,6 +161,14 @@ impl Page {
     }
 
     /// What "Playing from" says.
+    /// What it is written in: the search, or the filter when it is open.
+    fn typed(&self) -> Option<&str> {
+        match &self.door.to {
+            List::Search => Some(&self.query),
+            _ => self.order.filter.as_deref(),
+        }
+    }
+
     fn source(&self) -> String {
         if self.door.to == List::Search {
             tr("Search “{query}”").replace("{query}", &self.query)
@@ -172,6 +218,8 @@ impl Songs {
         let field = cx.new(|cx| Field::new(tr("Search TIDAL"), cx));
         cx.subscribe_in(&field, window, |this, _, typed, window, cx| match typed {
             Typed::Changed => this.search(false, cx),
+            Typed::Done if this.page.door.to != List::Search => window.focus(&this.home, cx),
+            Typed::Leave if this.page.door.to != List::Search => this.filter(window, cx),
             Typed::Done => {
                 let door = lists::link(this.field.read(cx).text().trim());
                 match door {
@@ -251,13 +299,15 @@ impl Songs {
         let rows = match self.page.door.to {
             List::Collection => lists::collection(swell, self.favourite.clone()),
             List::Queue => lists::queue(swell),
+            List::Mixes => lists::mixes(swell),
             List::Search if self.page.query.is_empty() => lists::recent(),
             // Its heart may have changed.
             _ => return cx.notify(),
         };
-        if rows != self.page.rows {
-            self.page.rows = rows;
-            self.changed(cx);
+        if rows != *self.page.all() {
+            *self.page.all() = rows;
+            self.page.sift();
+            cx.notify();
         }
     }
 
@@ -313,9 +363,13 @@ impl Songs {
 
     fn arrived(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.in_sight = 0..0;
-        if self.page.door.to == List::Search {
-            let query = self.page.query.clone();
+        if let Some(query) = self.page.typed().map(str::to_owned) {
+            let hint = match &self.page.door.to {
+                List::Search => tr("Search TIDAL"),
+                to => filter_hint(to),
+            };
             self.field.update(cx, |field, cx| {
+                field.hint(hint);
                 if field.text().trim() != query {
                     field.set(&query, cx);
                 }
@@ -328,7 +382,7 @@ impl Songs {
 
     /// Gives the keyboard to whom it belongs on this page.
     pub fn take_keys(&self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.page.door.to == List::Search {
+        if self.page.typed().is_some() {
             window.focus(&self.field.read(cx).focus.clone(), cx);
         } else {
             window.focus(&self.home, cx);
@@ -376,21 +430,21 @@ impl Songs {
         };
         match arrival {
             Ok(Arrival::About(door)) => page.door = door,
-            Ok(Arrival::More(mut rows)) => page.rows.append(&mut rows),
-            Ok(Arrival::All(rows)) => page.rows = rows,
+            Ok(Arrival::More(mut rows)) => page.all().append(&mut rows),
+            Ok(Arrival::All(rows)) => *page.all() = rows,
             Ok(Arrival::Done) => page.loading = false,
             Err(err) => {
                 page.loading = false;
-                page.failed = page.rows.is_empty();
+                page.failed = page.all().is_empty();
                 if let Some(swell) = &self.swell {
                     swell.problem(page.door.to.failed(), &err);
                 }
             }
         }
-        page.count();
+        page.sift();
         if page.door.to == List::Favourites
             && let Some(first) = page
-                .rows
+                .all()
                 .iter()
                 .find_map(|r| r.song().and_then(|s| s.picture()))
         {
@@ -404,8 +458,39 @@ impl Songs {
         cx.notify();
     }
 
+    /// Opens the field that filters the page, or closes it.
+    pub fn filter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if Sort::of(&self.page.door.to).is_empty() {
+            return;
+        }
+        let open = self.page.order.filter.is_none();
+        self.page.order.filter = open.then(String::new);
+        self.page.sift();
+        self.arrived(window, cx);
+    }
+
+    pub fn sort_by(&mut self, sort: Sort, down: bool, cx: &mut Context<Self>) {
+        self.page.order.sort = sort;
+        self.page.order.down = down;
+        self.page.sift();
+        self.page.scroll.scroll_to_item(0, ScrollStrategy::Top);
+        cx.notify();
+    }
+
+    /// The ways the page can be sorted, and how it is.
+    pub fn sorting(&self) -> (List, Sort, bool) {
+        let order = &self.page.order;
+        (self.page.door.to.clone(), order.sort, order.down)
+    }
+
     /// Searches for what is written, once the hand rests or at once.
     fn search(&mut self, at_once: bool, cx: &mut Context<Self>) {
+        if let Some(filter) = &mut self.page.order.filter {
+            *filter = self.field.read(cx).text().to_owned();
+            self.page.sift();
+            self.page.scroll.scroll_to_item(0, ScrollStrategy::Top);
+            return cx.notify();
+        }
         let (Some(swell), true) = (&self.swell, self.page.door.to == List::Search) else {
             return;
         };
@@ -560,6 +645,7 @@ impl Songs {
                     door: Some(door.clone()),
                     place: None,
                     own,
+                    playing: false,
                 }
             }
             _ => return,
@@ -579,6 +665,7 @@ impl Songs {
             door: Some(self.page.door.clone()),
             place: None,
             own: self.own(),
+            playing: false,
         };
         cx.emit(Ask::Menu(Box::new(subject), at));
     }
@@ -634,8 +721,9 @@ impl Songs {
                 self.waves.put(song, None);
                 cx.spawn(async move |this, cx| {
                     let known = runtime::spawn(async move { Ok(wave::known(song).await) }).await;
-                    if let Ok(Some(wave)) = known {
-                        let _ = this.update(cx, |this, cx| this.learn(song, Arc::new(wave), cx));
+                    if let Ok(Some(heard)) = known {
+                        let wave = Arc::new(heard.wave);
+                        let _ = this.update(cx, |this, cx| this.learn(song, wave, cx));
                     }
                 })
                 .detach();
@@ -745,12 +833,23 @@ impl Songs {
             }
             Row::Door(door) => {
                 let round = matches!(door.to, List::Artist(_));
-                let sign = self.worn(door.picture.clone(), round, 44.0);
-                (
-                    sign.into_any_element(),
-                    door.title.clone(),
-                    door.more.clone(),
-                )
+                let icon = icon_of(&door.to).filter(|_| door.picture.is_none());
+                let sign = match icon {
+                    Some(icon) => {
+                        let shape = canvas(
+                            |_, _, _| {},
+                            move |b, _, window, _| draw::paint_icon(icon, b, text, window),
+                        );
+                        let accent = self.shown.inks.accent.color();
+                        let patch = square().bg(accent.opacity(0.35));
+                        patch.child(shape.size(px(22.0))).into_any_element()
+                    }
+                    None => {
+                        let sign = self.worn(door.picture.clone(), round, 44.0);
+                        sign.into_any_element()
+                    }
+                };
+                (sign, door.title.clone(), door.more.clone())
             }
             Row::Words(words) => {
                 let glass = canvas(
@@ -973,7 +1072,18 @@ impl Songs {
             more,
             picture,
         } = self.page.door.clone();
-        if to == List::Search {
+        if self.page.typed().is_some() {
+            let all = self.page.all.as_ref().map(Vec::len);
+            let found = all.filter(|_| to != List::Search).map(|all| {
+                let words = tr("{shown} of {count}")
+                    .replace("{shown}", &self.page.rows.len().to_string())
+                    .replace("{count}", &all.to_string());
+                div()
+                    .text_size(px(15.0))
+                    .line_height(px(20.0))
+                    .opacity(0.85)
+                    .child(words)
+            });
             return div()
                 .font_family(DISPLAY)
                 .text_size(px(size.min(28.0)))
@@ -987,6 +1097,7 @@ impl Songs {
                     .w_full()
                     .h(px(10.0)),
                 )
+                .children(found.map(|found| found.font_family(crate::views::TEXT)))
                 .into_any_element();
         }
         // A long name gets smaller letters and more lines instead of losing its end.
@@ -999,10 +1110,23 @@ impl Songs {
             10.. if tight => (size * 0.72, 2),
             _ => (size, lines),
         };
-        let about = matches!(to, List::Album(_) | List::Artist(_));
+        let about = matches!(
+            to,
+            List::Album(_)
+                | List::Artist(_)
+                | List::Mix(_)
+                | List::TrackRadio(_)
+                | List::ArtistRadio(_)
+        );
         let listed = matches!(
             to,
-            List::Album(_) | List::Playlist(_) | List::Favourites | List::Queue
+            List::Album(_)
+                | List::Playlist(_)
+                | List::Favourites
+                | List::Queue
+                | List::Mix(_)
+                | List::TrackRadio(_)
+                | List::ArtistRadio(_)
         );
         let detail = |words: SharedString| {
             div()
@@ -1087,7 +1211,13 @@ impl Songs {
         let mut all = Vec::new();
         let plays = matches!(
             to,
-            List::Album(_) | List::Artist(_) | List::Playlist(_) | List::Favourites
+            List::Album(_)
+                | List::Artist(_)
+                | List::Playlist(_)
+                | List::Favourites
+                | List::Mix(_)
+                | List::TrackRadio(_)
+                | List::ArtistRadio(_)
         );
         if plays && self.page.songs > 0 {
             all.push(
@@ -1102,6 +1232,26 @@ impl Songs {
                         .into_any_element(),
                 );
             }
+        }
+        if !Sort::of(to).is_empty() {
+            let filtering = self.page.order.filter.is_some();
+            let (name, icon) = match filtering {
+                true => (tr("Close"), Icon::Cross),
+                false => (filter_hint(to), Icon::Search),
+            };
+            all.push(
+                icon_button(name, icon, 40.0, text)
+                    .on_click(cx.listener(|this, _, window, cx| this.filter(window, cx)))
+                    .into_any_element(),
+            );
+            let sort = cx.listener(|_, e: &gpui::ClickEvent, _, cx| {
+                cx.emit(Ask::Panel(Topic::Sort, Some(e.position())))
+            });
+            all.push(
+                icon_button(tr("Sort"), Icon::Sort, 40.0, text)
+                    .on_click(sort)
+                    .into_any_element(),
+            );
         }
         let Some(swell) = &self.swell else {
             return all;
@@ -1147,6 +1297,21 @@ impl Songs {
         all.push(more);
         all
     }
+}
+
+/// What stands for a page without a picture.
+fn icon_of(to: &List) -> Option<Icon> {
+    Some(match to {
+        List::Home => Icon::Home,
+        List::Explore | List::Page(_) => Icon::Compass,
+        List::History => Icon::Clock,
+        List::Queue => Icon::Menu,
+        List::Albums => Icon::Disc,
+        List::Artists => Icon::Person,
+        List::Mixes | List::Mix(_) => Icon::Waves,
+        List::Favourites => Icon::Heart(true),
+        _ => return None,
+    })
 }
 
 fn tracks_and_time(tracks: &str, minutes: u32) -> SharedString {

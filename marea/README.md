@@ -29,11 +29,13 @@ about GPUI.
   album has an animated cover, that is what shines (`src/video.rs`).
 - **The song is a wave.** Its loudness is the seek bar. TIDAL does not give it,
   so each song is decoded once in the background, in its smallest version, and
-  400 bytes are kept (`src/wave.rs`). Until then its wave stays flat: nothing
-  is made up.
+  some ten thousand bytes are kept (`src/wave.rs`). Until then its wave stays
+  flat: nothing is made up. Where the song beats is kept too: each beat lifts
+  the water at the playhead and runs away from there.
 - **The tide is the navigation.** Low tide shows the list, high tide the
   song, and in the lyrics the lines to come are still under water.
-- **Pausing calms the sea**, and a calm sea draws no frames.
+- **Pausing calms the sea**, and a calm sea draws no frames. Neither does a window
+  that nobody can see: it lets its pictures go and only the music stays.
 - **The title is set as large as it fits**, so long ones wrap whole.
 
 ## Running it
@@ -46,7 +48,9 @@ On Arch it needs `libxkbcommon`, `wayland`, a Vulkan driver and the GStreamer
 plugins that Swell already uses, plus an H.264 decoder for animated covers
 (`gst-libav` or a hardware one).
 
-It opens the session saved by Swell, so sign in there first. Only one of the two
+`marea/install.sh` puts the program, its menu entry and its icon in `~/.local`.
+
+It opens the session saved by Swell, or signs in by itself. Only one of the two
 can be open at a time: they share the queue and the media keys.
 
 | Key | |
@@ -60,9 +64,13 @@ can be open at a time: they share the queue and the media keys.
 | /, Ctrl+F | search |
 | A, T | album and artist of the song |
 | Esc, Backspace, Alt+← | back |
-| C, Q | choose a list, open the queue |
+| C, Q | the collection, the queue |
+| H, E | home, explore |
+| F10 | main menu |
+| Ctrl+, and Ctrl+? | preferences, keyboard shortcuts |
 | Shift+F10, Menu | what can be done with the song |
 | Ctrl+Z | undo what was just removed |
+| Ctrl+W, Ctrl+Q | close the window, quit |
 | F | frames a second |
 
 A right click on a song, an album or a playlist, or its … button, opens what can
@@ -79,8 +87,10 @@ The wheel moves the lyrics, and changes the volume over the controls.
 
 ## Still only in the GTK app
 
-Signing in, the home page and the mixes, artist biographies and album reviews,
-preferences, videos and closing to the tray.
+Small things: looking for updates (which is about the packaged app), telling your
+own playlists from the ones you follow, how long ago each recent song was played
+and who provides the lyrics. In a narrow window the buttons to filter and sort a
+list have no room.
 
 ## Pages
 
@@ -94,6 +104,13 @@ is sent in order, each to the version of the playlist it was made on, with the
 app's own `playlist_data.rs`. If TIDAL refuses it, it is taken back and the list
 is loaded again. `src/menu.rs` is the menu and its forms, `src/playlists.rs` what
 is asked about whole playlists.
+
+Everything that is neither music nor a list is a topic of `src/panel.rs`: the main
+menu, the preferences, credits and texts, and signing in. What is ordered or
+filtered is worked out in `src/order.rs`.
+
+When the window is closed with "Run in Background" on, `src/house.rs` keeps the
+music, the tray and the media keys, and opens a new window when asked.
 
 GPUI has no text field, so `src/field.rs` is one: a single line, with
 selection, clipboard and input methods.

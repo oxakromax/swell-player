@@ -9,7 +9,7 @@ use tokio::sync::{
 };
 
 use crate::{
-    api::{Api, CachedHead, FavoritesUpdate},
+    api::{Api, CachedHead, FavoritesUpdate, ListUpdate},
     covers::Picture,
     i18n::{tr, trn},
     library,
@@ -19,8 +19,8 @@ use crate::{
     search_data::{self, Filter, Results},
     song::Song,
     tidal::{
-        Base,
-        models::{Album, Artist, Playlist},
+        self, Base, Favorite,
+        models::{Album, Artist, Mix, Playlist},
         pages::{self, Header, Item, More, Section, Target},
     },
 };
@@ -30,6 +30,11 @@ const PAGE: usize = 100;
 const SOME: usize = 5;
 /// As in Swell: how long an album's or an artist's page is good for.
 const FRESH: Duration = Duration::from_secs(10 * 60);
+const PAGE_FRESH: Duration = Duration::from_secs(60 * 60);
+const MIX_FRESH: Duration = Duration::from_secs(30 * 60);
+const HISTORY_FRESH: Duration = Duration::from_secs(2 * 60);
+/// Which mix is a song's radio does not change.
+const ALWAYS: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 
 #[derive(Clone, PartialEq, Debug)]
 pub enum List {
@@ -41,6 +46,21 @@ pub enum List {
     Playlist(String),
     Album(u64),
     Artist(u64),
+    /// What TIDAL suggests, and what it has to browse.
+    Home,
+    Explore,
+    /// One of the pages that those lead to, such as a genre's.
+    Page(String),
+    Mix(String),
+    /// The mix of a track or of an artist, which have an id of their own.
+    TrackRadio(u64),
+    ArtistRadio(u64),
+    /// The favourite ones.
+    Albums,
+    Artists,
+    Mixes,
+    /// What was played before.
+    History,
     /// Everything of one kind that a search finds.
     Found(String, Filter),
     /// The whole of a section that a page only shows the start of.
@@ -92,6 +112,66 @@ impl Door {
         Self::new(List::Queue, tr("Queue"))
     }
 
+    pub fn home() -> Self {
+        Self::new(List::Home, tr("Home"))
+    }
+
+    pub fn explore() -> Self {
+        Self::new(List::Explore, tr("Explore"))
+    }
+
+    pub fn history() -> Self {
+        Self::new(List::History, tr("Recently Played"))
+    }
+
+    pub fn albums() -> Self {
+        Self::new(List::Albums, tr("Albums"))
+    }
+
+    pub fn artists() -> Self {
+        Self::new(List::Artists, tr("Artists"))
+    }
+
+    pub fn mixes() -> Self {
+        Self::new(List::Mixes, tr("Mixes & Radios"))
+    }
+
+    /// Songs like this one, or like this artist's.
+    pub fn radio(to: List, name: &str) -> Self {
+        let more = match to {
+            List::ArtistRadio(_) => tr("Artist Radio"),
+            _ => tr("Track Radio"),
+        };
+        Self {
+            more: more.into(),
+            ..Self::new(to, tr("{title} Radio").replace("{title}", name))
+        }
+    }
+
+    /// What a link on one of TIDAL's pages leads to.
+    fn link(link: &pages::Link) -> Option<Self> {
+        let to = match &link.target {
+            Target::Album(id) => List::Album(*id),
+            Target::Artist(id) => List::Artist(*id),
+            Target::Playlist(id) => List::Playlist(id.clone()),
+            Target::Mix(id) => List::Mix(id.clone()),
+            Target::Page(path) => List::Page(path.clone()),
+            Target::Collection(view) => match view.as_str() {
+                "tracks" => List::Favourites,
+                "albums" => List::Albums,
+                "artists" => List::Artists,
+                "mixes" => List::Mixes,
+                _ => List::Collection,
+            },
+            Target::Track(_) | Target::Url(_) => return None,
+        };
+        Some(Self {
+            more: link.subtitle.clone().unwrap_or_default().into(),
+            picture: link.image.clone().map(Picture::Cover),
+            ..Self::new(to, link.title.clone())
+        })
+    }
+
     pub fn search() -> Self {
         Self::new(List::Search, tr("Search"))
     }
@@ -137,6 +217,17 @@ impl From<&Artist> for Door {
     }
 }
 
+impl From<&Mix> for Door {
+    fn from(mix: &Mix) -> Self {
+        Self {
+            to: List::Mix(mix.id.clone()),
+            title: mix.title.clone().into(),
+            more: mix.subtitle.clone().into(),
+            picture: mix.image.clone().map(Picture::Url),
+        }
+    }
+}
+
 impl From<&Playlist> for Door {
     fn from(playlist: &Playlist) -> Self {
         Self {
@@ -156,14 +247,15 @@ impl Row {
         }
     }
 
-    /// Swell also shows mixes and links; there is no page for those here yet.
+    /// Videos and pages outside TIDAL have no place here.
     fn of(item: &Item) -> Option<Self> {
         Some(match item {
             Item::Track(track) => Self::Song(Song::new(TrackInfo::from((**track).clone()))),
             Item::Album(album) => Self::Door((&**album).into()),
             Item::Artist(artist) => Self::Door((&**artist).into()),
             Item::Playlist(playlist) => Self::Door((&**playlist).into()),
-            Item::Mix(_) | Item::Link(_) => return None,
+            Item::Mix(mix) => Self::Door((&**mix).into()),
+            Item::Link(link) => Self::Door(Door::link(link)?),
         })
     }
 }
@@ -184,6 +276,9 @@ pub fn collection(swell: &Swell, favourite: Option<Picture>) -> Vec<Row> {
     let loved = |i: &library::Item| matches!(i, library::Item::Track(_));
     let loved = (swell.library.is_loaded()).then(|| tracks(swell.library.favorite_count(loved)));
     let mut all = vec![
+        Row::Door(Door::home()),
+        Row::Door(Door::explore()),
+        Row::Door(Door::history()),
         Row::Door(Door {
             more: loved.unwrap_or_default(),
             picture: favourite,
@@ -197,6 +292,8 @@ pub fn collection(swell: &Swell, favourite: Option<Picture>) -> Vec<Row> {
             ..Door::queue()
         }),
     ];
+    all.extend([Door::albums(), Door::artists(), Door::mixes()].map(Row::Door));
+    all.push(Row::Heading(tr("Playlists").into(), None));
     if swell.library.is_loaded() {
         all.push(Row::New);
     }
@@ -209,6 +306,11 @@ pub fn collection(swell: &Swell, favourite: Option<Picture>) -> Vec<Row> {
 pub fn queue(swell: &Swell) -> Vec<Row> {
     let now = swell.playback.current();
     rows(now.into_iter().chain(swell.playback.upcoming()).collect())
+}
+
+pub fn mixes(swell: &Swell) -> Vec<Row> {
+    let mixes = swell.library.favorite_mixes();
+    mixes.iter().map(|mix| Row::Door(mix.into())).collect()
 }
 
 /// The searches made before.
@@ -242,6 +344,7 @@ impl List {
             Self::Playlist(id) => Target::Playlist(id.clone()),
             Self::Album(id) => Target::Album(*id),
             Self::Artist(id) => Target::Artist(*id),
+            Self::Mix(id) => Target::Mix(id.clone()),
             _ => return None,
         })
     }
@@ -252,6 +355,7 @@ impl List {
             Self::Playlist(id) => library::Item::Playlist(id.clone()),
             Self::Album(id) => library::Item::Album(*id),
             Self::Artist(id) => library::Item::Artist(*id),
+            Self::Mix(id) => library::Item::Mix(id.clone()),
             _ => return None,
         })
     }
@@ -262,6 +366,7 @@ impl List {
             Self::Playlist(id) => ("playlist", id.clone()),
             Self::Album(id) => ("album", id.to_string()),
             Self::Artist(id) => ("artist", id.to_string()),
+            Self::Mix(id) => ("mix", id.clone()),
             _ => return None,
         };
         Some(format!("https://tidal.com/browse/{kind}/{id}"))
@@ -273,6 +378,17 @@ impl List {
             Self::Playlist(_) => tr("This Playlist Is Empty"),
             Self::Favourites => tr("No Favourite Tracks"),
             Self::Search => tr("Tracks, albums, artists and playlists"),
+            Self::Home => tr("Play some music and TIDAL will suggest more here."),
+            Self::Page(_) | Self::Explore => tr("TIDAL has nothing on this page in your country."),
+            Self::Mix(_) => tr("This Mix Is Empty"),
+            Self::TrackRadio(_) => {
+                tr("TIDAL has no radio for this track yet. Try the artist's radio instead.")
+            }
+            Self::ArtistRadio(_) => tr("TIDAL has no radio for this artist yet."),
+            Self::Albums => tr("No Favourite Albums"),
+            Self::Artists => tr("No Followed Artists"),
+            Self::Mixes => tr("No Saved Mixes"),
+            Self::History => tr("Music you play appears here."),
             _ => tr("Nothing Here Yet"),
         }
     }
@@ -284,13 +400,22 @@ impl List {
             Self::Artist(_) => tr("Couldn't load the artist"),
             Self::Search => tr("Couldn't search"),
             Self::Found(..) | Self::Rest(_) => tr("Couldn't load more results"),
+            Self::Home => tr("Couldn't load Home"),
+            Self::Explore | Self::Page(_) | Self::History => tr("Couldn't load the page"),
+            Self::Mix(_) | Self::TrackRadio(_) | Self::ArtistRadio(_) => {
+                tr("Couldn't load the mix")
+            }
+            Self::Albums | Self::Artists => tr("Couldn't update your collection"),
             _ => tr("Couldn't update your favourite tracks"),
         }
     }
 
     /// Whether the player or the library already has it, so nothing has to come.
     pub fn is_here(&self) -> bool {
-        matches!(self, Self::Queue | Self::Collection | Self::Search)
+        matches!(
+            self,
+            Self::Queue | Self::Collection | Self::Search | Self::Mixes
+        )
     }
 
     /// Has the list sent bit by bit. What a search finds can go on for thousands of rows: those
@@ -305,7 +430,25 @@ impl List {
         let run = runtime::runtime();
         match self.clone() {
             // The playlists see to themselves, since they can be changed.
-            Self::Queue | Self::Collection | Self::Search | Self::Playlist(_) => {}
+            Self::Queue | Self::Collection | Self::Search | Self::Mixes | Self::Playlist(_) => {}
+            Self::Home => drop(run.spawn(home(api, to, wanted))),
+            Self::Explore => drop(run.spawn(page(api, "pages/explore".into(), to))),
+            Self::Page(path) => drop(run.spawn(page(api, path, to))),
+            Self::Mix(id) => drop(run.spawn(mix(api, id, None, to))),
+            Self::TrackRadio(id) => drop(run.spawn(radio(api, format!("tracks/{id}/mix"), to))),
+            Self::ArtistRadio(id) => drop(run.spawn(radio(api, format!("artists/{id}/mix"), to))),
+            Self::Albums => {
+                let updates = api.sync_favorite_list::<Album>(Favorite::Album);
+                drop(run.spawn(loved(updates, to)))
+            }
+            Self::Artists => {
+                let updates = api.sync_favorite_list::<Artist>(Favorite::Artist);
+                drop(run.spawn(loved(updates, to)))
+            }
+            Self::History => {
+                let here = swell.playback.history();
+                drop(run.spawn(history(api, here, to)))
+            }
             Self::Favourites => drop(run.spawn(favourites(api, to))),
             Self::Album(id) => drop(run.spawn(album(api, id, to))),
             Self::Artist(id) => drop(run.spawn(artist(api, id, to))),
@@ -506,6 +649,166 @@ async fn artist(api: Arc<Api>, id: u64, to: To) {
     let _ = to.send(Ok(Arrival::Done));
 }
 
+/// What TIDAL suggests: the first part as it was kept, and then more of it when it is wanted.
+async fn home(api: Arc<Api>, to: To, wanted: Arc<Notify>) {
+    let path = "home/feed/static?platform=WEB".to_owned();
+    let mut answers = api.load_cached(Base::V2, path, FRESH, pages::parse_feed);
+    let mut next = None;
+    let rows_of = |sections: &[Section]| sections.iter().flat_map(section_rows).collect();
+    while let Some(answer) = answers.recv().await {
+        let sent = match answer {
+            Ok(feed) => {
+                next = feed.cursor;
+                to.send(Ok(Arrival::All(rows_of(&feed.sections))))
+            }
+            Err(err) => to.send(Err(err)),
+        };
+        if sent.is_err() {
+            return;
+        }
+    }
+    while let Some(cursor) = next.take() {
+        tokio::select! {
+            _ = wanted.notified() => {}
+            _ = to.closed() => return,
+        }
+        match api.home(Some(&cursor)).await {
+            Ok(feed) => {
+                let _ = to.send(Ok(Arrival::More(rows_of(&feed.sections))));
+                next = feed.cursor.filter(|next| *next != cursor);
+            }
+            Err(err) => return drop(to.send(Err(err))),
+        }
+    }
+    let _ = to.send(Ok(Arrival::Done));
+}
+
+/// One of TIDAL's own pages: sections of songs, records and links to other pages.
+async fn page(api: Arc<Api>, path: String, to: To) {
+    let mut answers = api.load_cached(Base::V1, path, PAGE_FRESH, pages::parse_v1);
+    while let Some(answer) = answers.recv().await {
+        let rows = answer.map(|page| page.sections.iter().flat_map(section_rows).collect());
+        if to.send(rows.map(Arrival::All)).is_err() {
+            return;
+        }
+    }
+    let _ = to.send(Ok(Arrival::Done));
+}
+
+/// What someone wrote about an album.
+pub async fn review(api: Arc<Api>, id: u64) -> Result<String> {
+    let page = api.album_page(id).await?;
+    Ok(match page.header {
+        Some(Header::Album { review, .. }) => review.unwrap_or_default(),
+        _ => String::new(),
+    })
+}
+
+/// Finds which mix a radio is, and opens it.
+async fn radio(api: Arc<Api>, path: String, to: To) {
+    let mut answers = api.load_cached(Base::V1, path, ALWAYS, |mix| {
+        let id = mix["id"].as_str().filter(|id| !id.is_empty());
+        id.map(str::to_owned)
+    });
+    match answers.recv().await {
+        Some(Ok(Some(id))) => mix(api, id, Some(()), to).await,
+        // TIDAL answers so when a song or an artist has none.
+        Some(Err(err)) if !tidal::is_not_found(&err) => drop(to.send(Err(err))),
+        _ => drop(to.send(Ok(Arrival::Done))),
+    }
+}
+
+/// A mix. A radio keeps the name it was opened with: the mix's own says less.
+async fn mix(api: Arc<Api>, id: String, radio: Option<()>, to: To) {
+    let path = format!("pages/mix?mixId={id}");
+    let mut answers = api.load_cached(Base::V1, path, MIX_FRESH, pages::parse_v1);
+    while let Some(answer) = answers.recv().await {
+        let page = match answer {
+            Ok(page) => page,
+            Err(err) => {
+                let _ = to.send(Err(err));
+                continue;
+            }
+        };
+        if let (Some(Header::Mix(mix)), None) = (&page.header, radio) {
+            let _ = to.send(Ok(Arrival::About((&**mix).into())));
+        }
+        let part = page.tracks();
+        let total = part.map_or(0, |part| part.total);
+        let items = part.map_or(&[][..], |part| &part.items);
+        let of = |item: &Item| match item {
+            Item::Track(track) => Some(TrackInfo::from((**track).clone())),
+            _ => None,
+        };
+        let mut songs: Vec<_> = items.iter().filter_map(of).collect();
+        let sent = items.len();
+        let _ = to.send(Ok(Arrival::All(rows(songs.clone()))));
+        // The page only has the start of a long one.
+        let mut at = sent;
+        while at < total && at > 0 && !to.is_closed() {
+            match api.mix_tracks(&id, at, PAGE).await {
+                Ok(part) if part.sent > 0 => {
+                    at += part.sent;
+                    songs.extend(part.items.into_iter().map(TrackInfo::from));
+                }
+                Ok(_) => break,
+                Err(err) => {
+                    log::warn!("the rest of the mix: {err:#}");
+                    break;
+                }
+            }
+        }
+        let _ = to.send(Ok(Arrival::All(rows(songs))));
+    }
+    let _ = to.send(Ok(Arrival::Done));
+}
+
+/// Favourite albums or artists: the ones kept on disk, and then whatever changed since.
+async fn loved<T>(mut updates: UnboundedReceiver<Result<ListUpdate<T>>>, to: To)
+where
+    for<'a> Door: From<&'a T>,
+{
+    let doors = |all: Vec<T>| all.iter().map(|one| Row::Door(one.into())).collect();
+    while let Some(update) = updates.recv().await {
+        let arrival = update.map(|update| match update {
+            ListUpdate::Cached(all) | ListUpdate::Replace(all) => Arrival::All(doors(all)),
+            ListUpdate::Append(more) => Arrival::More(doors(more)),
+            ListUpdate::Finished => Arrival::Done,
+        });
+        if to.send(arrival).is_err() {
+            return;
+        }
+    }
+    let _ = to.send(Ok(Arrival::Done));
+}
+
+/// What was played since Marea was opened, and what TIDAL remembers from before.
+async fn history(api: Arc<Api>, here: Vec<TrackInfo>, to: To) {
+    let mut now = Vec::new();
+    if !here.is_empty() {
+        now.push(Row::Heading(tr("This Session").into(), None));
+        now.extend(rows(here));
+    }
+    let _ = to.send(Ok(Arrival::All(now.clone())));
+    let path = "home/pages/CONTINUE_LISTEN_TO/view-all?platform=WEB".to_owned();
+    let mut answers = api.load_cached(Base::V2, path, HISTORY_FRESH, pages::parse_view_all);
+    while let Some(answer) = answers.recv().await {
+        let all = answer.map(|before| {
+            let mut all = now.clone();
+            let before: Vec<_> = before.items.iter().filter_map(Row::of).collect();
+            if !before.is_empty() {
+                all.push(Row::Heading(tr("On TIDAL").into(), None));
+                all.extend(before);
+            }
+            Arrival::All(all)
+        });
+        if to.send(all).is_err() {
+            return;
+        }
+    }
+    let _ = to.send(Ok(Arrival::Done));
+}
+
 /// The start of a section, and where the rest of it is.
 fn section_rows(section: &Section) -> Vec<Row> {
     let mut rows: Vec<_> = section.items.iter().filter_map(Row::of).collect();
@@ -517,11 +820,13 @@ fn section_rows(section: &Section) -> Vec<Row> {
     if rest.is_some() {
         rows.truncate(SOME);
     }
-    rows.insert(0, Row::Heading(section.title.clone().into(), rest));
+    if !section.title.is_empty() || rest.is_some() {
+        rows.insert(0, Row::Heading(section.title.clone().into(), rest));
+    }
     rows
 }
 
-/// Every song of an album or a playlist that is not open.
+/// Every song of an album, a playlist or a mix that is not open.
 pub async fn all_of(api: Arc<Api>, list: List) -> Result<Vec<TrackInfo>> {
     let mut all = Vec::new();
     let mut at = 0;
@@ -529,6 +834,7 @@ pub async fn all_of(api: Arc<Api>, list: List) -> Result<Vec<TrackInfo>> {
         let page = match &list {
             List::Album(id) => api.album_tracks(*id, at, PAGE).await?,
             List::Playlist(id) => api.playlist_tracks(id, at, PAGE).await?,
+            List::Mix(id) => api.mix_tracks(id, at, PAGE).await?,
             _ => return Ok(all),
         };
         at += page.sent;
@@ -568,6 +874,7 @@ pub fn link(query: &str) -> Option<Door> {
         Target::Album(id) => Door::new(List::Album(id), tr("Open Album")),
         Target::Artist(id) => Door::new(List::Artist(id), tr("Open Artist")),
         Target::Playlist(id) => Door::new(List::Playlist(id), tr("Open Playlist")),
+        Target::Mix(id) => Door::new(List::Mix(id), tr("Mix")),
         _ => return None,
     })
 }

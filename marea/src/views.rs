@@ -589,6 +589,21 @@ impl Render for Tabs {
                             },
                         )),
                     )
+                    .when(roomy(self.shown.w), |tabs| {
+                        let home = |this: &mut Self,
+                                    _: &gpui::ClickEvent,
+                                    window: &mut Window,
+                                    cx: &mut Context<Self>| {
+                            let open = |m: &mut Marea, cx: &mut Context<Marea>| {
+                                m.open(Door::home(), window, cx)
+                            };
+                            let _ = this.marea.update(cx, open);
+                        };
+                        tabs.child(
+                            icon_button(tr("Home"), Icon::Home, 44.0, text)
+                                .on_click(cx.listener(home)),
+                        )
+                    })
                     .children(MODES.map(|(mode, name)| {
                         let name = tr(name);
                         div()
@@ -623,7 +638,14 @@ impl Render for Tabs {
                                     .h(px(8.0)),
                                 )
                             })
-                    })),
+                    }))
+                    .child(
+                        icon_button(tr("Main Menu"), Icon::Menu, 44.0, text).on_click(cx.listener(
+                            |this, _, window, cx| {
+                                let _ = this.marea.update(cx, |m, cx| m.main_menu(window, cx));
+                            },
+                        )),
+                    ),
             )
     }
 }

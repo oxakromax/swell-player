@@ -14,6 +14,7 @@ use crate::{
     draw::{bands, body, pt, rect},
     palette::{Ink, Palette},
     water::{self, Water},
+    wave,
 };
 
 /// Height of the nearest wave, which holds the controls.
@@ -52,6 +53,9 @@ pub struct Sea {
     /// How much the water steps back for the lyrics.
     pub calm: f32,
     pub playhead: f32,
+    /// Where the song beats, and how many of its seconds have gone by.
+    pub beat: Arc<Vec<u8>>,
+    pub seconds: f32,
     pub sun: (f32, f32),
     pub radius: f32,
     /// 0 is the square cover of the list, 1 is a sun.
@@ -278,10 +282,12 @@ impl Sea {
         let f = at.clamp(0.0, 1.0) * (loudness.len() - 1) as f32;
         let (i, t) = (f as usize, f.fract());
         let value = loudness[i] + (loudness[(i + 1).min(loudness.len() - 1)] - loudness[i]) * t;
-        let near = (-((at - self.playhead) * self.w / 46.0).powi(2)).exp();
-        let beat = (self.clock * TAU * 1.9).sin() * 0.5 + 0.5;
+        // Each beat lifts the water where the song goes, and runs away from there in waves.
+        let far = ((at - self.playhead) * self.w).abs();
+        let near = (-(far / 46.0).powi(2)).exp();
+        let beat = wave::beat_at(&self.beat, self.seconds - far / 300.0);
         value * 66.0
-            + near * self.swell * (4.0 + 7.0 * beat)
+            + self.swell.min(1.0) * (4.0 * near + 23.0 * beat * (-far / 320.0).exp())
             + (at * 60.0 + self.clock * 2.0).sin() * 1.6 * self.swell
     }
 

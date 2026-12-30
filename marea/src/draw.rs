@@ -130,6 +130,24 @@ pub enum Icon {
     Shuffle(bool),
     /// Whether it repeats, and whether only this song.
     Repeat(bool, bool),
+    Home,
+    Compass,
+    Clock,
+    Disc,
+    Person,
+    Waves,
+    Menu,
+    Sort,
+    Check,
+    /// To the next thing.
+    Onward,
+}
+
+/// A closed curve around a centre, as points.
+fn ring(x: f32, y: f32, r: f32) -> Vec<(f32, f32)> {
+    let turn = |i| std::f32::consts::TAU * i as f32 / 36.0;
+    let on = |i| (x + turn(i).cos() * r, y + turn(i).sin() * r);
+    (0..36).map(on).collect()
 }
 
 pub fn paint_icon(icon: Icon, b: Bounds<Pixels>, ink: Hsla, window: &mut Window) {
@@ -146,7 +164,78 @@ pub fn paint_icon(icon: Icon, b: Bounds<Pixels>, ink: Hsla, window: &mut Window)
             window.paint_path(path, ink);
         }
     };
+    // A thin ring is a strip between two circles.
+    let hoop = |r: f32, thick: f32| {
+        let (mut out, mut inside) = (ring(12.0, 12.0, r), ring(12.0, 12.0, r - thick));
+        out.push(out[0]);
+        inside.push(inside[0]);
+        out.extend(inside.into_iter().rev());
+        out
+    };
     match icon {
+        Icon::Home => {
+            shape(&[(12.0, 2.0), (22.5, 11.5), (1.5, 11.5)]);
+            shape(&[(4.5, 11.5), (19.5, 11.5), (19.5, 21.0), (4.5, 21.0)]);
+        }
+        Icon::Compass => {
+            shape(&hoop(10.5, 2.2));
+            shape(&[(17.0, 7.0), (13.6, 13.6), (7.0, 17.0), (10.4, 10.4)]);
+        }
+        Icon::Clock => {
+            shape(&hoop(10.5, 2.2));
+            shape(&[(10.9, 6.0), (13.1, 6.0), (13.1, 13.2), (10.9, 13.2)]);
+            shape(&[(13.0, 11.0), (17.4, 14.6), (16.0, 16.3), (11.4, 12.7)]);
+        }
+        Icon::Disc => {
+            shape(&hoop(10.5, 6.2));
+            shape(&ring(12.0, 12.0, 1.8));
+        }
+        Icon::Person => {
+            shape(&ring(12.0, 7.2, 5.0));
+            shape(&[
+                (2.5, 22.0),
+                (3.4, 17.6),
+                (6.6, 14.6),
+                (12.0, 13.6),
+                (17.4, 14.6),
+                (20.6, 17.6),
+                (21.5, 22.0),
+            ]);
+        }
+        Icon::Waves => {
+            for y in [6.0, 12.0, 18.0] {
+                let crest = |i: i32| {
+                    let x = 2.0 + i as f32;
+                    (x, y + (x * 0.63).sin() * 1.8)
+                };
+                let mut wave: Vec<_> = (0..=20).map(crest).collect();
+                wave.extend((0..=20).rev().map(crest).map(|(x, y)| (x, y + 2.4)));
+                shape(&wave);
+            }
+        }
+        Icon::Menu | Icon::Sort => {
+            for (i, y) in [5.0, 11.0, 17.0].into_iter().enumerate() {
+                let less = if matches!(icon, Icon::Sort) { 5.5 } else { 0.0 };
+                let to = 21.5 - less * i as f32;
+                shape(&[(2.5, y), (to, y), (to, y + 2.4), (2.5, y + 2.4)]);
+            }
+        }
+        Icon::Check => shape(&[
+            (3.0, 12.5),
+            (5.2, 10.3),
+            (9.6, 14.7),
+            (19.0, 5.0),
+            (21.2, 7.2),
+            (9.6, 19.1),
+        ]),
+        Icon::Onward => shape(&[
+            (8.0, 2.5),
+            (17.5, 12.0),
+            (8.0, 21.5),
+            (5.5, 19.0),
+            (12.5, 12.0),
+            (5.5, 5.0),
+        ]),
         Icon::Play => shape(&[(7.0, 3.5), (20.5, 12.0), (7.0, 20.5)]),
         Icon::Pause => {
             shape(&[(5.5, 4.0), (10.0, 4.0), (10.0, 20.0), (5.5, 20.0)]);

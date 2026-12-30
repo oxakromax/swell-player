@@ -22,6 +22,7 @@ use crate::{
     lists::Door,
     menu::{Ask, Closed, Menu, Subject},
     palette::Palette,
+    panel::{Done, Panel, Topic},
     playback::{Event, PlayState},
     player::{News, Offer, Swell},
     runtime,
@@ -33,7 +34,7 @@ use crate::{
     tidal,
     video::{Film, Frame},
     views::{self, Controls, Heading, Now, SIDE, Shown, Tabs, Verses, at, clock, keep, tell},
-    wave,
+    wave::{self, Heard},
 };
 
 const CHANGE_SECONDS: f32 = 2.2;
@@ -164,6 +165,8 @@ pub struct Marea {
     filming: Option<Task<()>>,
     waves: HashMap<u64, Arc<Vec<f32>>>,
     listening: Option<Task<()>>,
+    /// Where those songs beat.
+    beats: HashMap<u64, Arc<Vec<u8>>>,
     /// The song's wave as drawn: it rises from a flat sea once it is known.
     curve: Arc<Vec<f32>>,
     raised: Spring,
@@ -192,6 +195,7 @@ pub struct Marea {
     toast: Option<Toast>,
     /// What is asked over everything else.
     menu: Option<Entity<Menu>>,
+    panel: Option<Entity<Panel>>,
     /// Nobody can see the window.
     asleep: bool,
     /// The cover that comes next is that of a song already here.
@@ -245,6 +249,7 @@ impl Marea {
             filmed: 0.0,
             filming: None,
             waves: HashMap::new(),
+            beats: HashMap::new(),
             listening: None,
             curve: Arc::new(vec![UNKNOWN_WAVE; wave::POINTS]),
             raised: Spring::new(0.0, 3.0),
@@ -268,6 +273,7 @@ impl Marea {
             dragging: None,
             toast: None,
             menu: None,
+            panel: None,
             asleep: false,
             returning: false,
             _watch: Task::ready(()),
@@ -310,6 +316,7 @@ impl Marea {
                 let ask = match ask {
                     Ask::Menu(subject, at) => Ask::Menu(subject.clone(), *at),
                     Ask::NewPlaylist => Ask::NewPlaylist,
+                    Ask::Panel(topic, at) => Ask::Panel(topic.clone(), *at),
                 };
                 this.ask_for(ask, window, cx);
             },
@@ -350,6 +357,7 @@ impl Marea {
     /// Someone has signed in or out, or the window has just opened.
     pub fn settle(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.menu = None;
+        self.panel = None;
         self.toast = None;
         let stay = House::stay(cx);
         if let Stay::In(swell) = stay {
@@ -373,14 +381,16 @@ impl Marea {
             self.now = Now::default();
             self.change = None;
             self.waves.clear();
-            self.song = match stay {
-                Stay::Out(Some(why)) => Song::saying(tr("Sign In"), why),
-                Stay::Out(None) => Song::saying(tr("Sign In"), signed_out()),
+            self.song = match &stay {
+                Stay::Out(_) => Song::saying("Swell", ""),
                 _ => Song::saying("Swell", tr("Loading…")),
             };
             self.undress(cx);
             self.verses = None;
             self.show(Mode::Playing, window, cx);
+            if let Stay::Out(why) = stay {
+                self.open_panel(Topic::SignIn(why), None, window, cx);
+            }
         }
         self.tell_views(window, cx);
         self.wake(window, cx);
@@ -481,7 +491,11 @@ impl Marea {
                 self.look_ahead(window, cx);
             }
             News::Player(Event::Options | Event::Format(_)) => self.options(cx),
-            News::Player(Event::SleepTimer) => {}
+            News::Player(Event::SleepTimer) => {
+                if let Some(panel) = &self.panel {
+                    panel.update(cx, |_, cx| cx.notify());
+                }
+            }
             News::Player(Event::Error(words)) | News::Problem(words) => self.say(words, None, cx),
             News::Done(words, offer) => self.say(words, Some(offer), cx),
             News::Library => {
@@ -610,6 +624,9 @@ impl Marea {
         let Some(swell) = self.swell.clone() else {
             return;
         };
+        if let Ask::Panel(topic, at) = ask {
+            return self.open_panel(topic, at, window, cx);
+        }
         let (shown, songs) = (self.shown(window, 1.0), self.songs_view.clone());
         let marea = cx.weak_entity();
         let menu = cx.new(|cx| Menu::new(ask, shown, swell, songs, window, cx, marea));
@@ -625,6 +642,40 @@ impl Marea {
         cx.notify();
     }
 
+    fn open_panel(
+        &mut self,
+        topic: Topic,
+        at: Option<gpui::Point<gpui::Pixels>>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let (shown, songs) = (self.shown(window, 1.0), self.songs_view.clone());
+        let (swell, marea) = (self.swell.clone(), cx.weak_entity());
+        let panel = cx.new(|cx| Panel::new((topic, at), shown, swell, songs, window, cx, marea));
+        cx.subscribe_in(&panel, window, |this, panel, _: &Done, window, cx| {
+            if this.panel.as_ref() == Some(panel) {
+                this.panel = None;
+                this.take_keys(window, cx);
+                cx.notify();
+            }
+        })
+        .detach();
+        self.menu = None;
+        self.panel = Some(panel);
+        cx.notify();
+    }
+
+    /// The main menu, where the pointer is.
+    pub fn main_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let at = window.mouse_position();
+        self.ask_for(Ask::Panel(Topic::Main, Some(at)), window, cx);
+    }
+
+    /// Whether something is asked over the window.
+    fn is_covered(&self) -> bool {
+        self.menu.is_some() || self.panel.is_some()
+    }
+
     /// The menu of the song that plays.
     fn ask_about_song(
         &mut self,
@@ -633,7 +684,10 @@ impl Marea {
         cx: &mut Context<Self>,
     ) {
         if self.song.is_real() {
-            let subject = Subject::song(&self.song.info, None);
+            let subject = Subject {
+                playing: true,
+                ..Subject::song(&self.song.info, None)
+            };
             self.ask_for(Ask::Menu(Box::new(subject), at), window, cx);
         }
     }
@@ -697,7 +751,7 @@ impl Marea {
         let songs: Vec<_> = [Some(self.song.clone()), next]
             .into_iter()
             .flatten()
-            .filter(|song| song.is_real() && !self.waves.contains_key(&song.id))
+            .filter(|song| song.is_real() && !self.beats.contains_key(&song.id))
             .map(|song| song.id)
             .collect();
         self.listening = None;
@@ -711,6 +765,9 @@ impl Marea {
                 let known = runtime::spawn(async move { Ok(wave::known(song).await) }).await;
                 match known {
                     Ok(Some(wave)) => {
+                        if wave.beat.is_empty() {
+                            unheard.push(song);
+                        }
                         let _ = this
                             .update_in(cx, |this, window, cx| this.learn(song, wave, window, cx));
                     }
@@ -730,8 +787,11 @@ impl Marea {
         }));
     }
 
-    fn learn(&mut self, song: u64, wave: Vec<f32>, window: &mut Window, cx: &mut Context<Self>) {
-        let wave = Arc::new(wave);
+    fn learn(&mut self, song: u64, heard: Heard, window: &mut Window, cx: &mut Context<Self>) {
+        let wave = Arc::new(heard.wave);
+        if !heard.beat.is_empty() {
+            self.beats.insert(song, Arc::new(heard.beat));
+        }
         self.waves.insert(song, wave.clone());
         self.songs_view
             .update(cx, |songs, cx| songs.learn(song, wave, cx));
@@ -978,7 +1038,10 @@ impl Marea {
         if keys.modifiers.modified() {
             match keys.key.as_str() {
                 "q" if keys.modifiers.secondary(cx) => House::quit_soon(cx),
-                _ if self.menu.is_some() => {}
+                "w" if keys.modifiers.secondary(cx) => cx.defer_in(window, |_, window, cx| {
+                    House::close(window, cx);
+                }),
+                _ if self.is_covered() => {}
                 "z" if keys.modifiers.secondary(cx)
                     && matches!(&self.toast, Some(t) if matches!(t.offer, Some(Offer::Undo(_)))) =>
                 {
@@ -986,12 +1049,18 @@ impl Marea {
                 }
                 "f10" if keys.modifiers.shift => self.ask_in_the_middle(window, cx),
                 "f" if keys.modifiers.secondary(cx) => self.open(Door::search(), window, cx),
+                "," if keys.modifiers.secondary(cx) => {
+                    self.open_panel(Topic::Preferences, None, window, cx)
+                }
+                "?" | "/" if keys.modifiers.secondary(cx) => {
+                    self.open_panel(Topic::Shortcuts, None, window, cx)
+                }
                 "left" if keys.modifiers.alt => self.back(window, cx),
                 _ => {}
             }
             return;
         }
-        if self.menu.is_some() || self.songs_view.read(cx).typing(window, cx) {
+        if self.is_covered() || self.songs_view.read(cx).typing(window, cx) {
             return;
         }
         match keys.key.as_str() {
@@ -1010,6 +1079,12 @@ impl Marea {
             "2" => self.show(Mode::Playing, window, cx),
             "3" => self.show(Mode::Lyrics, window, cx),
             "c" => self.open(Door::collection(), window, cx),
+            "h" => self.open(Door::home(), window, cx),
+            "e" => self.open(Door::explore(), window, cx),
+            "f10" => {
+                let at = gpui::point(window.viewport_size().width, px(76.0));
+                self.open_panel(Topic::Main, Some(at), window, cx);
+            }
             "q" => self.open(Door::queue(), window, cx),
             "/" => {
                 self.open(Door::search(), window, cx);
@@ -1351,6 +1426,8 @@ impl Marea {
             swell: self.swelling.at.clamp(0.0, 1.3),
             calm: lyrics.clamp(0.0, 1.0),
             playhead: self.playhead(),
+            beat: self.beats.get(&self.song.id).cloned().unwrap_or_default(),
+            seconds: self.seconds,
             sun: (x, y + self.set() * away),
             radius,
             round: (now + lyrics).clamp(0.0, 1.0),
@@ -1403,6 +1480,9 @@ impl Marea {
         if let Some(menu) = &self.menu {
             tell(menu, shown(1.0), |v| &mut v.shown, cx);
         }
+        if let Some(panel) = &self.panel {
+            tell(panel, shown(1.0), |v| &mut v.shown, cx);
+        }
         tell(&self.tabs, self.mode, |v| &mut v.mode, cx);
     }
 
@@ -1429,15 +1509,6 @@ impl Marea {
             }
         }
         self.meter.rate
-    }
-}
-
-/// What to do without a session. This window cannot open one yet: that needs somewhere to type.
-fn signed_out() -> &'static str {
-    if crate::i18n::tidal_locale().starts_with("es") {
-        "Abre Swell, inicia sesión en TIDAL y vuelve a abrir Marea."
-    } else {
-        "Open Swell, sign in to TIDAL, and open Marea again."
     }
 }
 
@@ -1662,6 +1733,9 @@ impl Render for Marea {
         );
 
         root = root.child(keep(&self.controls)).child(keep(&self.tabs));
+        root = root
+            .children(self.menu.clone())
+            .children(self.panel.clone());
         if let Some(toast) = &self.toast {
             let offer = toast.offer.as_ref().map(|offer| match offer {
                 Offer::Undo(_) => tr("Undo"),
@@ -1715,6 +1789,6 @@ impl Render for Marea {
                     .child(format!("{rate:.0} fps")),
             );
         }
-        root.children(self.menu.clone())
+        root
     }
 }
