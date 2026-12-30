@@ -1,0 +1,1377 @@
+//! What the player is doing, how it moves from one moment to the next, and when to draw it.
+
+use gpui::{
+    Context, Entity, FocusHandle, FontWeight, KeyDownEvent, MouseButton, MouseDownEvent,
+    MouseMoveEvent, Role, ScrollEvent, SharedString, Task, Window, canvas, div, fill, prelude::*,
+    px,
+};
+use gtk::gio;
+use std::{
+    collections::HashMap,
+    rc::Rc,
+    sync::Arc,
+    time::{Duration, Instant},
+};
+
+use crate::{
+    covers,
+    draw::rect,
+    i18n::tr,
+    lists::List,
+    palette::Palette,
+    playback::{Event, PlayState},
+    player::{News, Swell},
+    runtime,
+    scene::Scene,
+    sea::{Art, BAND, Drop, Sea},
+    settings::Repeat,
+    song::{Song, Words},
+    songs::Songs,
+    tidal,
+    video::{Film, Frame},
+    views::{self, Controls, Heading, Now, SIDE, Shown, Tabs, Verses, at, clock, keep, tell},
+    wave,
+};
+
+const CHANGE_SECONDS: f32 = 2.2;
+/// A sea nobody is touching needs no more than about 60 pictures a second, whatever the screen
+/// can show: on faster ones every other refresh is skipped.
+const AMBIENT_SECONDS: f32 = 0.0124;
+/// How long dusk waits for a cover that does not come.
+const PATIENCE: f32 = 4.0;
+/// How often the player is asked where the song is; in between, time just passes.
+const ASK_SECONDS: f32 = 0.5;
+/// How long the lyrics stay where a hand left them.
+const BROWSING_SECONDS: f32 = 4.0;
+/// A song skipped at once is not worth listening to in the background.
+const LISTEN_AFTER: Duration = Duration::from_millis(1500);
+/// What stands for a song's wave until it is known.
+const UNKNOWN_WAVE: f32 = 0.1;
+const TOAST: Duration = Duration::from_secs(4);
+/// What albums wear changes rarely.
+const ALBUM_FRESH: Duration = Duration::from_secs(7 * 24 * 60 * 60);
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Mode {
+    List,
+    Playing,
+    Lyrics,
+}
+
+/// Their names are looked up in Swell's own translations.
+pub const MODES: [(Mode, &str); 3] = [
+    (Mode::List, "Collection"),
+    (Mode::Playing, "Playing"),
+    (Mode::Lyrics, "Lyrics"),
+];
+
+/// A critically damped spring: it can be redirected mid-flight.
+#[derive(Clone, Copy)]
+struct Spring {
+    at: f32,
+    speed: f32,
+    stiffness: f32,
+}
+
+impl Spring {
+    fn new(at: f32, stiffness: f32) -> Self {
+        Self {
+            at,
+            speed: 0.0,
+            stiffness,
+        }
+    }
+
+    fn step(&mut self, target: f32, dt: f32) -> bool {
+        let w = self.stiffness;
+        let d = self.at - target;
+        let c = self.speed + w * d;
+        let decay = (-w * dt).exp();
+        self.at = target + (d + c * dt) * decay;
+        self.speed = (self.speed - w * c * dt) * decay;
+        let settled = (self.at - target).abs() < 0.001 && self.speed.abs() < 0.01;
+        if settled {
+            (self.at, self.speed) = (target, 0.0);
+        }
+        !settled
+    }
+}
+
+pub struct Start {
+    pub mode: Option<Mode>,
+    /// Shows how many pictures a second are being drawn.
+    pub meter: bool,
+}
+
+/// The song that is coming.
+#[derive(Clone)]
+struct Change {
+    song: Arc<Song>,
+    /// How far the change has got, 0 to 1. The new song is there from the middle on.
+    at: f32,
+    waited: f32,
+}
+
+/// Where the lyrics are while a hand moves them.
+struct Browsing {
+    line: f32,
+    age: f32,
+}
+
+/// Pictures drawn in the last second.
+#[derive(Default)]
+struct Meter {
+    shown: bool,
+    since: Option<Instant>,
+    drawn: u32,
+    rate: f32,
+}
+
+pub struct Marea {
+    swell: Option<Rc<Swell>>,
+    /// The covers ready to be shown: the current one and the next.
+    scenes: HashMap<SharedString, Scene>,
+    coming: HashMap<SharedString, Task<()>>,
+    plain: Scene,
+    /// What is in the sky, and whose cover it is.
+    scene: Scene,
+    worn: SharedString,
+    /// The album's animated cover, its last picture, and how much of it is there.
+    film: Option<Film>,
+    album: u64,
+    frame: Option<Frame>,
+    filmed: f32,
+    filming: Option<Task<()>>,
+    waves: HashMap<u64, Arc<Vec<f32>>>,
+    listening: Option<Task<()>>,
+    /// The song's wave as drawn: it rises from a flat sea once it is known.
+    curve: Arc<Vec<f32>>,
+    raised: Spring,
+    verses: Option<Verses>,
+    reading: Option<Task<()>>,
+    browsing: Option<Browsing>,
+    song: Arc<Song>,
+    /// Of the song that sounds, which may still be rising.
+    seconds: f32,
+    /// Where the song that is setting was left.
+    left: f32,
+    ask_in: f32,
+    state: PlayState,
+    now: Now,
+    mode: Mode,
+    /// How present each view is: list, playing, lyrics.
+    views: [Spring; 3],
+    swelling: Spring,
+    line: Spring,
+    clock: f32,
+    change: Option<Change>,
+    drops: Vec<Drop>,
+    hover: Option<f32>,
+    /// Where the song is being dragged to.
+    dragging: Option<f32>,
+    toast: Option<(SharedString, Task<()>)>,
+    /// Whether a next picture has been asked for.
+    awake: bool,
+    last: Instant,
+    meter: Meter,
+    songs_view: Entity<Songs>,
+    heading: Entity<Heading>,
+    controls: Entity<Controls>,
+    tabs: Entity<Tabs>,
+    focus: FocusHandle,
+}
+
+impl Marea {
+    pub fn new(
+        start: Start,
+        app: gio::Application,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let focus = cx.focus_handle();
+        window.focus(&focus, cx);
+        let plain = Scene::plain();
+        let song = Song::saying("Swell", tr("Loading…"));
+        let shown = Shown {
+            w: 0.0,
+            h: 0.0,
+            song: song.clone(),
+            presence: 0.0,
+            inks: plain.inks,
+        };
+        let marea = cx.weak_entity();
+        let mode = start.mode.unwrap_or(Mode::Playing);
+        let on = |m| Spring::new((mode == m) as u8 as f32, 5.5);
+        let mut this = Self {
+            swell: None,
+            scenes: HashMap::new(),
+            coming: HashMap::new(),
+            scene: plain.clone(),
+            plain,
+            worn: SharedString::default(),
+            film: None,
+            album: 0,
+            frame: None,
+            filmed: 0.0,
+            filming: None,
+            waves: HashMap::new(),
+            listening: None,
+            curve: Arc::new(vec![UNKNOWN_WAVE; wave::POINTS]),
+            raised: Spring::new(0.0, 3.0),
+            verses: None,
+            reading: None,
+            browsing: None,
+            song,
+            seconds: 0.0,
+            left: 0.0,
+            ask_in: 0.0,
+            state: PlayState::Stopped,
+            now: Now::default(),
+            mode,
+            views: [on(Mode::List), on(Mode::Playing), on(Mode::Lyrics)],
+            swelling: Spring::new(0.0, 2.4),
+            line: Spring::new(-1.0, 6.0),
+            clock: 3.0,
+            change: None,
+            drops: Vec::new(),
+            hover: None,
+            dragging: None,
+            toast: None,
+            awake: false,
+            last: Instant::now(),
+            meter: Meter {
+                shown: start.meter,
+                ..Default::default()
+            },
+            songs_view: cx.new(|_| Songs::new(shown.clone())),
+            heading: cx.new(|_| Heading {
+                shown: shown.clone(),
+                fits: HashMap::new(),
+            }),
+            controls: cx.new(|_| Controls {
+                shown: shown.clone(),
+                now: Now::default(),
+                marea: marea.clone(),
+            }),
+            tabs: cx.new(|_| Tabs { shown, mode, marea }),
+            focus,
+        };
+        cx.observe_window_bounds(window, |this, window, cx| {
+            this.tell_views(window, cx);
+            cx.notify();
+        })
+        .detach();
+        gtk::set_focused(window.is_window_active());
+        cx.observe_window_activation(window, |_, window, _| {
+            gtk::set_focused(window.is_window_active());
+        })
+        .detach();
+        cx.spawn_in(window, async move |this, cx| {
+            Self::live(app, start.mode.is_none(), this, cx).await
+        })
+        .detach();
+        this.tell_views(window, cx);
+        this.wake(window, cx);
+        this
+    }
+
+    /// Opens Swell and then listens to it for as long as the window is there.
+    async fn live(
+        app: gio::Application,
+        choose_view: bool,
+        this: gpui::WeakEntity<Self>,
+        cx: &mut gpui::AsyncWindowContext,
+    ) {
+        let (swell, mut news) = match Swell::open(app).await {
+            Ok(Some(opened)) => opened,
+            Ok(None) => {
+                let _ = this.update_in(cx, |this, window, cx| {
+                    this.song = Song::saying(tr("Sign In"), signed_out());
+                    this.tell_views(window, cx);
+                    cx.notify();
+                });
+                return;
+            }
+            Err(err) => {
+                log::warn!("could not open the session: {err:#}");
+                let _ = this.update_in(cx, |this, window, cx| {
+                    this.song = Song::saying("Swell", crate::session::open_error());
+                    this.tell_views(window, cx);
+                    cx.notify();
+                });
+                return;
+            }
+        };
+        let _ = this.update_in(cx, |this, window, cx| {
+            let last = swell.clone();
+            cx.on_app_quit(move |_, _| {
+                last.close();
+                async {}
+            })
+            .detach();
+            this.song = Song::nothing();
+            this.swell = Some(swell.clone());
+            this.songs_view
+                .update(cx, |songs, cx| songs.connect(swell.clone(), cx));
+            this.options(cx);
+            if choose_view && swell.playback.current().is_none() {
+                this.show(Mode::List, window, cx);
+            }
+            this.wake(window, cx);
+        });
+        cx.spawn({
+            let swell = swell.clone();
+            async move |_| swell.load_library().await
+        })
+        .detach();
+        while let Some(news) = news.recv().await {
+            let heard = this.update_in(cx, |this, window, cx| this.hear(news, window, cx));
+            if heard.is_err() {
+                return;
+            }
+        }
+    }
+
+    // ---- What the player says ---------------------------------------------------
+
+    fn hear(&mut self, news: News, window: &mut Window, cx: &mut Context<Self>) {
+        match news {
+            News::Player(Event::Track(song)) => {
+                let song = song.map_or_else(Song::nothing, Song::new);
+                self.follow(song, window, cx);
+            }
+            News::Player(Event::State(state)) => {
+                self.state = state;
+                self.ask_in = 0.0;
+                self.options(cx);
+            }
+            News::Player(Event::Seeked(to)) => {
+                self.seconds = to as f32;
+                self.ask_in = ASK_SECONDS;
+            }
+            News::Player(Event::Queue) => {
+                self.songs_view.update(cx, |songs, cx| songs.refresh(cx));
+                self.look_ahead(window, cx);
+            }
+            News::Player(Event::Options | Event::Format(_)) => self.options(cx),
+            News::Player(Event::SleepTimer) => {}
+            News::Player(Event::Error(words)) | News::Problem(words) => self.say(words, cx),
+            News::Library => {
+                self.songs_view.update(cx, |songs, cx| songs.refresh(cx));
+                self.options(cx);
+            }
+            News::Raise => window.activate_window(),
+            News::Quit => cx.quit(),
+        }
+        self.wake(window, cx);
+    }
+
+    /// Reads again what the buttons show.
+    fn options(&mut self, cx: &mut Context<Self>) {
+        let Some(swell) = &self.swell else { return };
+        let playback = &swell.playback;
+        self.now = Now {
+            playing: matches!(self.state, PlayState::Playing | PlayState::Loading),
+            waiting: self.state == PlayState::Loading,
+            liked: swell.is_liked(self.song.id),
+            shuffle: playback.shuffle(),
+            repeat: playback.repeat(),
+            format: playback.format().unwrap_or_default().into(),
+        };
+        tell(&self.controls, self.now.clone(), |v| &mut v.now, cx);
+    }
+
+    fn follow(&mut self, song: Arc<Song>, window: &mut Window, cx: &mut Context<Self>) {
+        let begun = self.swell.as_ref().and_then(|s| s.playback.position());
+        let left = self.seconds;
+        self.seconds = begun.unwrap_or(0.0) as f32;
+        self.ask_in = ASK_SECONDS;
+        self.dragging = None;
+        self.prepare(&song, window, cx);
+        match &mut self.change {
+            // Until the old sun has set, only what rises next changes.
+            Some(change) if change.at < 0.5 => {
+                change.song = song;
+                change.waited = 0.0;
+            }
+            // The one that was rising goes down from where it had got to.
+            Some(change) => {
+                self.left = left;
+                *change = Change {
+                    song,
+                    at: 1.0 - change.at,
+                    waited: 0.0,
+                };
+            }
+            // The same one again: only its time changes.
+            None if song == self.song => {}
+            None => {
+                self.left = left;
+                self.change = Some(Change {
+                    song,
+                    // At the start there is no other song to see off.
+                    at: if self.song.is_real() { 0.0 } else { 0.3 },
+                    waited: 0.0,
+                });
+            }
+        }
+    }
+
+    /// The old sun is under the water: from here on, everything is of the new song.
+    fn arrive(&mut self, song: Arc<Song>, window: &mut Window, cx: &mut Context<Self>) {
+        let again = song == self.song;
+        self.song = song;
+        self.worn = SharedString::default();
+        self.scene = self.plain.clone();
+        if let Some(scene) = self.scenes.get(&self.song.cover) {
+            self.worn = self.song.cover.clone();
+            self.scene = scene.clone();
+        }
+        if !again {
+            self.browsing = None;
+            self.raised = Spring::new(0.0, self.raised.stiffness);
+            self.curve = Arc::new(vec![UNKNOWN_WAVE; wave::POINTS]);
+            self.read(window, cx);
+            self.film(cx);
+        }
+        self.line = Spring::new(self.sung(), self.line.stiffness);
+        self.options(cx);
+        self.look_ahead(window, cx);
+        self.forget(cx);
+    }
+
+    fn say(&mut self, words: impl Into<SharedString>, cx: &mut Context<Self>) {
+        let silence = cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(TOAST).await;
+            let _ = this.update(cx, |this, cx| {
+                this.toast = None;
+                cx.notify();
+            });
+        });
+        self.toast = Some((words.into(), silence));
+        cx.notify();
+    }
+
+    // ---- What a song brings with it ---------------------------------------------
+
+    /// Has a song's cover fetched and its sea carved, away from the window's thread.
+    fn prepare(&mut self, song: &Song, window: &Window, cx: &mut Context<Self>) {
+        let key = song.cover.clone();
+        let Some(picture) = song.picture() else {
+            return;
+        };
+        if self.scenes.contains_key(&key) || self.coming.contains_key(&key) {
+            return;
+        }
+        // No larger than the sun gets.
+        let tall = window.viewport_size().height.as_f32() * window.scale_factor();
+        let size = if tall * 0.72 > 700.0 { 1280 } else { 640 };
+        let task = cx.spawn_in(window, {
+            let key = key.clone();
+            async move |this, cx| {
+                let bytes =
+                    runtime::spawn(async move { covers::picture(&picture, size).await }).await;
+                let scene = match bytes {
+                    Ok(bytes) => cx.background_spawn(async move { Scene::of(&bytes) }).await,
+                    Err(err) => {
+                        log::info!("no cover: {err:#}");
+                        None
+                    }
+                };
+                let _ = this.update_in(cx, |this, window, cx| {
+                    this.coming.remove(&key);
+                    let scene = scene.unwrap_or_else(|| this.plain.clone());
+                    this.scenes.insert(key.clone(), scene);
+                    // It came too late for its own sunrise: it gets another.
+                    if this.song.cover == key && this.worn != key && this.change.is_none() {
+                        this.left = this.seconds;
+                        this.change = Some(Change {
+                            song: this.song.clone(),
+                            at: 0.0,
+                            waited: 0.0,
+                        });
+                    }
+                    this.wake(window, cx);
+                });
+            }
+        });
+        self.coming.insert(key, task);
+    }
+
+    /// Gets the next song's cover ready, and listens to both songs for their waves.
+    fn look_ahead(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(swell) = self.swell.clone() else {
+            return;
+        };
+        let next = swell.playback.next_upcoming().map(Song::new);
+        if let Some(next) = &next {
+            self.prepare(next, window, cx);
+        }
+        let songs: Vec<_> = [Some(self.song.clone()), next]
+            .into_iter()
+            .flatten()
+            .filter(|song| song.is_real() && !self.waves.contains_key(&song.id))
+            .map(|song| song.id)
+            .collect();
+        self.listening = None;
+        if songs.is_empty() {
+            return;
+        }
+        self.listening = Some(cx.spawn_in(window, async move |this, cx| {
+            // What was heard before is only read, so it does not wait.
+            let mut unheard = Vec::new();
+            for song in songs {
+                let known = runtime::spawn(async move { Ok(wave::known(song).await) }).await;
+                match known {
+                    Ok(Some(wave)) => {
+                        let _ = this
+                            .update_in(cx, |this, window, cx| this.learn(song, wave, window, cx));
+                    }
+                    _ => unheard.push(song),
+                }
+            }
+            for song in unheard {
+                cx.background_executor().timer(LISTEN_AFTER).await;
+                match runtime::spawn(wave::of(swell.api.clone(), song)).await {
+                    Ok(wave) => {
+                        let _ = this
+                            .update_in(cx, |this, window, cx| this.learn(song, wave, window, cx));
+                    }
+                    Err(err) => log::info!("no wave for {song}: {err:#}"),
+                }
+            }
+        }));
+    }
+
+    fn learn(&mut self, song: u64, wave: Vec<f32>, window: &mut Window, cx: &mut Context<Self>) {
+        let wave = Arc::new(wave);
+        self.waves.insert(song, wave.clone());
+        self.songs_view
+            .update(cx, |songs, cx| songs.learn(song, wave, cx));
+        self.wake(window, cx);
+    }
+
+    /// Fetches the lyrics.
+    fn read(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.verses = None;
+        self.reading = None;
+        let (Some(swell), song) = (&self.swell, self.song.id) else {
+            return;
+        };
+        if song == 0 {
+            return;
+        }
+        let api = swell.api.clone();
+        self.reading = Some(cx.spawn_in(window, async move |this, cx| {
+            let words = runtime::spawn(async move { api.lyrics(song).await })
+                .await
+                .inspect_err(|err| log::debug!("no lyrics: {err:#}"))
+                .map(|lyrics| Words::new(&lyrics))
+                .unwrap_or_default();
+            let _ = this.update_in(cx, |this, window, cx| {
+                this.verses = Some(Verses::new(words));
+                this.line = Spring::new(this.sung(), this.line.stiffness);
+                this.wake(window, cx);
+            });
+        }));
+    }
+
+    /// Opens the album's animated cover, if it has one.
+    fn film(&mut self, cx: &mut Context<Self>) {
+        let album = self.song.info.album_id;
+        // From one song of an album to the next, it just goes on.
+        if self.film.is_some() && self.album == album {
+            return;
+        }
+        self.album = album;
+        self.film = None;
+        self.filming = None;
+        self.filmed = 0.0;
+        if let Some(frame) = self.frame.take() {
+            frame.discard(cx);
+        }
+        let Some(swell) = &self.swell else { return };
+        if album == 0 || cx.reduce_motion() {
+            return;
+        }
+        let mut answers = swell.api.load_cached(
+            tidal::Base::V1,
+            format!("albums/{album}"),
+            ALBUM_FRESH,
+            |album| album["videoCover"].as_str().map(str::to_owned),
+        );
+        self.filming = Some(cx.spawn(async move |this, cx| {
+            let Some(Ok(Some(id))) = answers.recv().await else {
+                return;
+            };
+            match runtime::spawn(async move { covers::video(&id).await }).await {
+                Ok(path) => {
+                    let _ = this.update(cx, |this, _| match Film::open(&path) {
+                        Ok(mut film) => {
+                            film.play(this.state == PlayState::Playing);
+                            this.film = Some(film);
+                            crate::glue::poke();
+                        }
+                        Err(err) => log::info!("animated cover: {err:#}"),
+                    });
+                }
+                Err(err) => log::info!("no animated cover: {err:#}"),
+            }
+        }));
+    }
+
+    /// Lets go of the covers that are neither here nor coming.
+    fn forget(&mut self, cx: &mut Context<Self>) {
+        let next = self
+            .swell
+            .as_ref()
+            .and_then(|s| s.playback.next_upcoming())
+            .and_then(|next| next.cover)
+            .unwrap_or_default();
+        let after = self.change.as_ref().map(|c| c.song.cover.clone());
+        let near = |key: &SharedString| {
+            *key == self.worn
+                || *key == self.song.cover
+                || *key.as_ref() == *next
+                || after.as_ref() == Some(key)
+        };
+        let old: Vec<_> = self.scenes.keys().filter(|k| !near(k)).cloned().collect();
+        for scene in old.iter().filter_map(|key| self.scenes.remove(key)) {
+            for picture in scene.pictures() {
+                cx.drop_image(picture, None);
+            }
+        }
+        if self.waves.len() > 500 {
+            let here = self.song.id;
+            self.waves.retain(|song, _| *song == here);
+        }
+    }
+
+    // ---- What can be asked of it ----------------------------------------------
+
+    fn ask(&mut self, what: impl FnOnce(&Rc<crate::playback::Playback>)) {
+        if let Some(swell) = &self.swell {
+            swell.ask(what);
+        }
+    }
+
+    pub fn next(&mut self, _: &mut Window, _: &mut Context<Self>) {
+        self.ask(|p| p.next());
+    }
+
+    pub fn previous(&mut self, _: &mut Window, _: &mut Context<Self>) {
+        self.ask(|p| p.previous());
+    }
+
+    pub fn toggle(&mut self, _: &mut Window, _: &mut Context<Self>) {
+        self.ask(|p| p.toggle());
+    }
+
+    pub fn shuffle(&mut self, _: &mut Window, _: &mut Context<Self>) {
+        self.ask(|p| p.set_shuffle(!p.shuffle()));
+    }
+
+    pub fn repeat(&mut self, _: &mut Window, _: &mut Context<Self>) {
+        self.ask(|p| {
+            p.set_repeat(match p.repeat() {
+                Repeat::Off => Repeat::All,
+                Repeat::All => Repeat::One,
+                Repeat::One => Repeat::Off,
+            })
+        });
+    }
+
+    pub fn like(&mut self, _: &mut Window, _: &mut Context<Self>) {
+        if let Some(swell) = self.swell.as_ref().filter(|_| self.song.is_real()) {
+            swell.like(self.song.id);
+        }
+    }
+
+    fn louder(&mut self, by: f64, cx: &mut Context<Self>) {
+        let Some(swell) = self.swell.clone() else {
+            return;
+        };
+        let volume = (swell.playback.volume() + by).clamp(0.0, 1.0);
+        swell.ask(|p| {
+            p.set_muted(false);
+            p.set_volume(volume);
+        });
+        let percent = (volume * 100.0).round();
+        self.say(format!("{} {percent} %", tr("Volume")), cx);
+    }
+
+    fn mute(&mut self, cx: &mut Context<Self>) {
+        let Some(swell) = self.swell.clone() else {
+            return;
+        };
+        let muted = !swell.playback.is_muted();
+        swell.ask(|p| p.set_muted(muted));
+        if muted {
+            self.say(tr("Muted"), cx);
+        } else {
+            self.louder(0.0, cx);
+        }
+    }
+
+    pub fn show(&mut self, mode: Mode, window: &mut Window, cx: &mut Context<Self>) {
+        if mode == Mode::List && self.mode != mode {
+            self.songs_view.update(cx, |songs, cx| songs.find(cx));
+        }
+        self.mode = mode;
+        self.wake(window, cx);
+    }
+
+    fn go_to(&mut self, seconds: f32, window: &mut Window, cx: &mut Context<Self>) {
+        // While one song sets and the other rises, the bar belongs to neither.
+        if self.song.is_real() && self.change.is_none() {
+            self.seconds = seconds.clamp(0.0, (self.song.seconds - 0.5).max(0.0));
+            self.ask_in = 2.0 * ASK_SECONDS;
+            let to = self.seconds as f64;
+            self.ask(|p| p.seek(to));
+            self.wake(window, cx);
+        }
+    }
+
+    /// The song goes on from where it was dragged to. Only now: each seek costs a new download.
+    fn let_go(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(to) = self.dragging.take() {
+            self.go_to(to.clamp(0.0, 1.0) * self.song.seconds, window, cx);
+            cx.notify();
+        }
+    }
+
+    /// Sings from the start of a line.
+    pub fn sing_from(&mut self, line: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let start = self
+            .verses
+            .as_ref()
+            .and_then(|v| v.words.starts.get(line).copied());
+        if let Some(start) = start {
+            self.browsing = None;
+            self.go_to(start, window, cx);
+        }
+    }
+
+    fn key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let keys = &event.keystroke;
+        if keys.modifiers.modified() {
+            if keys.key == "q" && keys.modifiers.control {
+                cx.quit();
+            }
+            return;
+        }
+        match keys.key.as_str() {
+            "space" if !event.is_held => self.toggle(window, cx),
+            "right" => self.go_to(self.seconds + 5.0, window, cx),
+            "left" => self.go_to(self.seconds - 5.0, window, cx),
+            "up" => self.louder(0.05, cx),
+            "down" => self.louder(-0.05, cx),
+            "m" => self.mute(cx),
+            "n" => self.next(window, cx),
+            "p" => self.previous(window, cx),
+            "s" => self.shuffle(window, cx),
+            "r" => self.repeat(window, cx),
+            "l" => self.like(window, cx),
+            "1" => self.show(Mode::List, window, cx),
+            "2" => self.show(Mode::Playing, window, cx),
+            "3" => self.show(Mode::Lyrics, window, cx),
+            "c" => {
+                self.show(Mode::List, window, cx);
+                self.songs_view.update(cx, |songs, cx| songs.choose(cx));
+            }
+            "q" => {
+                self.show(Mode::List, window, cx);
+                self.songs_view.update(cx, |songs, cx| {
+                    songs.open(List::Queue, tr("Queue").into(), cx)
+                });
+            }
+            "f" => {
+                self.meter.shown = !self.meter.shown;
+                self.wake(window, cx);
+            }
+            _ => {}
+        }
+    }
+
+    /// The wheel moves the lyrics; over the nearest wave it is the volume.
+    fn wheel(&mut self, event: &ScrollEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let turned = event.delta.pixel_delta(px(50.0)).y.as_f32();
+        let base = window.viewport_size().height.as_f32() - BAND;
+        if event.position.y.as_f32() > base {
+            self.louder((turned / 50.0 * 0.05).clamp(-0.1, 0.1) as f64, cx);
+        } else if self.mode == Mode::Lyrics
+            && let Some(verses) = &self.verses
+        {
+            let from = self.browsing.as_ref().map_or(self.line.at, |b| b.line);
+            let last = verses.words.lines.len().saturating_sub(1) as f32;
+            self.browsing = Some(Browsing {
+                line: (from - turned / 60.0).clamp(0.0, last),
+                age: 0.0,
+            });
+            self.wake(window, cx);
+        }
+    }
+
+    /// One ring for every few points the pointer travels over the water.
+    fn touch(&mut self, x: f32, y: f32, window: &mut Window, cx: &mut Context<Self>) {
+        let near = self
+            .drops
+            .last()
+            .is_some_and(|d| d.age < 0.12 || (d.x - x).abs() + (d.y - y).abs() < 26.0);
+        if self.drops.len() < 8 && !near && !cx.reduce_motion() {
+            self.drops.push(Drop { x, y, age: 0.0 });
+            self.wake(window, cx);
+        }
+    }
+
+    // ---- Time ---------------------------------------------------------------------
+
+    /// Asks for pictures until nothing is left to move.
+    fn wake(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        cx.notify();
+        if !self.awake {
+            self.awake = true;
+            self.last = Instant::now();
+            cx.on_next_frame(window, Self::tick);
+        }
+    }
+
+    /// Runs once per refresh of the screen, before anything is drawn.
+    fn tick(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let passed = self.last.elapsed().as_secs_f32();
+        let touched = self.change.is_some()
+            || self.dragging.is_some()
+            || !self.drops.is_empty()
+            || self.views.iter().any(|v| v.speed != 0.0);
+        if !touched && passed < AMBIENT_SECONDS {
+            cx.on_next_frame(window, Self::tick);
+            return;
+        }
+        self.last = Instant::now();
+        self.awake = self.advance(passed, window, cx);
+        self.tell_views(window, cx);
+        cx.notify();
+        if self.awake {
+            cx.on_next_frame(window, Self::tick);
+        }
+    }
+
+    /// Where the song in the sky is, in seconds.
+    fn place(&self) -> f32 {
+        if self.change.as_ref().is_some_and(|c| c.at < 0.5) {
+            self.left
+        } else {
+            self.seconds.min(self.song.seconds)
+        }
+    }
+
+    fn playhead(&self) -> f32 {
+        let song = self.song.seconds.max(1.0);
+        self.dragging.unwrap_or(self.place() / song).clamp(0.0, 1.0)
+    }
+
+    /// Which line is being sung.
+    fn sung(&self) -> f32 {
+        match &self.verses {
+            Some(v) if !v.words.starts.is_empty() => v.words.sung(self.place()),
+            _ => 0.0,
+        }
+    }
+
+    /// Moves everything forward; false when nothing is left to move.
+    fn advance(&mut self, passed: f32, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        // The song goes on behind a hidden window, but nothing leaps when it comes back.
+        let dt = passed.min(0.1);
+        let still = cx.reduce_motion();
+        let playing = self.state == PlayState::Playing;
+        let mut moving = playing;
+        if playing {
+            self.seconds += passed;
+            self.ask_in -= passed;
+            if self.ask_in <= 0.0 {
+                self.ask_in = ASK_SECONDS;
+                let told = self.swell.as_ref().and_then(|s| s.playback.position());
+                if let Some(told) = told.map(|p| p as f32) {
+                    let off = told - self.seconds;
+                    // Small differences are walked off, so the light never twitches.
+                    self.seconds += if off.abs() > 0.25 { off } else { off * 0.3 };
+                }
+            }
+        }
+        if let Some(mut change) = self.change.take() {
+            let next = if still {
+                1.0
+            } else {
+                change.at + dt / CHANGE_SECONDS
+            };
+            let crossing = change.at < 0.5 && next >= 0.5;
+            let cover = &change.song.cover;
+            if crossing
+                && !cover.is_empty()
+                && !self.scenes.contains_key(cover)
+                && change.waited < PATIENCE
+            {
+                // The new sea is still being carved: hold the dusk a little longer.
+                change.at = 0.499;
+                change.waited += passed;
+                self.change = Some(change);
+            } else {
+                change.at = next;
+                self.change = (next < 1.0).then(|| change.clone());
+                if crossing {
+                    self.arrive(change.song, window, cx);
+                }
+            }
+            moving = true;
+        }
+        for (i, spring) in self.views.iter_mut().enumerate() {
+            let target = (MODES[i].0 == self.mode) as u8 as f32;
+            if still {
+                *spring = Spring::new(target, spring.stiffness);
+            }
+            moving |= spring.step(target, dt);
+        }
+
+        if let Some(wave) = self.waves.get(&self.song.id)
+            && self.raised.at < 1.0
+        {
+            moving |= self.raised.step(1.0, dt);
+            let up = self.raised.at;
+            self.curve = if up < 1.0 {
+                let rise = |v: &f32| UNKNOWN_WAVE + (v - UNKNOWN_WAVE) * up;
+                Arc::new(wave.iter().map(rise).collect())
+            } else {
+                wave.clone()
+            };
+        }
+        let voice = self.curve[(self.playhead() * (self.curve.len() - 1) as f32) as usize];
+        let swell = if !playing || still {
+            0.0
+        } else {
+            0.45 + voice * 0.75
+        };
+        moving |= self.swelling.step(swell, dt);
+        if !still {
+            self.clock += dt * self.swelling.at.min(1.0);
+        }
+
+        let mut line = self.sung();
+        if let Some(browsing) = &mut self.browsing {
+            line = browsing.line;
+            // Lyrics that nobody timed stay where they are put.
+            let timed = self
+                .verses
+                .as_ref()
+                .is_some_and(|v| !v.words.starts.is_empty());
+            if timed && playing {
+                browsing.age += passed;
+                if browsing.age > BROWSING_SECONDS {
+                    self.browsing = None;
+                }
+            }
+        }
+        moving |= self.line.step(line, dt);
+
+        if let Some(film) = &mut self.film {
+            film.play(playing);
+            if let Some(frame) = film.take()
+                && let Some(old) = self.frame.replace(frame)
+            {
+                old.discard(cx);
+            }
+        }
+        if self.frame.is_some() && self.filmed < 1.0 {
+            self.filmed = (self.filmed + dt * 1.6).min(1.0);
+            moving = true;
+        }
+
+        for drop in &mut self.drops {
+            drop.age += dt;
+        }
+        self.drops.retain(|d| d.age < Drop::LIFE);
+        moving || !self.drops.is_empty()
+    }
+
+    /// How far the sun is below its place while the song changes: 1 is fully set.
+    fn set(&self) -> f32 {
+        let Some(change) = &self.change else {
+            return 0.0;
+        };
+        let t = 1.0 - (change.at * 2.0 - 1.0).abs();
+        t * t * (3.0 - 2.0 * t)
+    }
+
+    /// How much of the new song's colours has arrived. They come as dusk falls.
+    fn dusk(&self) -> Option<(&Scene, f32)> {
+        let change = self.change.as_ref().filter(|c| c.at < 0.5)?;
+        let scene = if change.song.cover.is_empty() {
+            &self.plain
+        } else {
+            self.scenes.get(&change.song.cover)?
+        };
+        let t = ((change.at - 0.25) / 0.25).clamp(0.0, 1.0);
+        Some((scene, t * t * (3.0 - 2.0 * t)))
+    }
+
+    fn inks(&self) -> Palette {
+        let here = self.scene.inks;
+        self.dusk()
+            .map_or(here, |(scene, t)| here.mix(&scene.inks, t))
+    }
+
+    // ---- Picture --------------------------------------------------------------------
+
+    fn sea(&self, window: &Window) -> Sea {
+        let view = window.viewport_size();
+        // A browser can report an empty window while it is being laid out.
+        let (w, h) = (
+            view.width.as_f32().max(320.0),
+            view.height.as_f32().max(320.0),
+        );
+        let [list, now, lyrics] = self.views.map(|s| s.at);
+        let base = h - BAND;
+        let column = views::column_width(w, h);
+        // On whole pixels, or the water's rows would blur into each other.
+        let level = (list * (base - 92.0) + now * h * 0.57 + lyrics * h * 0.46).round();
+        let (big, small) = ((h * 0.36).min(w * 0.24), (h * 0.2).min(w * 0.14));
+        // The sun goes down as the song goes by.
+        let sinking = -0.62 + 0.9 * self.playhead();
+        let hung = if views::roomy(w) {
+            SIDE + column / 2.0
+        } else {
+            -column
+        };
+        let radius = (list * column / 2.0 + now * big + lyrics * small).max(8.0);
+        let x = list * hung + now * w * 0.7 + lyrics * w * 0.83;
+        let y = list * (100.0 + column / 2.0)
+            + now * (h * 0.57 + big * sinking)
+            + lyrics * (h * 0.46 + small * sinking);
+        let away = (level - (y - radius) + 12.0).max(0.0);
+        Sea {
+            w,
+            h,
+            level,
+            base,
+            clock: self.clock,
+            swell: self.swelling.at.clamp(0.0, 1.3),
+            calm: lyrics.clamp(0.0, 1.0),
+            playhead: self.playhead(),
+            sun: (x, y + self.set() * away),
+            radius,
+            round: (now + lyrics).clamp(0.0, 1.0),
+            glow: (now + lyrics * 0.8).clamp(0.0, 1.0),
+            inks: self.inks(),
+        }
+    }
+
+    /// Words leave before the sun does and come back after it.
+    fn risen(&self) -> f32 {
+        (1.0 - self.set() * 1.6).max(0.0)
+    }
+
+    /// Passes on what each view shows; the ones it does not change keep their drawing.
+    fn tell_views(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let view = window.viewport_size();
+        let risen = self.risen();
+        let [list, now, _] = self.views.map(|s| presence(s.at));
+        let shown = |presence| Shown {
+            w: view.width.as_f32().max(320.0),
+            h: view.height.as_f32().max(320.0),
+            song: self.song.clone(),
+            presence,
+            inks: self.inks(),
+        };
+        if list > 0.0 {
+            let played = (self.playhead() * 40.0) as u32;
+            tell(&self.songs_view, shown(list * risen), |v| &mut v.shown, cx);
+            tell(&self.songs_view, played, |v| &mut v.played, cx);
+        }
+        if now > 0.0 {
+            tell(&self.heading, shown(now * risen), |v| &mut v.shown, cx);
+        }
+        let named = shown((1.0 - now) * risen);
+        tell(&self.controls, named, |v| &mut v.shown, cx);
+        tell(&self.tabs, shown(1.0), |v| &mut v.shown, cx);
+        tell(&self.tabs, self.mode, |v| &mut v.mode, cx);
+    }
+
+    /// The pictures to draw: `across` is how many of the screen's points the sun takes.
+    fn art(scene: &Scene, across: f32) -> Art {
+        let small = across < scene.side * 0.6;
+        Art {
+            cover: if small { &scene.half } else { &scene.full }.clone(),
+            mirrored: scene.mirrored.clone(),
+            water: scene.water.clone(),
+        }
+    }
+
+    fn count(&mut self) -> f32 {
+        let since = *self.meter.since.get_or_insert_with(Instant::now);
+        self.meter.drawn += 1;
+        let passed = since.elapsed().as_secs_f32();
+        if passed >= 1.0 {
+            self.meter.rate = self.meter.drawn as f32 / passed;
+            self.meter.drawn = 0;
+            self.meter.since = Some(Instant::now());
+            if self.meter.shown {
+                eprintln!("{:.1} pictures a second", self.meter.rate);
+            }
+        }
+        self.meter.rate
+    }
+}
+
+/// What to do without a session. This window cannot open one yet: that needs somewhere to type.
+fn signed_out() -> &'static str {
+    if crate::i18n::tidal_locale().starts_with("es") {
+        "Abre Swell, inicia sesión en TIDAL y vuelve a abrir Marea."
+    } else {
+        "Open Swell, sign in to TIDAL, and open Marea again."
+    }
+}
+
+/// Views fade in the second half of their way in, so two never overlap.
+fn presence(spring: f32) -> f32 {
+    (spring * 2.0 - 1.0).clamp(0.0, 1.0)
+}
+
+fn layer(paint: impl FnOnce(&mut Window) + 'static) -> gpui::Div {
+    div()
+        .absolute()
+        .size_full()
+        .child(canvas(|_, _, _| {}, move |_, _, window, _| paint(window)).size_full())
+}
+
+impl Render for Marea {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let sea = self.sea(window);
+        let Sea {
+            w,
+            h,
+            level,
+            base,
+            playhead,
+            inks,
+            ..
+        } = sea;
+        let risen = self.risen();
+        let [list, now, words] = self.views.map(|s| presence(s.at));
+        let real = self.song.is_real();
+        let ghost = self.hover.filter(|_| self.change.is_none() && real);
+        let curve = self.curve.clone();
+        let across = sea.radius * 2.0 * window.scale_factor();
+
+        let mut root = div()
+            .id("marea")
+            .track_focus(&self.focus)
+            .on_key_down(cx.listener(Self::key))
+            .on_mouse_move(cx.listener(move |this, e: &MouseMoveEvent, window, cx| {
+                let (x, y) = (e.position.x.as_f32(), e.position.y.as_f32());
+                if this.dragging.is_some() {
+                    this.dragging = Some(x / w);
+                    if e.pressed_button != Some(MouseButton::Left) {
+                        this.let_go(window, cx); // It was released outside the window.
+                    }
+                } else if y > level + 6.0 && y < base - 80.0 {
+                    this.touch(x, y, window, cx);
+                }
+            }))
+            .on_mouse_up(
+                MouseButton::Left,
+                cx.listener(|this, _, window, cx| this.let_go(window, cx)),
+            )
+            .on_scroll(cx.listener(Self::wheel))
+            .relative()
+            .size_full()
+            .overflow_hidden()
+            .bg(inks.sky.color())
+            .font_family(views::TEXT)
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(inks.text.color());
+
+        // ---- The picture -----------------------------------------------------
+        {
+            let still = Self::art(&self.scene, across);
+            let paint = |art: &Art, part: fn(&Sea, &Art, &mut Window)| {
+                let (sea, art) = (sea.clone(), art.clone());
+                layer(move |window| part(&sea, &art, window))
+            };
+            let film = self.frame.as_ref().map(|frame| Art {
+                cover: frame.image.clone(),
+                mirrored: frame.mirrored.clone(),
+                water: still.water.clone(),
+            });
+            let sky = sea.sun.1 - sea.radius < level;
+            let glow = |part| paint(&still, part).opacity(sea.glow);
+            let covered = film.is_some() && self.filmed >= 1.0;
+            root = root
+                .when(sky && sea.glow > 0.0, |r| r.child(glow(Sea::paint_glow)))
+                .when(sky && !covered, |r| r.child(paint(&still, Sea::paint_sun)))
+                .when_some(film.as_ref().filter(|_| sky), |r, film| {
+                    r.child(paint(film, Sea::paint_sun).opacity(self.filmed))
+                })
+                .child(paint(&still, Sea::paint_surface))
+                .when(sea.glow > 0.0, |r| r.child(glow(Sea::paint_mirrored_glow)))
+                .when(!covered, |r| {
+                    r.child(paint(&still, Sea::paint_mirrored_sun).opacity(1.0 - self.filmed))
+                })
+                .when_some(film.as_ref(), |r, film| {
+                    r.child(paint(film, Sea::paint_mirrored_sun).opacity(self.filmed))
+                });
+        }
+        if let Some((scene, t)) = self.dusk().filter(|(_, t)| *t > 0.0) {
+            let art = Self::art(scene, across);
+            // The new sea comes in over the old one, whose sun is already gone.
+            let sea = Sea {
+                sun: (sea.sun.0, -h * 4.0),
+                ..sea.clone()
+            };
+            root = root.child(
+                layer(move |window| {
+                    sea.paint_surface(&art, window);
+                    sea.paint_mirrored_sun(&art, window);
+                })
+                .opacity(t),
+            );
+        }
+        {
+            let (sea, drops, curve) = (sea.clone(), self.drops.clone(), curve.clone());
+            root = root.child(layer(move |window| {
+                sea.paint_sparks(window);
+                sea.paint_drops(&drops, window);
+                sea.paint_song(&curve, ghost, window);
+            }));
+        }
+
+        // ---- Words -------------------------------------------------------------
+        if list * risen > 0.0 {
+            root = root.child(keep(&self.songs_view));
+        }
+        if now * risen > 0.0 {
+            root = root.child(keep(&self.heading));
+        }
+        if words * risen > 0.0 {
+            let (line, there) = (self.line.at, words * risen);
+            match &mut self.verses {
+                Some(verses) if !verses.words.lines.is_empty() => {
+                    root = root.children(verses.show(&sea, line, there, window, cx));
+                }
+                other => {
+                    let none: SharedString = if !real {
+                        self.song.title.clone()
+                    } else if other.is_none() {
+                        tr("Loading…").into()
+                    } else {
+                        tr("No Lyrics for This Track").into()
+                    };
+                    root = root.child(
+                        at(SIDE, level - 74.0)
+                            .font_family(views::DISPLAY)
+                            .text_size(px(30.0))
+                            .line_height(px(40.0))
+                            .opacity(there)
+                            .child(none),
+                    );
+                }
+            }
+        }
+
+        // ---- The song's wave is the seek bar --------------------------------------
+        let crest = |to: f32| base - sea.song_height(&curve, to);
+        let (now_x, now_y) = (playhead * w, crest(playhead));
+        let foam = inks.foam.color();
+        root = root.when(real, |r| {
+            r.child(
+                layer(move |window| {
+                    let x = (now_x - 1.0).clamp(0.0, w - 2.0);
+                    window.paint_quad(fill(
+                        rect(x, now_y - 14.0, 2.0, base + 4.0 - now_y + 14.0),
+                        foam,
+                    ));
+                })
+                .opacity(risen),
+            )
+        });
+        let label = |to: f32, seconds: f32, strong: bool| {
+            at((to * w - 26.0).clamp(8.0, w - 60.0), crest(to) - 42.0)
+                .w(px(52.0))
+                .h(px(26.0))
+                .flex()
+                .items_center()
+                .justify_center()
+                .text_size(px(14.0))
+                .font_weight(FontWeight::BOLD)
+                .bg(if strong { inks.front } else { inks.accent }.color())
+                .text_color(if strong { inks.foam } else { inks.front }.color())
+                .child(clock(seconds))
+        };
+        let length = self.song.seconds;
+        if real {
+            root = root.child(label(playhead, playhead * length, true).opacity(risen));
+        }
+        if let Some(to) = ghost.filter(|to| (to - playhead).abs() * w > 56.0) {
+            root = root.child(label(to, to * length, false));
+        }
+        root = root.child(
+            at(0.0, base - 78.0)
+                .id("song-wave")
+                .role(Role::Slider)
+                .aria_label(tr("Seek"))
+                .w_full()
+                .h(px(92.0))
+                .cursor_pointer()
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(move |this, e: &MouseDownEvent, window, cx| {
+                        if this.song.is_real() && this.change.is_none() {
+                            this.dragging = Some(e.position.x.as_f32() / w);
+                            this.wake(window, cx);
+                        }
+                    }),
+                )
+                .on_mouse_move(cx.listener(move |this, e: &MouseMoveEvent, window, cx| {
+                    let to = e.position.x.as_f32() / w;
+                    this.hover = Some(to);
+                    if this.dragging.is_some() && e.pressed_button == Some(MouseButton::Left) {
+                        this.dragging = Some(to);
+                        this.wake(window, cx);
+                    }
+                    cx.notify();
+                }))
+                .on_hover(cx.listener(|this, over: &bool, _, cx| {
+                    if !over {
+                        this.hover = None;
+                        cx.notify();
+                    }
+                })),
+        );
+
+        root = root.child(keep(&self.controls)).child(keep(&self.tabs));
+        if let Some((words, _)) = &self.toast {
+            root = root.child(
+                at(0.0, base - 62.0).w_full().flex().justify_center().child(
+                    div()
+                        .max_w(px(w - 2.0 * SIDE))
+                        .px_5()
+                        .py_2()
+                        .rounded_full()
+                        .bg(inks.foam.color())
+                        .text_color(inks.front.color())
+                        .text_size(px(15.0))
+                        .font_weight(FontWeight::BOLD)
+                        .child(words.clone()),
+                ),
+            );
+        }
+        let rate = self.count();
+        if self.meter.shown {
+            root = root.child(
+                at(SIDE + 92.0, 40.0)
+                    .text_size(px(14.0))
+                    .line_height(px(22.0))
+                    .child(format!("{rate:.0} fps")),
+            );
+        }
+        root
+    }
+}

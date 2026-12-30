@@ -122,6 +122,9 @@ pub enum Icon {
     Previous,
     Next,
     Heart(bool),
+    Shuffle(bool),
+    /// Whether it repeats, and whether only this song.
+    Repeat(bool, bool),
 }
 
 pub fn paint_icon(icon: Icon, b: Bounds<Pixels>, ink: Hsla, window: &mut Window) {
@@ -152,6 +155,45 @@ pub fn paint_icon(icon: Icon, b: Bounds<Pixels>, ink: Hsla, window: &mut Window)
             shape(&[(5.0, 5.0), (16.0, 12.0), (5.0, 19.0)]);
             shape(&[(16.4, 5.0), (19.0, 5.0), (19.0, 19.0), (16.4, 19.0)]);
         }
+        // Both are inked as solid shapes: thin while off, thick and with a dot under them when on.
+        Icon::Shuffle(on) | Icon::Repeat(on, _) => {
+            let t = if on { 1.5 } else { 1.0 };
+            let bar = |from: (f32, f32), to: (f32, f32)| {
+                let (dx, dy) = (to.0 - from.0, to.1 - from.1);
+                let long = dx.hypot(dy);
+                let (nx, ny) = (-dy / long * t, dx / long * t);
+                [
+                    (from.0 + nx, from.1 + ny),
+                    (to.0 + nx, to.1 + ny),
+                    (to.0 - nx, to.1 - ny),
+                    (from.0 - nx, from.1 - ny),
+                ]
+            };
+            if matches!(icon, Icon::Shuffle(_)) {
+                shape(&bar((2.0, 6.0), (7.0, 6.0)));
+                shape(&bar((6.6, 5.6), (14.4, 16.4)));
+                shape(&bar((14.0, 16.0), (18.5, 16.0)));
+                shape(&bar((2.0, 16.0), (7.0, 16.0)));
+                shape(&bar((6.6, 16.4), (9.4, 12.6)));
+                shape(&bar((11.6, 9.4), (14.4, 5.6)));
+                shape(&bar((14.0, 6.0), (18.5, 6.0)));
+                shape(&[(17.5, 2.0), (23.0, 6.0), (17.5, 10.0)]);
+                shape(&[(17.5, 12.0), (23.0, 16.0), (17.5, 20.0)]);
+            } else {
+                shape(&bar((3.0, 11.0), (3.0, 4.0)));
+                shape(&bar((3.0 - t, 5.0), (17.5, 5.0)));
+                shape(&bar((21.0, 9.0), (21.0, 16.0)));
+                shape(&bar((21.0 + t, 15.0), (6.5, 15.0)));
+                shape(&[(16.5, 1.0), (22.0, 5.0), (16.5, 9.0)]);
+                shape(&[(7.5, 11.0), (2.0, 15.0), (7.5, 19.0)]);
+                if let Icon::Repeat(_, true) = icon {
+                    shape(&bar((12.0, 7.6), (12.0, 12.6)));
+                }
+            }
+            if on {
+                shape(&[(10.2, 21.8), (13.8, 21.8), (13.8, 24.6), (10.2, 24.6)]);
+            }
+        }
         Icon::Heart(full) => {
             let mut path = if full {
                 PathBuilder::fill()
@@ -166,5 +208,27 @@ pub fn paint_icon(icon: Icon, b: Bounds<Pixels>, ink: Hsla, window: &mut Window)
                 window.paint_path(path, ink);
             }
         }
+    }
+}
+
+/// Points down to what a name opens, or up to where it came from.
+pub fn paint_chevron(b: Bounds<Pixels>, up: bool, ink: Hsla, window: &mut Window) {
+    let (x, y) = (b.origin.x.as_f32(), b.origin.y.as_f32());
+    let (w, h) = (b.size.width.as_f32(), b.size.height.as_f32());
+    let mut path = PathBuilder::fill();
+    let p = |px: f32, py: f32| pt(x + px * w, y + if up { 1.0 - py } else { py } * h);
+    path.add_polygon(
+        &[
+            p(0.0, 0.3),
+            p(0.13, 0.17),
+            p(0.5, 0.55),
+            p(0.87, 0.17),
+            p(1.0, 0.3),
+            p(0.5, 0.82),
+        ],
+        true,
+    );
+    if let Ok(path) = path.build() {
+        window.paint_path(path, ink);
     }
 }

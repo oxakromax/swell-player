@@ -1,0 +1,104 @@
+# Marea
+
+A second interface for Swell, drawn with [GPUI](https://gpui.rs): the cover is
+a sun that sets as the song goes by. The GTK app stays as it is and remains
+the one that is packaged, until Marea can do everything it does.
+
+## What it shares with Swell
+
+Everything below the interface. `src/main.rs` includes the app's own files
+(`../src/api.rs`, `playback/`, `tidal/`, `library.rs`…) by path, unmodified, so
+the session, the cache, the settings, the queue, the media keys, the tray and
+the playback engine are the same, and a fix in one is a fix in both.
+
+Those files name a few things of GTK: GLib, GIO and the application.
+`toolkit/` gives them the real GLib and GIO, and a stand-in for the rest.
+GPUI runs the window's thread, so `src/glue.rs` gives GLib its turn when it has
+something to do; nothing polls.
+
+It is a separate crate with its own lock file: Swell's build does not know
+about GPUI.
+
+## The idea
+
+- **The cover inks the window.** Its colours become the paper, the sea, the
+  text and the part of the song already played (`src/palette.rs`). Text
+  colours are adjusted until they reach a 7:1 contrast.
+- **The cover is the sun.** It goes down as the song advances and sets on the
+  last note; the next one rises in its own colours. The sea mirrors it. If the
+  album has an animated cover, that is what shines (`src/video.rs`).
+- **The song is a wave.** Its loudness is the seek bar. TIDAL does not give it,
+  so each song is decoded once in the background, in its smallest version, and
+  400 bytes are kept (`src/wave.rs`). Until then its wave stays flat: nothing
+  is made up.
+- **The tide is the navigation.** Low tide shows the list, high tide the
+  song, and in the lyrics the lines to come are still under water.
+- **Pausing calms the sea**, and a calm sea draws no frames.
+- **The title is set as large as it fits**, so long ones wrap whole.
+
+## Running it
+
+```sh
+cd marea && cargo run --release
+```
+
+On Arch it needs `libxkbcommon`, `wayland`, a Vulkan driver and the GStreamer
+plugins that Swell already uses, plus an H.264 decoder for animated covers
+(`gst-libav` or a hardware one).
+
+It opens the session saved by Swell, so sign in there first. Only one of the two
+can be open at a time: they share the queue and the media keys.
+
+| Key | |
+| --- | --- |
+| Space | play or pause |
+| ← → | seek 5 seconds |
+| ↑ ↓, M | volume, mute |
+| N, P | next, previous |
+| S, R, L | shuffle, repeat, favourite |
+| 1, 2, 3 | collection, playing, lyrics |
+| C, Q | choose a list, open the queue |
+| F | frames a second |
+
+The wheel moves the lyrics, and changes the volume over the controls.
+
+`MAREA_MODE` (`list`, `playing`, `lyrics`), `MAREA_METER`, `MAREA_W` and
+`MAREA_H` choose how it starts. Swell's own `SWELL_PLAY` works too.
+
+## Still only in the GTK app
+
+Signing in, search, albums and artists, editing the queue and the playlists,
+preferences, videos and closing to the tray.
+
+## Tests
+
+```sh
+cargo test -- --skip every_string_is_translated
+```
+
+The tests of the shared files run here too. The one skipped reads the sources
+of the app to look for untranslated text, so it only makes sense there. Marea
+uses texts that the app already has, so it needs no translations of its own.
+
+## How it draws
+
+GPUI has no custom shaders, so everything is built from what it draws fast on
+every platform: textured and rounded rectangles.
+
+- The water of a cover is computed once, on a background thread and before the
+  song needs it, into two textures (`src/water.rs`). Each frame only slides
+  them, row by row, with the perspective of a sea (`src/sea.rs`). The mirrored
+  sun is cut into the same rows.
+- Rows that do not overlap share one layer, so each pass is one batch.
+- Texts, list and controls are cached views (`src/views.rs`, `src/songs.rs`)
+  that are laid out again only when what they show changes, not when the sea
+  moves. Only the rows in sight exist.
+- The lines carved in the wave are one filled shape. Traced strokes cost far
+  more.
+- The sea runs at up to 60 frames a second and goes to the screen's own rate
+  while something is being dragged or changing.
+
+## Licences
+
+The code is GPL-3.0-or-later, like Swell. The fonts are Dela Gothic One and
+Zen Kaku Gothic New, under the SIL Open Font License (`assets/fonts`).
