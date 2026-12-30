@@ -356,8 +356,10 @@ fn image(bounds: Bounds<Pixels>, corner: Pixels, image: &Arc<RenderImage>, windo
     );
 }
 
-pub fn paint_cover(b: Bounds<Pixels>, cover: &Arc<RenderImage>, window: &mut Window) {
-    image(b, px(0.0), cover, window);
+/// A small picture: square for records, round for people.
+pub fn paint_cover(b: Bounds<Pixels>, round: bool, cover: &Arc<RenderImage>, window: &mut Window) {
+    let corner = if round { b.size.width / 2.0 } else { px(0.0) };
+    image(b, corner, cover, window);
 }
 
 fn ellipse(x: f32, y: f32, rx: f32, ry: f32, thick: f32, ink: Hsla, window: &mut Window) {

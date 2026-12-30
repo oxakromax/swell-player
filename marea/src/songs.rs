@@ -1,22 +1,27 @@
-//! The list of songs, and the list of lists. Only the rows in sight exist.
+//! The list: songs, records, people and what a search finds. Only the rows in sight exist.
 
 use gpui::{
-    AnyElement, Context, FontWeight, RenderImage, Role, ScrollStrategy, SharedString, Task,
-    UniformListScrollHandle, Window, canvas, div, prelude::*, px, uniform_list,
+    AnyElement, Context, Entity, FocusHandle, FontWeight, Hsla, RenderImage, Role, ScrollStrategy,
+    SharedString, Task, UniformListScrollHandle, Window, canvas, div, prelude::*, px, uniform_list,
 };
 use lru::LruCache;
 use std::{num::NonZeroUsize, ops::Range, rc::Rc, sync::Arc, time::Duration};
+use tokio::sync::Notify;
 
 use crate::{
     covers::{self, Picture},
-    draw,
-    i18n::{tr, trn},
-    lists::{self, Arrival, Entry, List},
+    draw::{self, Icon},
+    field::{Field, Typed},
+    i18n::tr,
+    library,
+    lists::{self, Arrival, Door, List, Row, tracks},
+    model::TrackInfo,
     player::Swell,
     runtime, scene,
     sea::{self, BAND},
+    search_data,
     song::Song,
-    views::{DISPLAY, SIDE, Shown, at, clock, column_width, roomy},
+    views::{DISPLAY, SIDE, Shown, at, clock, column_width, icon_button, roomy},
     wave,
 };
 
@@ -25,81 +30,189 @@ const ROW: f32 = 62.0;
 const KEPT: NonZeroUsize = NonZeroUsize::new(300).unwrap();
 /// While the list flies past, only the rows where it stops are worth fetching.
 const SETTLE: Duration = Duration::from_millis(90);
+/// How long after the last letter a search is made.
+const TYPING: Duration = Duration::from_millis(300);
+/// How many pages one can go back.
+const PAST: usize = 30;
+/// The next part of a long list is asked for this many rows before its end.
+const AHEAD: usize = 20;
 
 type Wave = Arc<Vec<f32>>;
+
+/// A page of the list, as it was left.
+struct Page {
+    id: u64,
+    door: Door,
+    rows: Vec<Row>,
+    songs: usize,
+    minutes: u32,
+    loading: bool,
+    failed: bool,
+    /// What was searched for, if this is the search.
+    query: String,
+    fetching: Option<Task<()>>,
+    /// Asks for the next part of a list that waits to be asked.
+    wanted: Arc<Notify>,
+    scroll: UniformListScrollHandle,
+}
+
+impl Page {
+    fn new(id: u64, door: Door) -> Self {
+        Self {
+            id,
+            loading: !door.to.is_here(),
+            door,
+            rows: Vec::new(),
+            songs: 0,
+            minutes: 0,
+            failed: false,
+            query: String::new(),
+            fetching: None,
+            wanted: Arc::default(),
+            scroll: UniformListScrollHandle::new(),
+        }
+    }
+
+    fn count(&mut self) {
+        let songs = self.rows.iter().filter_map(Row::song);
+        self.songs = songs.clone().count();
+        self.minutes = (songs.map(|s| s.seconds).sum::<f32>() / 60.0) as u32;
+    }
+
+    /// What there is to say when there are no rows.
+    fn quiet(&self) -> Option<SharedString> {
+        let to = &self.door.to;
+        Some(match (self.rows.len(), self.loading, self.failed) {
+            (1.., ..) => return None,
+            (_, true, _) => tr("Loading…").into(),
+            (_, _, true) => to.failed().into(),
+            _ if !self.query.is_empty() => tr("No Results for “{query}”")
+                .replace("{query}", &self.query)
+                .into(),
+            _ => to.empty().into(),
+        })
+    }
+
+    /// The songs that go on after one is played, and where it is among them.
+    fn songs_from(&self, i: usize) -> (Vec<TrackInfo>, usize) {
+        // On these pages each section is a list of its own.
+        let apart = matches!(self.door.to, List::Search | List::Artist(_));
+        let is_song = |row: &Row| row.song().is_some();
+        let (mut from, mut to) = (0, self.rows.len());
+        if apart {
+            from = self.rows[..i]
+                .iter()
+                .rposition(|r| !is_song(r))
+                .map_or(0, |at| at + 1);
+            to = self.rows[i..]
+                .iter()
+                .position(|r| !is_song(r))
+                .map_or(to, |n| i + n);
+        }
+        let info = |row: &Row| row.song().map(|s| s.info.clone());
+        let before = self.rows[from..i].iter().filter(|r| is_song(r)).count();
+        (
+            self.rows[from..to].iter().filter_map(info).collect(),
+            before,
+        )
+    }
+
+    /// What "Playing from" says.
+    fn source(&self) -> String {
+        if self.door.to == List::Search {
+            tr("Search “{query}”").replace("{query}", &self.query)
+        } else {
+            self.door.title.to_string()
+        }
+    }
+}
 
 pub struct Songs {
     pub shown: Shown,
     /// How much of the current song's silhouette is inked, in fortieths.
     pub played: u32,
     swell: Option<Rc<Swell>>,
-    list: List,
-    title: SharedString,
-    songs: Vec<Arc<Song>>,
-    minutes: u32,
-    loading: bool,
-    failed: bool,
-    entries: Vec<Entry>,
+    page: Page,
+    /// The pages behind this one, which are gone back to.
+    past: Vec<Page>,
+    pages: u64,
+    field: Entity<Field>,
+    /// Where the keyboard goes while nothing is typed.
+    home: FocusHandle,
     /// The cover of the latest favourite, which stands for them all.
     favourite: Option<Picture>,
-    /// Showing the lists rather than the songs of one.
-    choosing: bool,
     /// What each row wears; nothing while it is on its way, or if there is none.
     pictures: LruCache<Picture, Option<Arc<RenderImage>>>,
     waves: LruCache<u64, Option<Wave>>,
     in_sight: Range<usize>,
     settling: Option<Task<()>>,
-    fetching: Option<Task<()>>,
-    scroll: UniformListScrollHandle,
 }
 
 impl Songs {
-    pub fn new(shown: Shown) -> Self {
+    pub fn new(
+        shown: Shown,
+        home: FocusHandle,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let field = cx.new(|cx| Field::new(tr("Search TIDAL"), cx));
+        cx.subscribe_in(&field, window, |this, _, typed, window, cx| match typed {
+            Typed::Changed => this.search(false, cx),
+            Typed::Done => {
+                let door = lists::link(this.field.read(cx).text().trim());
+                match door {
+                    Some(door) => this.open(door, window, cx),
+                    None => {
+                        this.search(true, cx);
+                        search_data::remember(&this.page.query);
+                    }
+                }
+            }
+            Typed::Leave => this.back(window, cx),
+        })
+        .detach();
+        let mut page = Page::new(0, Door::favourites());
+        page.loading = true;
         Self {
             shown,
             played: 0,
             swell: None,
-            list: List::Favourites,
-            title: SharedString::default(),
-            songs: Vec::new(),
-            minutes: 0,
-            loading: true,
-            failed: false,
-            entries: Vec::new(),
+            page,
+            past: Vec::new(),
+            pages: 0,
+            field,
+            home,
             favourite: None,
-            choosing: false,
             pictures: LruCache::new(KEPT),
             waves: LruCache::new(KEPT),
             in_sight: 0..0,
             settling: None,
-            fetching: None,
-            scroll: UniformListScrollHandle::new(),
         }
     }
 
     pub fn connect(&mut self, swell: Rc<Swell>, cx: &mut Context<Self>) {
         self.swell = Some(swell);
-        self.refresh(cx);
-        self.open(List::Favourites, tr("Favourite Tracks").into(), cx);
+        self.fill(cx);
+        cx.spawn(async move |this, cx| {
+            search_data::recent().await;
+            let _ = this.update(cx, |this, cx| this.refresh(cx));
+        })
+        .detach();
     }
 
     /// The lists, or what is in the queue, changed.
     pub fn refresh(&mut self, cx: &mut Context<Self>) {
         let Some(swell) = &self.swell else { return };
-        let mut entries = lists::entries(swell);
-        if let Some(entry) = entries.first_mut() {
-            entry.picture = self.favourite.clone();
-        }
-        if entries != self.entries {
-            self.entries = entries;
-            cx.notify();
-        }
-        if self.list == List::Queue {
-            let songs = lists::queue(swell);
-            if songs != self.songs {
-                self.songs = songs;
-                self.changed(cx);
-            }
+        let rows = match self.page.door.to {
+            List::Collection => lists::collection(swell, self.favourite.clone()),
+            List::Queue => lists::queue(swell),
+            List::Search if self.page.query.is_empty() => lists::recent(),
+            // Its heart may have changed.
+            _ => return cx.notify(),
+        };
+        if rows != self.page.rows {
+            self.page.rows = rows;
+            self.changed(cx);
         }
     }
 
@@ -108,109 +221,284 @@ impl Songs {
         cx.notify();
     }
 
-    pub fn choose(&mut self, cx: &mut Context<Self>) {
-        self.choosing = !self.choosing;
-        self.refresh(cx);
-        self.scroll.scroll_to_item(0, ScrollStrategy::Top);
+    // ---- From page to page ---------------------------------------------------------
+
+    /// Opens a page, or goes back to it if it is the one before.
+    pub fn open(&mut self, door: Door, window: &mut Window, cx: &mut Context<Self>) {
+        if self.swell.is_none() {
+            return;
+        }
+        if door.to == self.page.door.to {
+            self.page.scroll.scroll_to_item(0, ScrollStrategy::Top);
+        } else if self.past.last().is_some_and(|p| p.door.to == door.to) {
+            return self.back(window, cx);
+        } else {
+            self.pages += 1;
+            let next = Page::new(self.pages, door);
+            let left = std::mem::replace(&mut self.page, next);
+            if self.past.len() == PAST {
+                self.past.remove(0);
+            }
+            self.past.push(left);
+            self.fill(cx);
+        }
+        self.arrived(window, cx);
+    }
+
+    pub fn back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        match self.past.pop() {
+            Some(page) => {
+                self.page = page;
+                self.refresh(cx);
+                self.arrived(window, cx);
+            }
+            None => window.focus(&self.home, cx),
+        }
+    }
+
+    fn arrived(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.in_sight = 0..0;
+        if self.page.door.to == List::Search {
+            let query = self.page.query.clone();
+            self.field.update(cx, |field, cx| {
+                if field.text().trim() != query {
+                    field.set(&query, cx);
+                }
+                field.select_all(cx);
+            });
+        }
+        self.take_keys(window, cx);
         cx.notify();
     }
 
-    pub fn open(&mut self, list: List, title: SharedString, cx: &mut Context<Self>) {
+    /// Gives the keyboard to whom it belongs on this page.
+    pub fn take_keys(&self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.page.door.to == List::Search {
+            window.focus(&self.field.read(cx).focus.clone(), cx);
+        } else {
+            window.focus(&self.home, cx);
+        }
+    }
+
+    /// Whether letters are being typed, rather than asking things of the player.
+    pub fn typing(&self, window: &Window, cx: &gpui::App) -> bool {
+        self.field.read(cx).focus.is_focused(window)
+    }
+
+    /// Has the page's rows brought.
+    fn fill(&mut self, cx: &mut Context<Self>) {
         let Some(swell) = self.swell.clone() else {
             return;
         };
-        self.choosing = false;
-        self.songs.clear();
-        self.title = title;
-        self.failed = false;
-        self.loading = list != List::Queue;
-        self.scroll.scroll_to_item(0, ScrollStrategy::Top);
-        if list == List::Queue {
-            self.songs = lists::queue(&swell);
+        if self.page.door.to.is_here() {
+            return self.refresh(cx);
         }
-        let mut arrivals = list.fetch(&swell);
-        self.list = list;
-        self.fetching = Some(cx.spawn(async move |this, cx| {
+        let id = self.page.id;
+        let mut arrivals = self.page.door.to.fetch(&swell, self.page.wanted.clone());
+        self.page.fetching = Some(cx.spawn(async move |this, cx| {
             while let Some(arrival) = arrivals.recv().await {
-                let heard = this.update(cx, |this, cx| {
-                    let wrap = |songs: Vec<_>| songs.into_iter().map(Song::new);
-                    match arrival {
-                        Ok(Arrival::More(songs)) => this.songs.extend(wrap(songs)),
-                        Ok(Arrival::All(songs)) => this.songs = wrap(songs).collect(),
-                        Ok(Arrival::Done) => this.loading = false,
-                        Err(err) => {
-                            this.loading = false;
-                            this.failed = this.songs.is_empty();
-                            swell.problem(this.list.failed(), &err);
-                        }
-                    }
-                    this.changed(cx);
-                });
-                if heard.is_err() {
+                if this
+                    .update(cx, |this, cx| this.arrive(id, arrival, cx))
+                    .is_err()
+                {
                     return;
                 }
             }
         }));
-        self.changed(cx);
-    }
-
-    fn changed(&mut self, cx: &mut Context<Self>) {
-        if self.list == List::Favourites
-            && let Some(first) = self.songs.iter().find_map(|s| s.picture())
-        {
-            self.favourite = Some(first);
-        }
-        self.minutes = (self.songs.iter().map(|s| s.seconds).sum::<f32>() / 60.0) as u32;
         cx.notify();
     }
 
+    fn arrive(&mut self, id: u64, arrival: anyhow::Result<Arrival>, cx: &mut Context<Self>) {
+        // It may be for a page that is waiting to be gone back to.
+        let Some(page) = std::iter::once(&mut self.page)
+            .chain(&mut self.past)
+            .find(|page| page.id == id)
+        else {
+            return;
+        };
+        match arrival {
+            Ok(Arrival::About(door)) => page.door = door,
+            Ok(Arrival::More(mut rows)) => page.rows.append(&mut rows),
+            Ok(Arrival::All(rows)) => page.rows = rows,
+            Ok(Arrival::Done) => page.loading = false,
+            Err(err) => {
+                page.loading = false;
+                page.failed = page.rows.is_empty();
+                if let Some(swell) = &self.swell {
+                    swell.problem(page.door.to.failed(), &err);
+                }
+            }
+        }
+        page.count();
+        if page.door.to == List::Favourites
+            && let Some(first) = page
+                .rows
+                .iter()
+                .find_map(|r| r.song().and_then(|s| s.picture()))
+        {
+            self.favourite = Some(first);
+        }
+        cx.notify();
+    }
+
+    fn changed(&mut self, cx: &mut Context<Self>) {
+        self.page.count();
+        cx.notify();
+    }
+
+    /// Searches for what is written, once the hand rests or at once.
+    fn search(&mut self, at_once: bool, cx: &mut Context<Self>) {
+        let (Some(swell), true) = (&self.swell, self.page.door.to == List::Search) else {
+            return;
+        };
+        let query = self.field.read(cx).text().trim().to_owned();
+        let same = query == self.page.query;
+        if same && !(at_once && (self.page.loading || self.page.failed)) {
+            return;
+        }
+        self.page.query = query.clone();
+        self.page.failed = false;
+        self.page.fetching = None;
+        self.page.loading = false;
+        if query.is_empty() {
+            self.page.scroll.scroll_to_item(0, ScrollStrategy::Top);
+            return self.refresh(cx);
+        }
+        if let Some(door) = lists::link(&query) {
+            self.page.rows = vec![Row::Door(door)];
+            return self.changed(cx);
+        }
+        // What was found for the last letter stays until there is something better.
+        if !matches!(self.page.rows.first(), Some(Row::Heading(_, _))) || self.shows_recent() {
+            self.page.rows.clear();
+        }
+        self.page.loading = true;
+        let (id, api) = (self.page.id, swell.api.clone());
+        self.page.fetching = Some(cx.spawn(async move |this, cx| {
+            if !at_once {
+                cx.background_executor().timer(TYPING).await;
+            }
+            let found = runtime::spawn(lists::search(api, query)).await;
+            let _ = this.update(cx, |this, cx| {
+                match found {
+                    Ok(rows) => {
+                        this.arrive(id, Ok(Arrival::All(rows)), cx);
+                        if this.page.id == id {
+                            this.page.scroll.scroll_to_item(0, ScrollStrategy::Top);
+                        }
+                    }
+                    Err(err) => {
+                        if this.page.id == id {
+                            this.page.rows.clear();
+                        }
+                        this.arrive(id, Err(err), cx);
+                    }
+                }
+                this.arrive(id, Ok(Arrival::Done), cx);
+            });
+        }));
+        cx.notify();
+    }
+
+    fn shows_recent(&self) -> bool {
+        self.page.rows.last() == Some(&Row::Forget)
+    }
+
+    // ---- What can be asked of a page --------------------------------------------------
+
     /// Brings the song that plays into sight, if it is in the list.
     pub fn find(&mut self, cx: &mut Context<Self>) {
-        if let Some(i) = self.songs.iter().position(|s| *s == self.shown.song)
-            && !self.choosing
-        {
-            self.scroll.scroll_to_item(i, ScrollStrategy::Center);
+        let playing = |row: &Row| row.song().is_some_and(|s| *s == self.shown.song);
+        if let Some(i) = self.page.rows.iter().position(playing) {
+            self.page.scroll.scroll_to_item(i, ScrollStrategy::Center);
             cx.notify();
         }
     }
 
-    fn pressed(&mut self, i: usize, cx: &mut Context<Self>) {
-        let Some(swell) = self.swell.clone() else {
+    fn pressed(&mut self, i: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let (Some(swell), Some(row)) = (self.swell.clone(), self.page.rows.get(i).cloned()) else {
             return;
         };
-        if self.choosing {
-            if let Some(entry) = self.entries.get(i).cloned() {
-                self.open(entry.list, entry.title.into(), cx);
-            }
-            return;
+        if self.page.door.to == List::Search && !self.page.query.is_empty() {
+            search_data::remember(&self.page.query);
         }
-        let Some(song) = self.songs.get(i).filter(|s| s.info.available) else {
-            return;
+        let song = match row {
+            Row::Heading(_, None) => return,
+            Row::Heading(_, Some(door)) | Row::Door(door) => return self.open(door, window, cx),
+            Row::Words(words) => {
+                self.field.update(cx, |field, cx| field.set(&words, cx));
+                self.take_keys(window, cx);
+                search_data::remember(&words);
+                return self.search(true, cx);
+            }
+            Row::Forget => {
+                search_data::clear_recent();
+                self.take_keys(window, cx);
+                return self.refresh(cx);
+            }
+            Row::Song(song) => song,
         };
-        if *song == self.shown.song {
+        if song == self.shown.song {
             swell.ask(|p| p.toggle());
-        } else if self.list == List::Queue {
+        } else if !song.info.available {
+        } else if self.page.door.to == List::Queue {
             // The first row is what plays now.
             if let Some(ahead) = i.checked_sub(1) {
                 swell.ask(|p| p.jump_to(ahead));
             }
         } else {
-            let songs = self.songs.iter().map(|s| s.info.clone()).collect();
-            swell.play(songs, i, self.title.to_string(), self.list.target());
+            let (songs, from) = self.page.songs_from(i);
+            swell.play(songs, from, self.page.source(), self.page.door.to.target());
         }
+    }
+
+    fn play(&mut self, shuffled: bool, cx: &mut Context<Self>) {
+        let Some(swell) = self.swell.clone() else {
+            return;
+        };
+        let (title, target) = (self.page.source(), self.page.door.to.target());
+        let go = move |songs: Vec<TrackInfo>| {
+            if shuffled {
+                swell.play_shuffled(songs, title, target);
+            } else if songs.is_empty() {
+                swell.say(tr("There's nothing to play here"));
+            } else {
+                swell.play(songs, 0, title, target);
+            }
+        };
+        // An artist's page only shows a few of the songs that this plays.
+        let (List::Artist(artist), Some(swell)) = (&self.page.door.to, self.swell.clone()) else {
+            let info = |row: &Row| row.song().map(|s| s.info.clone());
+            return go(self.page.rows.iter().filter_map(info).collect());
+        };
+        let songs = lists::top_tracks(swell.api.clone(), *artist);
+        cx.spawn(async move |_, _| match runtime::spawn(songs).await {
+            Ok(songs) => go(songs),
+            Err(err) => swell.problem(tr("Couldn't load the artist's tracks"), &err),
+        })
+        .detach();
     }
 
     // ---- What rows wear -------------------------------------------------------
 
     fn picture_of(&self, i: usize) -> Option<Picture> {
-        if self.choosing {
-            self.entries.get(i)?.picture.clone()
-        } else {
-            self.songs.get(i)?.picture()
+        match self.page.rows.get(i)? {
+            // An album's songs all wear the same: they show their number instead.
+            Row::Song(_) if matches!(self.page.door.to, List::Album(_)) => None,
+            Row::Song(song) => song.picture(),
+            Row::Door(door) => door.picture.clone(),
+            _ => None,
         }
     }
 
+    fn song_at(&self, i: usize) -> Option<&Arc<Song>> {
+        self.page.rows.get(i).and_then(Row::song)
+    }
+
     fn look(&mut self, rows: Range<usize>, cx: &mut Context<Self>) {
+        if self.page.loading && rows.end + AHEAD > self.page.rows.len() {
+            self.page.wanted.notify_one();
+        }
         self.in_sight = rows;
         if self.settling.is_some() {
             return;
@@ -218,11 +506,7 @@ impl Songs {
         let missing = self.in_sight.clone().any(|i| {
             self.picture_of(i)
                 .is_some_and(|p| !self.pictures.contains(&p))
-                || (!self.choosing
-                    && self
-                        .songs
-                        .get(i)
-                        .is_some_and(|s| !self.waves.contains(&s.id)))
+                || self.song_at(i).is_some_and(|s| !self.waves.contains(&s.id))
         });
         if missing {
             self.settling = Some(cx.spawn(async move |this, cx| {
@@ -237,37 +521,10 @@ impl Songs {
 
     fn dress(&mut self, cx: &mut Context<Self>) {
         for i in self.in_sight.clone() {
-            if let Some(picture) = self.picture_of(i)
-                && !self.pictures.contains(&picture)
-            {
-                self.put_on(picture.clone(), None, cx);
-                cx.spawn(async move |this, cx| {
-                    let wanted = picture.clone();
-                    let bytes =
-                        runtime::spawn(async move { covers::picture(&wanted, 160).await }).await;
-                    let small = match bytes {
-                        Ok(bytes) => {
-                            cx.background_spawn(async move { scene::thumbnail(&bytes) })
-                                .await
-                        }
-                        Err(err) => {
-                            log::debug!("no small cover: {err:#}");
-                            None
-                        }
-                    };
-                    if small.is_some() {
-                        let _ = this.update(cx, |this, cx| {
-                            this.put_on(picture, small, cx);
-                            cx.notify();
-                        });
-                    }
-                })
-                .detach();
+            if let Some(picture) = self.picture_of(i) {
+                self.fetch_picture(picture, cx);
             }
-            if self.choosing {
-                continue;
-            }
-            if let Some(song) = self.songs.get(i).map(|s| s.id)
+            if let Some(song) = self.song_at(i).map(|s| s.id)
                 && !self.waves.contains(&song)
             {
                 self.waves.put(song, None);
@@ -280,6 +537,34 @@ impl Songs {
                 .detach();
             }
         }
+    }
+
+    fn fetch_picture(&mut self, picture: Picture, cx: &mut Context<Self>) {
+        if self.pictures.contains(&picture) {
+            return;
+        }
+        self.put_on(picture.clone(), None, cx);
+        cx.spawn(async move |this, cx| {
+            let wanted = picture.clone();
+            let bytes = runtime::spawn(async move { covers::picture(&wanted, 160).await }).await;
+            let small = match bytes {
+                Ok(bytes) => {
+                    cx.background_spawn(async move { scene::thumbnail(&bytes) })
+                        .await
+                }
+                Err(err) => {
+                    log::debug!("no small cover: {err:#}");
+                    None
+                }
+            };
+            if small.is_some() {
+                let _ = this.update(cx, |this, cx| {
+                    this.put_on(picture, small, cx);
+                    cx.notify();
+                });
+            }
+        })
+        .detach();
     }
 
     fn put_on(
@@ -295,34 +580,87 @@ impl Songs {
 
     // ---- Rows --------------------------------------------------------------------
 
-    fn row(&mut self, i: usize, cx: &mut Context<Self>) -> AnyElement {
-        let text = self.shown.inks.text.color();
+    /// A small picture, or a patch of colour until there is one.
+    fn worn(
+        &mut self,
+        picture: Option<Picture>,
+        round: bool,
+        size: f32,
+    ) -> impl IntoElement + use<> {
         let accent = self.shown.inks.accent.color();
-        let picture = self
-            .picture_of(i)
-            .and_then(|p| self.pictures.get(&p).cloned());
-        let (title, more, current, available, last, wave) = if self.choosing {
-            let Some(entry) = self.entries.get(i) else {
-                return div().into_any_element();
-            };
-            let count = entry.count.map(tracks).unwrap_or_default();
-            let open = entry.list == self.list;
-            (entry.title.clone().into(), count, open, true, None, None)
-        } else {
-            let Some(song) = self.songs.get(i) else {
-                return div().into_any_element();
-            };
-            let current = *song == self.shown.song;
-            let wave = self.waves.get(&song.id).cloned().flatten();
-            (
-                song.title.clone(),
-                song.artists.clone(),
-                current,
-                song.info.available,
-                Some(clock(song.seconds)),
-                wave,
-            )
+        let image = picture.and_then(|p| self.pictures.get(&p).cloned().flatten());
+        canvas(
+            |_, _, _| {},
+            move |b, _, window, _| match image {
+                Some(image) => sea::paint_cover(b, round, &image, window),
+                None => {
+                    let corner = if round { b.size.width / 2.0 } else { px(0.0) };
+                    let patch = gpui::fill(b, accent.opacity(0.35)).corner_radii(corner);
+                    window.paint_quad(patch);
+                }
+            },
+        )
+        .size(px(size))
+        .flex_none()
+    }
+
+    fn row(&mut self, i: usize, cx: &mut Context<Self>) -> AnyElement {
+        let Some(row) = self.page.rows.get(i).cloned() else {
+            return div().into_any_element();
         };
+        let text = self.shown.inks.text.color();
+        let of_album = matches!(self.page.door.to, List::Album(_));
+        let square = || {
+            div()
+                .size(px(44.0))
+                .flex_none()
+                .flex()
+                .items_center()
+                .justify_center()
+        };
+        let mut current = false;
+        let mut available = true;
+        let (sign, title, more) = match &row {
+            Row::Heading(title, door) => {
+                return self.heading(i, title.clone(), door.is_some(), text, cx);
+            }
+            Row::Song(song) => {
+                current = *song == self.shown.song;
+                available = song.info.available;
+                let sign = if of_album {
+                    let number = song.info.track_number.to_string();
+                    square()
+                        .font_family(DISPLAY)
+                        .text_size(px(18.0))
+                        .child(number)
+                        .into_any_element()
+                } else {
+                    self.worn(song.picture(), false, 44.0).into_any_element()
+                };
+                (sign, song.title.clone(), song.artists.clone())
+            }
+            Row::Door(door) => {
+                let round = matches!(door.to, List::Artist(_));
+                let sign = self.worn(door.picture.clone(), round, 44.0);
+                (
+                    sign.into_any_element(),
+                    door.title.clone(),
+                    door.more.clone(),
+                )
+            }
+            Row::Words(words) => {
+                let glass = canvas(
+                    |_, _, _| {},
+                    move |b, _, window, _| draw::paint_icon(Icon::Search, b, text, window),
+                );
+                let sign = square().child(glass.size(px(20.0)));
+                (sign.into_any_element(), words.clone(), "".into())
+            }
+            Row::Forget => (square().into_any_element(), tr("Clear").into(), "".into()),
+        };
+        let song = row.song();
+        let wave = song.and_then(|s| self.waves.get(&s.id).cloned().flatten());
+        let last = song.map(|s| clock(s.seconds));
         let w = self.shown.w;
         let (on, off) = (text, text.opacity(if current { 0.3 } else { 0.2 }));
         let played = if current {
@@ -333,7 +671,11 @@ impl Songs {
         div()
             .id(i)
             .role(Role::Button)
-            .aria_label(format!("{title}, {more}"))
+            .aria_label(if more.is_empty() {
+                title.clone()
+            } else {
+                format!("{title}, {more}").into()
+            })
             .flex()
             .items_center()
             .gap_4()
@@ -344,18 +686,8 @@ impl Songs {
                 row.cursor_pointer().hover(|r| r.bg(text.opacity(0.08)))
             })
             .when(!available, |row| row.opacity(0.45))
-            .on_click(cx.listener(move |this, _, _, cx| this.pressed(i, cx)))
-            .child(
-                canvas(
-                    |_, _, _| {},
-                    move |b, _, window, _| match picture.flatten() {
-                        Some(picture) => sea::paint_cover(b, &picture, window),
-                        None => window.paint_quad(gpui::fill(b, accent.opacity(0.35))),
-                    },
-                )
-                .size(px(44.0))
-                .flex_none(),
-            )
+            .on_click(cx.listener(move |this, _, window, cx| this.pressed(i, window, cx)))
+            .child(sign)
             .child(
                 div()
                     .flex_1()
@@ -371,16 +703,18 @@ impl Songs {
                             })
                             .child(title),
                     )
-                    .child(
-                        div()
-                            .truncate()
-                            .text_size(px(14.0))
-                            .line_height(px(20.0))
-                            .opacity(0.8)
-                            .child(more),
-                    ),
+                    .when(!more.is_empty(), |words| {
+                        words.child(
+                            div()
+                                .truncate()
+                                .text_size(px(14.0))
+                                .line_height(px(20.0))
+                                .opacity(0.8)
+                                .child(more),
+                        )
+                    }),
             )
-            .when(w > 720.0 && !self.choosing, |row| {
+            .when(w > 720.0 && song.is_some(), |row| {
                 row.child(
                     canvas(
                         |_, _, _| {},
@@ -406,29 +740,133 @@ impl Songs {
             .into_any_element()
     }
 
-    /// The list's name, which opens the other lists.
-    fn name(&self, size: f32, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let text = self.shown.inks.text.color();
-        let (title, more) = if self.choosing {
-            (tr("Collection").into(), tracks_and_time(&self.title, None))
-        } else {
-            (
-                self.title.clone(),
-                tracks_and_time(&tracks(self.songs.len()), Some(self.minutes)),
+    /// The name of the rows under it.
+    fn heading(
+        &self,
+        i: usize,
+        title: SharedString,
+        opens: bool,
+        text: Hsla,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        div()
+            .id(i)
+            .flex()
+            .items_end()
+            .justify_between()
+            .gap_4()
+            .w_full()
+            .h(px(ROW))
+            .px_4()
+            .pb(px(6.0))
+            .child(
+                div()
+                    .min_w_0()
+                    .truncate()
+                    .font_family(DISPLAY)
+                    .text_size(px(19.0))
+                    .line_height(px(28.0))
+                    .child(title.clone()),
             )
+            .when(opens, |row| {
+                row.child(
+                    div()
+                        .id("all")
+                        .role(Role::Button)
+                        .aria_label(format!("{}: {title}", tr("View All")))
+                        .flex_none()
+                        .px_3()
+                        .mr(px(-12.0))
+                        .rounded_full()
+                        .cursor_pointer()
+                        .hover(|d| d.bg(text.opacity(0.08)))
+                        .text_size(px(15.0))
+                        .line_height(px(28.0))
+                        .font_weight(FontWeight::BOLD)
+                        .on_click(
+                            cx.listener(move |this, _, window, cx| this.pressed(i, window, cx)),
+                        )
+                        .child(tr("View All")),
+                )
+            })
+            .into_any_element()
+    }
+
+    // ---- The page's own name -----------------------------------------------------------
+
+    /// What the page is about: its name, which opens the other lists, or what is searched.
+    fn name(&mut self, size: f32, lines: usize, cx: &mut Context<Self>) -> AnyElement {
+        let text = self.shown.inks.text.color();
+        let Door {
+            to,
+            title,
+            more,
+            picture,
+        } = self.page.door.clone();
+        if to == List::Search {
+            return div()
+                .font_family(DISPLAY)
+                .text_size(px(size.min(28.0)))
+                .line_height(px(size.min(28.0) * 1.4))
+                .child(self.field.clone())
+                .child(
+                    canvas(
+                        |_, _, _| {},
+                        move |b, _, window, _| draw::paint_underline(b, text, window),
+                    )
+                    .w_full()
+                    .h(px(10.0)),
+                )
+                .into_any_element();
+        }
+        // A long name gets smaller letters and more lines instead of losing its end.
+        let whole = lines > 1;
+        let tight = roomy(self.shown.w) && low(self.shown.h);
+        let (size, lines) = match title.chars().count() {
+            40.. if whole => (size * 0.56, 4),
+            17.. if whole => (size * 0.74, 3),
+            17.. => (size * 0.72, 2),
+            10.. if tight => (size * 0.72, 2),
+            _ => (size, lines),
         };
-        let back = self.choosing;
+        let about = matches!(to, List::Album(_) | List::Artist(_));
+        let listed = matches!(
+            to,
+            List::Album(_) | List::Playlist(_) | List::Favourites | List::Queue
+        );
+        let detail = |words: SharedString| {
+            div()
+                .truncate()
+                .text_size(px(15.0))
+                .line_height(px(20.0))
+                .opacity(0.85)
+                .child(words)
+        };
+        let opens = to != List::Collection;
+        // A low window needs all of the narrow column for the words.
+        let sign = picture.filter(|_| !tight && (about || matches!(to, List::Playlist(_))));
+        let sign = sign.map(|picture| {
+            self.fetch_picture(picture.clone(), cx);
+            self.worn(Some(picture), matches!(to, List::Artist(_)), 64.0)
+        });
         div()
             .id("list")
-            .role(Role::Button)
-            .aria_label(format!("{title}, {}", tr("Collection")))
-            .cursor_pointer()
             .rounded_sm()
-            .hover(|d| d.bg(text.opacity(0.08)))
-            .on_click(cx.listener(|this, _, _, cx| this.choose(cx)))
+            .when(opens, |name| {
+                name.role(Role::Button)
+                    .aria_label(format!("{title}, {}", tr("Collection")))
+                    .cursor_pointer()
+                    .hover(|d| d.bg(text.opacity(0.08)))
+                    .on_click(
+                        cx.listener(|this, _, window, cx| {
+                            this.open(Door::collection(), window, cx)
+                        }),
+                    )
+            })
             .flex()
             .items_center()
             .gap_3()
+            .children(sign)
             .child(
                 div()
                     .flex_1()
@@ -438,42 +876,92 @@ impl Songs {
                             .font_family(DISPLAY)
                             .text_size(px(size))
                             .line_height(gpui::relative(1.12))
-                            .line_clamp(2)
+                            .line_clamp(lines)
                             .text_ellipsis()
                             .child(title),
                     )
-                    .child(
-                        div()
-                            .mt_1()
-                            .truncate()
-                            .text_size(px(15.0))
-                            .line_height(px(20.0))
-                            .opacity(0.8)
-                            .child(more),
+                    .when(about && !more.is_empty(), |name| name.child(detail(more)))
+                    .when(
+                        listed && (self.page.songs > 0 || !about) && (whole || !about),
+                        |name| {
+                            let songs = tracks(self.page.songs);
+                            name.child(detail(tracks_and_time(&songs, self.page.minutes)))
+                        },
                     ),
             )
-            .child(
-                canvas(
-                    |_, _, _| {},
-                    move |b, _, window, _| draw::paint_chevron(b, back, text, window),
+            .when(opens, |name| {
+                name.child(
+                    canvas(
+                        |_, _, _| {},
+                        move |b, _, window, _| draw::paint_chevron(b, text, window),
+                    )
+                    .size(px(18.0))
+                    .flex_none(),
                 )
-                .size(px(18.0))
-                .flex_none(),
-            )
+            })
+            .into_any_element()
+    }
+
+    fn back_button(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let text = self.shown.inks.text.color();
+        (!self.past.is_empty()).then(|| {
+            icon_button(tr("Back"), Icon::Back, 40.0, text)
+                .on_click(cx.listener(|this, _, window, cx| this.back(window, cx)))
+                .into_any_element()
+        })
+    }
+
+    fn buttons(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let text = self.shown.inks.text.color();
+        let to = &self.page.door.to;
+        let mut all = Vec::new();
+        let plays = matches!(
+            to,
+            List::Album(_) | List::Artist(_) | List::Playlist(_) | List::Favourites
+        );
+        if plays && self.page.songs > 0 {
+            all.push(
+                icon_button(tr("Play"), Icon::Play, 40.0, text)
+                    .on_click(cx.listener(|this, _, _, cx| this.play(false, cx)))
+                    .into_any_element(),
+            );
+            if self.shown.w > 700.0 {
+                all.push(
+                    icon_button(tr("Shuffle"), Icon::Shuffle(false), 40.0, text)
+                        .on_click(cx.listener(|this, _, _, cx| this.play(true, cx)))
+                        .into_any_element(),
+                );
+            }
+        }
+        let (Some(swell), Some(item)) = (&self.swell, to.item()) else {
+            return all;
+        };
+        // One's own playlists are always in the collection.
+        let own = matches!(&item, library::Item::Playlist(id)
+            if swell.library.own_playlists().iter().any(|p| p.uuid == *id));
+        if swell.library.is_loaded() && !own {
+            let liked = swell.is_liked(&item);
+            let name = match (&item, liked) {
+                (library::Item::Artist(_), false) => tr("Follow"),
+                (library::Item::Artist(_), true) => tr("Unfollow"),
+                (_, false) => tr("Add to Favourites"),
+                (_, true) => tr("Remove from Favourites"),
+            };
+            let swell = swell.clone();
+            all.push(
+                icon_button(name, Icon::Heart(liked), 40.0, text)
+                    .on_click(move |_, _, _| swell.like(item.clone()))
+                    .into_any_element(),
+            );
+        }
+        all
     }
 }
 
-fn tracks(n: usize) -> SharedString {
-    trn("{n} track", "{n} tracks", n as u64)
-        .replace("{n}", &n.to_string())
-        .into()
-}
-
-fn tracks_and_time(tracks: &str, minutes: Option<u32>) -> SharedString {
+fn tracks_and_time(tracks: &str, minutes: u32) -> SharedString {
     match minutes {
-        Some(m) if m >= 60 => format!("{tracks}, {} h {} min", m / 60, m % 60).into(),
-        Some(m) => format!("{tracks}, {m} min").into(),
-        None => tracks.to_owned().into(),
+        m if m >= 60 => format!("{tracks}, {} h {} min", m / 60, m % 60).into(),
+        m => format!("{tracks}, {m} min").into(),
     }
 }
 
@@ -486,21 +974,12 @@ impl Render for Songs {
         } else {
             (SIDE - 16.0, 158.0)
         };
-        let count = if self.choosing {
-            self.entries.len()
-        } else {
-            self.songs.len()
-        };
-        let quiet = match (count, self.loading, self.failed) {
-            (1.., ..) => None,
-            (_, true, _) => Some(tr("Loading…")),
-            (_, _, true) => Some(self.list.failed()),
-            _ => Some(self.list.empty()),
-        };
         let rows = cx.processor(|this: &mut Self, rows: Range<usize>, _, cx| {
             this.look(rows.clone(), cx);
             rows.map(|i| this.row(i, cx)).collect::<Vec<_>>()
         });
+        let quiet = self.page.quiet();
+        let (back, buttons) = (self.back_button(cx), self.buttons(cx));
         div()
             .size_full()
             .opacity(presence)
@@ -511,23 +990,77 @@ impl Render for Songs {
                     .right(px(SIDE - 16.0))
                     .bottom(px(BAND + 98.0))
                     .child(
-                        uniform_list("songs", count, rows)
-                            .track_scroll(&self.scroll)
+                        uniform_list("songs", self.page.rows.len(), rows)
+                            .track_scroll(&self.page.scroll)
                             .size_full(),
                     ),
             )
-            .children(
-                quiet.map(|words| at(left + 16.0, top + 16.0).text_size(px(17.0)).child(words)),
-            )
+            .children(quiet.map(|words| {
+                at(left + 16.0, top + 16.0)
+                    .right(px(SIDE))
+                    .text_size(px(17.0))
+                    .child(words)
+            }))
             .child(if roomy(w) {
-                let size = (column * 0.105).min(36.0);
-                at(SIDE - 8.0, 100.0 + column + 18.0)
-                    .w(px(column + 16.0))
-                    .child(div().px_2().child(self.name(size, cx)))
+                let size = (column * 0.1).clamp(20.0, 34.0);
+                // A low window has room for one line of the name.
+                let lines = if low(h) { 1 } else { 2 };
+                at(SIDE - 8.0, 100.0 + column + 14.0)
+                    .w(px(column + 32.0))
+                    .child(div().px_2().child(self.name(size, lines, cx)))
+                    .child(div().mt_1().flex().gap_1().children(back).children(buttons))
             } else {
-                at(SIDE - 8.0, 88.0)
+                at(SIDE - 8.0, 84.0)
                     .right(px(SIDE - 8.0))
-                    .child(div().px_2().child(self.name(24.0, cx)))
+                    .h(px(70.0))
+                    .flex()
+                    .items_center()
+                    .gap_1()
+                    .children(back)
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .px_2()
+                            .child(self.name(24.0, 1, cx)),
+                    )
+                    .children(buttons)
             })
+    }
+}
+
+/// Whether there is little height under the sun.
+fn low(h: f32) -> bool {
+    h <= 700.0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn page(to: List) -> Page {
+        let song = |id| {
+            Row::Song(Song::new(TrackInfo {
+                id,
+                ..Default::default()
+            }))
+        };
+        let mut page = Page::new(1, Door::new(to, "Mar"));
+        let heading = || Row::Heading("x".into(), None);
+        page.rows = vec![heading(), song(1), heading(), song(2), song(3), heading()];
+        page
+    }
+
+    #[test]
+    fn a_song_goes_on_with_the_ones_beside_it() {
+        let played = |to, i| {
+            let (songs, from) = page(to).songs_from(i);
+            (songs.iter().map(|s| s.id).collect::<Vec<_>>(), from)
+        };
+        // The discs of an album follow each other.
+        assert_eq!(played(List::Album(1), 4), (vec![1, 2, 3], 2));
+        // What a search or an artist's page puts under another name does not.
+        assert_eq!(played(List::Search, 1), (vec![1], 0));
+        assert_eq!(played(List::Artist(1), 4), (vec![2, 3], 1));
     }
 }

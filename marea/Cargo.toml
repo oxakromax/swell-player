@@ -19,6 +19,8 @@ gpui = "=0.3.0"
 gpui_platform = { version = "=0.3.0", features = ["wayland", "x11"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 gst-app = { version = "0.25", package = "gstreamer-app" }
+# For the caret to move letter by letter.
+unicode-segmentation = "1.13"
 # Stands in for GTK and libadwaita under Swell's own modules.
 gtk = { path = "toolkit", package = "swell-toolkit" }
 

@@ -57,8 +57,14 @@ can be open at a time: they share the queue and the media keys.
 | N, P | next, previous |
 | S, R, L | shuffle, repeat, favourite |
 | 1, 2, 3 | collection, playing, lyrics |
+| /, Ctrl+F | search |
+| A, T | album and artist of the song |
+| Esc, Backspace, Alt+← | back |
 | C, Q | choose a list, open the queue |
 | F | frames a second |
+
+Pressing the title or an artist's name opens the album or the artist. Going
+back leaves each page where it was. A TIDAL link can be pasted in the search.
 
 The wheel moves the lyrics, and changes the volume over the controls.
 
@@ -67,8 +73,19 @@ The wheel moves the lyrics, and changes the volume over the controls.
 
 ## Still only in the GTK app
 
-Signing in, search, albums and artists, editing the queue and the playlists,
-preferences, videos and closing to the tray.
+Signing in, the home page and the mixes, artist biographies and album reviews,
+editing the queue and the playlists, preferences, videos and closing to the
+tray.
+
+## Pages
+
+The list is a stack of pages (`src/songs.rs`), each with its rows, its own
+request and its scroll. `src/lists.rs` says what is on each one; long lists are
+asked for as they are scrolled. The search uses the app's own
+`search_data.rs`, recent searches included.
+
+GPUI has no text field, so `src/field.rs` is one: a single line, with
+selection, clipboard and input methods.
 
 ## Tests
 

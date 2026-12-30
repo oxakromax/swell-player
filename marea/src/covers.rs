@@ -22,19 +22,21 @@ const LARGEST: usize = 64 * 1024 * 1024;
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Picture {
     Cover(String),
+    Artist(String),
     Playlist(String),
 }
 
 impl Picture {
     fn id(&self) -> &str {
         match self {
-            Self::Cover(id) | Self::Playlist(id) => id,
+            Self::Cover(id) | Self::Artist(id) | Self::Playlist(id) => id,
         }
     }
 
     fn file(&self, size: u32) -> String {
         match self {
             Self::Cover(id) => format!("{size}/{id}.jpg"),
+            Self::Artist(id) => format!("artist-{size}/{id}.jpg"),
             Self::Playlist(id) => format!("playlist-{size}/{id}.jpg"),
         }
     }

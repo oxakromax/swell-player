@@ -2,8 +2,8 @@
 //! while a song plays the sea moves behind text that nobody lays out twice.
 
 use gpui::{
-    AnyElement, App, Context, Entity, FontWeight, Role, SharedString, TextRun, WeakEntity, Window,
-    canvas, div, font, prelude::*, px,
+    AnyElement, App, Context, Div, Entity, FontWeight, Hsla, Role, SharedString, Stateful,
+    StyledText, TextRun, WeakEntity, Window, canvas, div, font, prelude::*, px,
 };
 use std::{collections::HashMap, sync::Arc};
 
@@ -11,6 +11,7 @@ use crate::{
     app::{MODES, Marea, Mode},
     draw::{self, Icon},
     i18n::tr,
+    lists::Door,
     palette::Palette,
     sea::{BAND, Sea},
     settings::Repeat,
@@ -42,7 +43,7 @@ pub fn clock(seconds: f32) -> SharedString {
 
 /// The list's left column, small enough for the playlist's name to fit under the cover.
 pub fn column_width(w: f32, h: f32) -> f32 {
-    (w * 0.27).min(h - 465.0).clamp(150.0, 360.0)
+    (w * 0.27).min(h - 490.0).clamp(150.0, 360.0)
 }
 
 pub fn roomy(w: f32) -> bool {
@@ -54,6 +55,75 @@ pub fn keep<V: Render>(view: &Entity<V>) -> AnyElement {
     view.clone()
         .cached(gpui::StyleRefinement::default().absolute().size_full())
         .into_any_element()
+}
+
+/// A round button with nothing around it.
+pub fn icon_button(name: &'static str, icon: Icon, size: f32, ink: Hsla) -> Stateful<Div> {
+    div()
+        .id(name)
+        .role(Role::Button)
+        .aria_label(name)
+        .size(px(size))
+        .flex_none()
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded_full()
+        .cursor_pointer()
+        .hover(|b| b.bg(ink.opacity(0.12)))
+        .child(
+            canvas(
+                |_, _, _| {},
+                move |b, _, window, _| draw::paint_icon(icon, b, ink, window),
+            )
+            .size(px(size * 0.46)),
+        )
+}
+
+/// A song's artists, each of which leads to their page. GPUI's own `InteractiveText` misses
+/// the clicks that are over before the next frame.
+fn artists(song: &Arc<Song>, marea: &WeakEntity<Marea>) -> AnyElement {
+    let names = StyledText::new(song.artists.clone());
+    if !song.is_real() {
+        return names.into_any_element();
+    }
+    let (at, song, marea) = (names.layout().clone(), song.clone(), marea.clone());
+    let link = div()
+        .id("artists")
+        .role(Role::Link)
+        .aria_label(song.artists.clone())
+        .min_w_0()
+        .cursor_pointer()
+        .on_click(move |click, window, cx| {
+            let Ok(letter) = at.index_for_position(click.position()) else {
+                return; // Beside the names.
+            };
+            let mut end = 0;
+            let pressed = song.info.artists.iter().find(|artist| {
+                end += artist.name.len() + ", ".len();
+                letter < end
+            });
+            if let Some(door) = pressed.and_then(Door::artist) {
+                let _ = marea.update(cx, |m, cx| m.open(door, window, cx));
+            }
+        })
+        .child(names);
+    div().flex().child(link).into_any_element()
+}
+
+/// Leads from a song's title to its album.
+fn to_album(title: Stateful<Div>, song: &Arc<Song>, marea: &WeakEntity<Marea>) -> Stateful<Div> {
+    let Some(door) = Door::album_of(&song.info) else {
+        return title;
+    };
+    let marea = marea.clone();
+    title
+        .role(Role::Link)
+        .aria_label(format!("{}, {}", song.title, tr("Go to Album")))
+        .cursor_pointer()
+        .on_click(move |_, window, cx| {
+            let _ = marea.update(cx, |m, cx| m.open(door.clone(), window, cx));
+        })
 }
 
 fn run(len: usize) -> TextRun {
@@ -81,6 +151,7 @@ fn wide(text: &str, size: f32, window: &Window) -> f32 {
 pub struct Heading {
     pub shown: Shown,
     pub fits: HashMap<(u64, u32, u32), f32>,
+    pub marea: WeakEntity<Marea>,
 }
 
 impl Heading {
@@ -145,7 +216,7 @@ impl Render for Heading {
                 .opacity(presence)
                 .text_color(inks.text.color())
                 .child(
-                    div()
+                    to_album(div().id("title"), &song, &self.marea)
                         .font_family(DISPLAY)
                         .text_size(px(size))
                         .line_height(gpui::relative(1.08))
@@ -164,7 +235,7 @@ impl Render for Heading {
                         // What goes wrong is told whole.
                         .line_clamp(if song.is_real() { 2 } else { 5 })
                         .text_ellipsis()
-                        .child(song.artists.clone()),
+                        .child(artists(&song, &self.marea)),
                 ),
         )
     }
@@ -413,22 +484,26 @@ impl Render for Controls {
                         .min_w_0()
                         .ml_4()
                         .opacity(presence)
-                        .child(
-                            div()
-                                .truncate()
-                                .text_size(px(17.0))
-                                .line_height(px(24.0))
-                                .font_weight(FontWeight::BOLD)
-                                .child(song.title.clone()),
-                        )
-                        .child(
-                            div()
-                                .truncate()
-                                .text_size(px(14.0))
-                                .line_height(px(20.0))
-                                .opacity(0.85)
-                                .child(song.artists.clone()),
-                        ),
+                        // What cannot be seen cannot be pressed either.
+                        .when(presence > 0.0, |names| {
+                            names
+                                .child(
+                                    to_album(div().id("title"), &song, &self.marea)
+                                        .truncate()
+                                        .text_size(px(17.0))
+                                        .line_height(px(24.0))
+                                        .font_weight(FontWeight::BOLD)
+                                        .child(song.title.clone()),
+                                )
+                                .child(
+                                    div()
+                                        .truncate()
+                                        .text_size(px(14.0))
+                                        .line_height(px(20.0))
+                                        .opacity(0.85)
+                                        .child(artists(&song, &self.marea)),
+                                )
+                        }),
                 )
                 .when(song.is_real(), |bar| {
                     bar.child(self.button(like, Icon::Heart(now.liked), 48.0, Marea::like, cx))
@@ -492,6 +567,15 @@ impl Render for Tabs {
                     .right(px(SIDE - 12.0))
                     .flex()
                     .gap_2()
+                    .child(
+                        icon_button(tr("Search"), Icon::Search, 44.0, text).on_click(cx.listener(
+                            |this, _, window, cx| {
+                                let _ = this
+                                    .marea
+                                    .update(cx, |m, cx| m.open(Door::search(), window, cx));
+                            },
+                        )),
+                    )
                     .children(MODES.map(|(mode, name)| {
                         let name = tr(name);
                         div()
@@ -508,7 +592,7 @@ impl Render for Tabs {
                             .font_weight(FontWeight::BOLD)
                             .hover(|t| t.bg(text.opacity(0.08)))
                             .on_click(cx.listener(move |this, _, window, cx| {
-                                let _ = this.marea.update(cx, |m, cx| m.show(mode, window, cx));
+                                let _ = this.marea.update(cx, |m, cx| m.choose(mode, window, cx));
                             }))
                             .child(name)
                             .when(mode == self.mode, |tab| {

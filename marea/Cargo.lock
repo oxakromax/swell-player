@@ -5896,6 +5896,7 @@ dependencies = [
  "swell-toolkit",
  "sys-locale",
  "tokio",
+ "unicode-segmentation",
  "url",
  "zbus 6.11.0",
 ]

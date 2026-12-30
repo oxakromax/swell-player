@@ -35,6 +35,9 @@ mod playback;
 #[path = "../../src/runtime.rs"]
 #[allow(dead_code)]
 mod runtime;
+#[path = "../../src/ui/pages/search_data.rs"]
+#[allow(dead_code)]
+mod search_data;
 #[path = "../../src/session.rs"]
 #[allow(dead_code)]
 mod session;
@@ -48,6 +51,7 @@ mod tidal;
 mod app;
 mod covers;
 mod draw;
+mod field;
 mod glue;
 mod lists;
 mod palette;

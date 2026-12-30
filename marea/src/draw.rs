@@ -122,6 +122,8 @@ pub enum Icon {
     Previous,
     Next,
     Heart(bool),
+    Search,
+    Back,
     Shuffle(bool),
     /// Whether it repeats, and whether only this song.
     Repeat(bool, bool),
@@ -154,6 +156,28 @@ pub fn paint_icon(icon: Icon, b: Bounds<Pixels>, ink: Hsla, window: &mut Window)
         Icon::Next => {
             shape(&[(5.0, 5.0), (16.0, 12.0), (5.0, 19.0)]);
             shape(&[(16.4, 5.0), (19.0, 5.0), (19.0, 19.0), (16.4, 19.0)]);
+        }
+        Icon::Back => shape(&[
+            (16.0, 2.5),
+            (18.5, 5.0),
+            (11.5, 12.0),
+            (18.5, 19.0),
+            (16.0, 21.5),
+            (6.5, 12.0),
+        ]),
+        Icon::Search => {
+            shape(&[(14.4, 16.8), (16.8, 14.4), (22.4, 20.0), (20.0, 22.4)]);
+            let mut path = PathBuilder::stroke(px(2.6 * s));
+            let k = 7.0 * 0.552_284_8;
+            path.move_to(p(17.0, 10.0));
+            path.cubic_bezier_to(p(10.0, 17.0), p(17.0, 10.0 + k), p(10.0 + k, 17.0));
+            path.cubic_bezier_to(p(3.0, 10.0), p(10.0 - k, 17.0), p(3.0, 10.0 + k));
+            path.cubic_bezier_to(p(10.0, 3.0), p(3.0, 10.0 - k), p(10.0 - k, 3.0));
+            path.cubic_bezier_to(p(17.0, 10.0), p(10.0 + k, 3.0), p(17.0, 10.0 - k));
+            path.close();
+            if let Ok(path) = path.build() {
+                window.paint_path(path, ink);
+            }
         }
         // Both are inked as solid shapes: thin while off, thick and with a dot under them when on.
         Icon::Shuffle(on) | Icon::Repeat(on, _) => {
@@ -211,12 +235,12 @@ pub fn paint_icon(icon: Icon, b: Bounds<Pixels>, ink: Hsla, window: &mut Window)
     }
 }
 
-/// Points down to what a name opens, or up to where it came from.
-pub fn paint_chevron(b: Bounds<Pixels>, up: bool, ink: Hsla, window: &mut Window) {
+/// Points down to what a name opens.
+pub fn paint_chevron(b: Bounds<Pixels>, ink: Hsla, window: &mut Window) {
     let (x, y) = (b.origin.x.as_f32(), b.origin.y.as_f32());
     let (w, h) = (b.size.width.as_f32(), b.size.height.as_f32());
     let mut path = PathBuilder::fill();
-    let p = |px: f32, py: f32| pt(x + px * w, y + if up { 1.0 - py } else { py } * h);
+    let p = |px: f32, py: f32| pt(x + px * w, y + py * h);
     path.add_polygon(
         &[
             p(0.0, 0.3),

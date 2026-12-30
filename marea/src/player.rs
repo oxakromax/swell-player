@@ -8,7 +8,8 @@ use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use crate::{
     api::{self, Api},
     glue,
-    library::Library,
+    i18n::tr,
+    library::{Item, Library},
     model::TrackInfo,
     playback::{Event, Playback, Source},
     runtime, session, settings,
@@ -81,13 +82,13 @@ impl Swell {
     /// Loads which songs are favourites, and the playlists.
     pub async fn load_library(self: Rc<Self>) {
         if let Err(err) = self.library.clone().load().await {
-            self.problem(crate::i18n::tr("Couldn't update your collection"), &err);
+            self.problem(tr("Couldn't update your collection"), &err);
         }
     }
 
     pub fn problem(&self, what: &str, err: &anyhow::Error) {
         log::warn!("{what}: {err:#}");
-        let _ = self.news.send(News::Problem(what.to_owned()));
+        self.say(what);
     }
 
     /// Asks something of the player, which goes on by itself afterwards.
@@ -100,20 +101,34 @@ impl Swell {
         self.ask(|p| p.play_tracks(songs, from, Source { title, target }));
     }
 
-    pub fn like(self: &Rc<Self>, song: u64) {
-        let item = crate::library::Item::Track(song);
+    /// Plays the songs from one of them, whichever, and goes on without order.
+    pub fn play_shuffled(&self, songs: Vec<TrackInfo>, title: String, target: Option<Target>) {
+        let songs: Vec<_> = songs.into_iter().filter(|s| s.available).collect();
+        if songs.is_empty() {
+            return self.say(tr("None of these tracks are available in your region"));
+        }
+        let from = glib::random_int_range(0, songs.len() as i32) as usize;
+        self.ask(|p| p.set_shuffle(true));
+        self.play(songs, from, title, target);
+    }
+
+    pub fn say(&self, what: &str) {
+        let _ = self.news.send(News::Problem(what.to_owned()));
+    }
+
+    pub fn like(self: &Rc<Self>, item: Item) {
         let liked = !self.library.is_favorite(&item);
         let this = self.clone();
         self.library.set_favorite(item, liked, move |done| {
             if let Err(err) = done {
-                this.problem(crate::i18n::tr("Couldn't update favourites"), &err);
+                this.problem(tr("Couldn't update favourites"), &err);
             }
         });
         glue::poke();
     }
 
-    pub fn is_liked(&self, song: u64) -> bool {
-        self.library.is_favorite(&crate::library::Item::Track(song))
+    pub fn is_liked(&self, item: &Item) -> bool {
+        self.library.is_favorite(item)
     }
 
     /// What GTK does when the app ends: the player saves the queue and leaves the desktop.

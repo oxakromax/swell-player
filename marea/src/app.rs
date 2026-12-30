@@ -2,8 +2,8 @@
 
 use gpui::{
     Context, Entity, FocusHandle, FontWeight, KeyDownEvent, MouseButton, MouseDownEvent,
-    MouseMoveEvent, Role, ScrollEvent, SharedString, Task, Window, canvas, div, fill, prelude::*,
-    px,
+    MouseMoveEvent, NavigationDirection, Role, ScrollEvent, SharedString, Task, Window, canvas,
+    div, fill, prelude::*, px,
 };
 use gtk::gio;
 use std::{
@@ -17,7 +17,8 @@ use crate::{
     covers,
     draw::rect,
     i18n::tr,
-    lists::List,
+    library::Item,
+    lists::Door,
     palette::Palette,
     playback::{Event, PlayState},
     player::{News, Swell},
@@ -243,10 +244,14 @@ impl Marea {
                 shown: start.meter,
                 ..Default::default()
             },
-            songs_view: cx.new(|_| Songs::new(shown.clone())),
+            songs_view: {
+                let (shown, home) = (shown.clone(), focus.clone());
+                cx.new(|cx| Songs::new(shown, home, window, cx))
+            },
             heading: cx.new(|_| Heading {
                 shown: shown.clone(),
                 fits: HashMap::new(),
+                marea: marea.clone(),
             }),
             controls: cx.new(|_| Controls {
                 shown: shown.clone(),
@@ -373,7 +378,7 @@ impl Marea {
         self.now = Now {
             playing: matches!(self.state, PlayState::Playing | PlayState::Loading),
             waiting: self.state == PlayState::Loading,
-            liked: swell.is_liked(self.song.id),
+            liked: swell.is_liked(&Item::Track(self.song.id)),
             shuffle: playback.shuffle(),
             repeat: playback.repeat(),
             format: playback.format().unwrap_or_default().into(),
@@ -683,7 +688,7 @@ impl Marea {
 
     pub fn like(&mut self, _: &mut Window, _: &mut Context<Self>) {
         if let Some(swell) = self.swell.as_ref().filter(|_| self.song.is_real()) {
-            swell.like(self.song.id);
+            swell.like(Item::Track(self.song.id));
         }
     }
 
@@ -718,7 +723,36 @@ impl Marea {
             self.songs_view.update(cx, |songs, cx| songs.find(cx));
         }
         self.mode = mode;
+        if mode == Mode::List {
+            self.songs_view
+                .update(cx, |songs, cx| songs.take_keys(window, cx));
+        } else {
+            window.focus(&self.focus, cx);
+        }
         self.wake(window, cx);
+    }
+
+    /// The same as `show`, but asking for the collection while it is there shows all of it.
+    pub fn choose(&mut self, mode: Mode, window: &mut Window, cx: &mut Context<Self>) {
+        if (mode, self.mode) == (Mode::List, Mode::List) {
+            self.open(Door::collection(), window, cx);
+        } else {
+            self.show(mode, window, cx);
+        }
+    }
+
+    /// Opens a page of the list, wherever it was asked for.
+    pub fn open(&mut self, door: Door, window: &mut Window, cx: &mut Context<Self>) {
+        self.songs_view
+            .update(cx, |songs, cx| songs.open(door, window, cx));
+        self.show(Mode::List, window, cx);
+    }
+
+    fn back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.mode == Mode::List {
+            self.songs_view
+                .update(cx, |songs, cx| songs.back(window, cx));
+        }
     }
 
     fn go_to(&mut self, seconds: f32, window: &mut Window, cx: &mut Context<Self>) {
@@ -755,9 +789,15 @@ impl Marea {
     fn key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let keys = &event.keystroke;
         if keys.modifiers.modified() {
-            if keys.key == "q" && keys.modifiers.control {
-                cx.quit();
+            match keys.key.as_str() {
+                "q" if keys.modifiers.secondary(cx) => cx.quit(),
+                "f" if keys.modifiers.secondary(cx) => self.open(Door::search(), window, cx),
+                "left" if keys.modifiers.alt => self.back(window, cx),
+                _ => {}
             }
+            return;
+        }
+        if self.songs_view.read(cx).typing(window, cx) {
             return;
         }
         match keys.key.as_str() {
@@ -772,19 +812,27 @@ impl Marea {
             "s" => self.shuffle(window, cx),
             "r" => self.repeat(window, cx),
             "l" => self.like(window, cx),
-            "1" => self.show(Mode::List, window, cx),
+            "1" => self.choose(Mode::List, window, cx),
             "2" => self.show(Mode::Playing, window, cx),
             "3" => self.show(Mode::Lyrics, window, cx),
-            "c" => {
-                self.show(Mode::List, window, cx);
-                self.songs_view.update(cx, |songs, cx| songs.choose(cx));
+            "c" => self.open(Door::collection(), window, cx),
+            "q" => self.open(Door::queue(), window, cx),
+            "/" => {
+                self.open(Door::search(), window, cx);
+                // Or it would be the first letter of what is searched.
+                cx.stop_propagation();
             }
-            "q" => {
-                self.show(Mode::List, window, cx);
-                self.songs_view.update(cx, |songs, cx| {
-                    songs.open(List::Queue, tr("Queue").into(), cx)
-                });
+            "a" => {
+                if let Some(door) = Door::album_of(&self.song.info) {
+                    self.open(door, window, cx);
+                }
             }
+            "t" => {
+                if let Some(door) = self.song.info.main_artist().and_then(Door::artist) {
+                    self.open(door, window, cx);
+                }
+            }
+            "escape" | "backspace" => self.back(window, cx),
             "f" => {
                 self.meter.shown = !self.meter.shown;
                 self.wake(window, cx);
@@ -1179,6 +1227,10 @@ impl Render for Marea {
             .on_mouse_up(
                 MouseButton::Left,
                 cx.listener(|this, _, window, cx| this.let_go(window, cx)),
+            )
+            .on_mouse_down(
+                MouseButton::Navigate(NavigationDirection::Back),
+                cx.listener(|this, _, window, cx| this.back(window, cx)),
             )
             .on_scroll(cx.listener(Self::wheel))
             .relative()
