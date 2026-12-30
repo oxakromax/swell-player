@@ -111,8 +111,12 @@ fn artists(song: &Arc<Song>, marea: &WeakEntity<Marea>) -> AnyElement {
     div().flex().child(link).into_any_element()
 }
 
-/// Leads from a song's title to its album.
+/// Leads from a song's title to its album, and to what else can be done with it.
 fn to_album(title: Stateful<Div>, song: &Arc<Song>, marea: &WeakEntity<Marea>) -> Stateful<Div> {
+    let more = marea.clone();
+    let title = title.on_mouse_down(gpui::MouseButton::Right, move |_, window, cx| {
+        let _ = more.update(cx, |m, cx| m.more(window, cx));
+    });
     let Some(door) = Door::album_of(&song.info) else {
         return title;
     };
@@ -507,6 +511,15 @@ impl Render for Controls {
                 )
                 .when(song.is_real(), |bar| {
                     bar.child(self.button(like, Icon::Heart(now.liked), 48.0, Marea::like, cx))
+                        .when(w > 560.0, |bar| {
+                            bar.child(self.button(
+                                tr("More Options"),
+                                Icon::More,
+                                48.0,
+                                Marea::more,
+                                cx,
+                            ))
+                        })
                 })
                 .when(w > 760.0, |bar| {
                     let shuffle = Icon::Shuffle(now.shuffle);

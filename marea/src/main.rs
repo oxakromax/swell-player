@@ -32,6 +32,9 @@ mod model;
 #[path = "../../src/playback/mod.rs"]
 #[allow(dead_code, unused_imports)]
 mod playback;
+#[path = "../../src/ui/pages/playlist_data.rs"]
+#[allow(dead_code)]
+mod playlist_data;
 #[path = "../../src/runtime.rs"]
 #[allow(dead_code)]
 mod runtime;
@@ -54,8 +57,10 @@ mod draw;
 mod field;
 mod glue;
 mod lists;
+mod menu;
 mod palette;
 mod player;
+mod playlists;
 mod scene;
 mod sea;
 mod song;

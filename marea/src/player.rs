@@ -1,6 +1,7 @@
 //! Swell itself, without its GTK interface: the session, the library and the playback engine.
 
 use anyhow::Result;
+use gpui::Context;
 use gtk::{gio, prelude::*};
 use std::{rc::Rc, sync::Arc};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
@@ -10,9 +11,11 @@ use crate::{
     glue,
     i18n::tr,
     library::{Item, Library},
+    lists::Door,
     model::TrackInfo,
     playback::{Event, Playback, Source},
     runtime, session, settings,
+    songs::Songs,
     tidal::pages::Target,
 };
 
@@ -23,9 +26,18 @@ pub enum News {
     /// Favourites or playlists changed.
     Library,
     Problem(String),
+    /// Something is done, and there is one more thing to do about it.
+    Done(String, Offer),
     /// Something outside asks for the window: the tray, a notification, another Swell.
     Raise,
     Quit,
+}
+
+pub type Undo = Box<dyn FnOnce(&mut Songs, &mut Context<Songs>)>;
+
+pub enum Offer {
+    Undo(Undo),
+    Open(Door),
 }
 
 pub struct Swell {
@@ -114,6 +126,15 @@ impl Swell {
 
     pub fn say(&self, what: &str) {
         let _ = self.news.send(News::Problem(what.to_owned()));
+    }
+
+    pub fn offer(&self, what: String, offer: Offer) {
+        let _ = self.news.send(News::Done(what, offer));
+    }
+
+    pub fn refresh_playlists(&self) {
+        self.library.refresh_playlists();
+        glue::poke();
     }
 
     pub fn like(self: &Rc<Self>, item: Item) {

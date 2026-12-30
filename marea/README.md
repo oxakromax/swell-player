@@ -61,7 +61,13 @@ can be open at a time: they share the queue and the media keys.
 | A, T | album and artist of the song |
 | Esc, Backspace, Alt+← | back |
 | C, Q | choose a list, open the queue |
+| Shift+F10, Menu | what can be done with the song |
+| Ctrl+Z | undo what was just removed |
 | F | frames a second |
+
+A right click on a song, an album or a playlist, or its … button, opens what can
+be done with it: play it next, queue it, add it to a playlist. Songs of the queue
+and of your own playlists can also be dragged to another place or removed.
 
 Pressing the title or an artist's name opens the album or the artist. Going
 back leaves each page where it was. A TIDAL link can be pasted in the search.
@@ -74,8 +80,7 @@ The wheel moves the lyrics, and changes the volume over the controls.
 ## Still only in the GTK app
 
 Signing in, the home page and the mixes, artist biographies and album reviews,
-editing the queue and the playlists, preferences, videos and closing to the
-tray.
+preferences, videos and closing to the tray.
 
 ## Pages
 
@@ -83,6 +88,12 @@ The list is a stack of pages (`src/songs.rs`), each with its rows, its own
 request and its scroll. `src/lists.rs` says what is on each one; long lists are
 asked for as they are scrolled. The search uses the app's own
 `search_data.rs`, recent searches included.
+
+A playlist is edited on a draft (`src/songs/edit.rs`): the change shows at once and
+is sent in order, each to the version of the playlist it was made on, with the
+app's own `playlist_data.rs`. If TIDAL refuses it, it is taken back and the list
+is loaded again. `src/menu.rs` is the menu and its forms, `src/playlists.rs` what
+is asked about whole playlists.
 
 GPUI has no text field, so `src/field.rs` is one: a single line, with
 selection, clipboard and input methods.

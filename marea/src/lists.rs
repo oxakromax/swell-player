@@ -66,6 +66,8 @@ pub enum Row {
     Words(SharedString),
     /// Forgets those searches.
     Forget,
+    /// Makes a playlist.
+    New,
 }
 
 impl Door {
@@ -195,6 +197,9 @@ pub fn collection(swell: &Swell, favourite: Option<Picture>) -> Vec<Row> {
             ..Door::queue()
         }),
     ];
+    if swell.library.is_loaded() {
+        all.push(Row::New);
+    }
     let playlists = swell.library.playlists();
     all.extend(playlists.iter().map(|p| Row::Door(p.into())));
     all
@@ -251,6 +256,17 @@ impl List {
         })
     }
 
+    /// TIDAL's public address for it.
+    pub fn link(&self) -> Option<String> {
+        let (kind, id) = match self {
+            Self::Playlist(id) => ("playlist", id.clone()),
+            Self::Album(id) => ("album", id.to_string()),
+            Self::Artist(id) => ("artist", id.to_string()),
+            _ => return None,
+        };
+        Some(format!("https://tidal.com/browse/{kind}/{id}"))
+    }
+
     pub fn empty(&self) -> &'static str {
         match self {
             Self::Queue => tr("Queue Is Empty"),
@@ -288,23 +304,11 @@ impl List {
         let api = swell.api.clone();
         let run = runtime::runtime();
         match self.clone() {
-            Self::Queue | Self::Collection | Self::Search => {}
+            // The playlists see to themselves, since they can be changed.
+            Self::Queue | Self::Collection | Self::Search | Self::Playlist(_) => {}
             Self::Favourites => drop(run.spawn(favourites(api, to))),
             Self::Album(id) => drop(run.spawn(album(api, id, to))),
             Self::Artist(id) => drop(run.spawn(artist(api, id, to))),
-            Self::Playlist(id) => drop(run.spawn(async move {
-                let about = async {
-                    if let Ok((playlist, _)) = api.playlist(&id).await {
-                        let _ = to.send(Ok(Arrival::About((&playlist).into())));
-                    }
-                };
-                let get = async |at| {
-                    let page = api.playlist_tracks(&id, at, PAGE).await?;
-                    let songs = page.items.into_iter().map(TrackInfo::from).collect();
-                    Ok((rows(songs), page.sent, page.total))
-                };
-                tokio::join!(about, by_pages(get, to.clone(), None));
-            })),
             Self::Found(query, filter) => drop(run.spawn(async move {
                 let get = async |at| {
                     let found = search_data::fetch(api.clone(), query.clone(), filter, at).await?;
@@ -517,6 +521,24 @@ fn section_rows(section: &Section) -> Vec<Row> {
     rows
 }
 
+/// Every song of an album or a playlist that is not open.
+pub async fn all_of(api: Arc<Api>, list: List) -> Result<Vec<TrackInfo>> {
+    let mut all = Vec::new();
+    let mut at = 0;
+    loop {
+        let page = match &list {
+            List::Album(id) => api.album_tracks(*id, at, PAGE).await?,
+            List::Playlist(id) => api.playlist_tracks(id, at, PAGE).await?,
+            _ => return Ok(all),
+        };
+        at += page.sent;
+        all.extend(page.items.into_iter().map(TrackInfo::from));
+        if page.sent == 0 || at >= page.total {
+            return Ok(all);
+        }
+    }
+}
+
 /// All that an artist is most heard for.
 pub async fn top_tracks(api: Arc<Api>, artist: u64) -> Result<Vec<TrackInfo>> {
     let page = api.artist_top_tracks(artist, 0, PAGE).await?;
@@ -622,7 +644,7 @@ mod tests {
                 Row::Heading(_, Some(_)) => 'R',
                 Row::Song(_) => 's',
                 Row::Door(_) => 'd',
-                Row::Words(_) | Row::Forget => 'w',
+                Row::Words(_) | Row::Forget | Row::New => 'w',
             })
             .collect()
     }

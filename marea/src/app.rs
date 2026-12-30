@@ -19,9 +19,10 @@ use crate::{
     i18n::tr,
     library::Item,
     lists::Door,
+    menu::{Ask, Closed, Menu, Subject},
     palette::Palette,
     playback::{Event, PlayState},
-    player::{News, Swell},
+    player::{News, Offer, Swell},
     runtime,
     scene::Scene,
     sea::{Art, BAND, Drop, Sea},
@@ -49,6 +50,8 @@ const LISTEN_AFTER: Duration = Duration::from_millis(1500);
 /// What stands for a song's wave until it is known.
 const UNKNOWN_WAVE: f32 = 0.1;
 const TOAST: Duration = Duration::from_secs(4);
+/// The same when there is something to press.
+const OFFER: Duration = Duration::from_secs(8);
 /// What albums wear changes rarely.
 const ALBUM_FRESH: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 
@@ -128,6 +131,13 @@ struct Meter {
     rate: f32,
 }
 
+/// Something said for a moment, and what can be done about it.
+struct Toast {
+    words: SharedString,
+    offer: Option<Offer>,
+    _silence: Task<()>,
+}
+
 pub struct Marea {
     swell: Option<Rc<Swell>>,
     /// The covers ready to be shown: the current one and the next.
@@ -170,7 +180,9 @@ pub struct Marea {
     hover: Option<f32>,
     /// Where the song is being dragged to.
     dragging: Option<f32>,
-    toast: Option<(SharedString, Task<()>)>,
+    toast: Option<Toast>,
+    /// What is asked over everything else.
+    menu: Option<Entity<Menu>>,
     /// Whether a next picture has been asked for.
     awake: bool,
     last: Instant,
@@ -238,6 +250,7 @@ impl Marea {
             hover: None,
             dragging: None,
             toast: None,
+            menu: None,
             awake: false,
             last: Instant::now(),
             meter: Meter {
@@ -265,6 +278,18 @@ impl Marea {
             this.tell_views(window, cx);
             cx.notify();
         })
+        .detach();
+        cx.subscribe_in(
+            &this.songs_view,
+            window,
+            |this, _, ask: &Ask, window, cx| {
+                let ask = match ask {
+                    Ask::Menu(subject, at) => Ask::Menu(subject.clone(), *at),
+                    Ask::NewPlaylist => Ask::NewPlaylist,
+                };
+                this.ask_for(ask, window, cx);
+            },
+        )
         .detach();
         gtk::set_focused(window.is_window_active());
         cx.observe_window_activation(window, |_, window, _| {
@@ -360,9 +385,11 @@ impl Marea {
             }
             News::Player(Event::Options | Event::Format(_)) => self.options(cx),
             News::Player(Event::SleepTimer) => {}
-            News::Player(Event::Error(words)) | News::Problem(words) => self.say(words, cx),
+            News::Player(Event::Error(words)) | News::Problem(words) => self.say(words, None, cx),
+            News::Done(words, offer) => self.say(words, Some(offer), cx),
             News::Library => {
-                self.songs_view.update(cx, |songs, cx| songs.refresh(cx));
+                self.songs_view
+                    .update(cx, |songs, cx| songs.library_changed(window, cx));
                 self.options(cx);
             }
             News::Raise => window.activate_window(),
@@ -445,16 +472,69 @@ impl Marea {
         self.forget(cx);
     }
 
-    fn say(&mut self, words: impl Into<SharedString>, cx: &mut Context<Self>) {
+    fn say(
+        &mut self,
+        words: impl Into<SharedString>,
+        offer: Option<Offer>,
+        cx: &mut Context<Self>,
+    ) {
+        let long = if offer.is_some() { OFFER } else { TOAST };
         let silence = cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(TOAST).await;
+            cx.background_executor().timer(long).await;
             let _ = this.update(cx, |this, cx| {
                 this.toast = None;
                 cx.notify();
             });
         });
-        self.toast = Some((words.into(), silence));
+        self.toast = Some(Toast {
+            words: words.into(),
+            offer,
+            _silence: silence,
+        });
         cx.notify();
+    }
+
+    /// Does what the last thing said offers.
+    fn accept(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        match self.toast.take().and_then(|toast| toast.offer) {
+            Some(Offer::Undo(undo)) => self.songs_view.update(cx, undo),
+            Some(Offer::Open(door)) => self.open(door, window, cx),
+            None => {}
+        }
+        cx.notify();
+    }
+
+    /// Opens a menu, or whatever else has to be asked, over the window.
+    pub fn ask_for(&mut self, ask: Ask, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(swell) = self.swell.clone() else {
+            return;
+        };
+        let (shown, songs) = (self.shown(window, 1.0), self.songs_view.clone());
+        let marea = cx.weak_entity();
+        let menu = cx.new(|cx| Menu::new(ask, shown, swell, songs, window, cx, marea));
+        cx.subscribe_in(&menu, window, |this, menu, _: &Closed, window, cx| {
+            if this.menu.as_ref() == Some(menu) {
+                this.menu = None;
+                this.take_keys(window, cx);
+                cx.notify();
+            }
+        })
+        .detach();
+        self.menu = Some(menu);
+        cx.notify();
+    }
+
+    /// The menu of the song that plays.
+    fn ask_about_song(
+        &mut self,
+        at: gpui::Point<gpui::Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.song.is_real() {
+            let subject = Subject::song(&self.song.info, None);
+            self.ask_for(Ask::Menu(Box::new(subject), at), window, cx);
+        }
     }
 
     // ---- What a song brings with it ---------------------------------------------
@@ -702,7 +782,7 @@ impl Marea {
             p.set_volume(volume);
         });
         let percent = (volume * 100.0).round();
-        self.say(format!("{} {percent} %", tr("Volume")), cx);
+        self.say(format!("{} {percent} %", tr("Volume")), None, cx);
     }
 
     fn mute(&mut self, cx: &mut Context<Self>) {
@@ -712,7 +792,7 @@ impl Marea {
         let muted = !swell.playback.is_muted();
         swell.ask(|p| p.set_muted(muted));
         if muted {
-            self.say(tr("Muted"), cx);
+            self.say(tr("Muted"), None, cx);
         } else {
             self.louder(0.0, cx);
         }
@@ -723,13 +803,18 @@ impl Marea {
             self.songs_view.update(cx, |songs, cx| songs.find(cx));
         }
         self.mode = mode;
-        if mode == Mode::List {
+        self.take_keys(window, cx);
+        self.wake(window, cx);
+    }
+
+    /// Gives the keyboard to the view that is shown.
+    fn take_keys(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.mode == Mode::List {
             self.songs_view
                 .update(cx, |songs, cx| songs.take_keys(window, cx));
         } else {
             window.focus(&self.focus, cx);
         }
-        self.wake(window, cx);
     }
 
     /// The same as `show`, but asking for the collection while it is there shows all of it.
@@ -791,13 +876,20 @@ impl Marea {
         if keys.modifiers.modified() {
             match keys.key.as_str() {
                 "q" if keys.modifiers.secondary(cx) => cx.quit(),
+                _ if self.menu.is_some() => {}
+                "z" if keys.modifiers.secondary(cx)
+                    && matches!(&self.toast, Some(t) if matches!(t.offer, Some(Offer::Undo(_)))) =>
+                {
+                    self.accept(window, cx)
+                }
+                "f10" if keys.modifiers.shift => self.ask_in_the_middle(window, cx),
                 "f" if keys.modifiers.secondary(cx) => self.open(Door::search(), window, cx),
                 "left" if keys.modifiers.alt => self.back(window, cx),
                 _ => {}
             }
             return;
         }
-        if self.songs_view.read(cx).typing(window, cx) {
+        if self.menu.is_some() || self.songs_view.read(cx).typing(window, cx) {
             return;
         }
         match keys.key.as_str() {
@@ -832,6 +924,7 @@ impl Marea {
                     self.open(door, window, cx);
                 }
             }
+            "menu" => self.ask_in_the_middle(window, cx),
             "escape" | "backspace" => self.back(window, cx),
             "f" => {
                 self.meter.shown = !self.meter.shown;
@@ -839,6 +932,17 @@ impl Marea {
             }
             _ => {}
         }
+    }
+
+    /// The menu of the song that plays, where the pointer is.
+    pub fn more(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.ask_about_song(window.mouse_position(), window, cx);
+    }
+
+    fn ask_in_the_middle(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let size = window.viewport_size();
+        let at = gpui::point(size.width / 2.0 - px(146.0), size.height * 0.2);
+        self.ask_about_song(at, window, cx);
     }
 
     /// The wheel moves the lyrics; over the nearest wave it is the volume.
@@ -1117,21 +1221,34 @@ impl Marea {
         (1.0 - self.set() * 1.6).max(0.0)
     }
 
-    /// Passes on what each view shows; the ones it does not change keep their drawing.
-    fn tell_views(&mut self, window: &Window, cx: &mut Context<Self>) {
+    /// A song that is being carried needs somewhere to land, also when another begins to play.
+    fn list_risen(&self, cx: &gpui::App) -> f32 {
+        if cx.has_active_drag() {
+            return 1.0;
+        }
+        self.risen()
+    }
+
+    fn shown(&self, window: &Window, presence: f32) -> Shown {
         let view = window.viewport_size();
-        let risen = self.risen();
-        let [list, now, _] = self.views.map(|s| presence(s.at));
-        let shown = |presence| Shown {
+        Shown {
             w: view.width.as_f32().max(320.0),
             h: view.height.as_f32().max(320.0),
             song: self.song.clone(),
             presence,
             inks: self.inks(),
-        };
+        }
+    }
+
+    /// Passes on what each view shows; the ones it does not change keep their drawing.
+    fn tell_views(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let risen = self.risen();
+        let [list, now, _] = self.views.map(|s| presence(s.at));
+        let shown = |presence| self.shown(window, presence);
         if list > 0.0 {
             let played = (self.playhead() * 40.0) as u32;
-            tell(&self.songs_view, shown(list * risen), |v| &mut v.shown, cx);
+            let there = shown(list * self.list_risen(cx));
+            tell(&self.songs_view, there, |v| &mut v.shown, cx);
             tell(&self.songs_view, played, |v| &mut v.played, cx);
         }
         if now > 0.0 {
@@ -1140,6 +1257,9 @@ impl Marea {
         let named = shown((1.0 - now) * risen);
         tell(&self.controls, named, |v| &mut v.shown, cx);
         tell(&self.tabs, shown(1.0), |v| &mut v.shown, cx);
+        if let Some(menu) = &self.menu {
+            tell(menu, shown(1.0), |v| &mut v.shown, cx);
+        }
         tell(&self.tabs, self.mode, |v| &mut v.mode, cx);
     }
 
@@ -1296,7 +1416,7 @@ impl Render for Marea {
         }
 
         // ---- Words -------------------------------------------------------------
-        if list * risen > 0.0 {
+        if list * self.list_risen(cx) > 0.0 {
             root = root.child(keep(&self.songs_view));
         }
         if now * risen > 0.0 {
@@ -1399,7 +1519,12 @@ impl Render for Marea {
         );
 
         root = root.child(keep(&self.controls)).child(keep(&self.tabs));
-        if let Some((words, _)) = &self.toast {
+        if let Some(toast) = &self.toast {
+            let offer = toast.offer.as_ref().map(|offer| match offer {
+                Offer::Undo(_) => tr("Undo"),
+                Offer::Open(_) => tr("Open"),
+            });
+            let (ink, ground) = (inks.foam.color(), inks.front.color());
             root = root.child(
                 at(0.0, base - 62.0).w_full().flex().justify_center().child(
                     div()
@@ -1411,7 +1536,28 @@ impl Render for Marea {
                         .text_color(inks.front.color())
                         .text_size(px(15.0))
                         .font_weight(FontWeight::BOLD)
-                        .child(words.clone()),
+                        .flex()
+                        .items_center()
+                        .gap_3()
+                        .child(div().min_w_0().child(toast.words.clone()))
+                        .children(offer.map(|offer| {
+                            div()
+                                .id("offer")
+                                .role(Role::Button)
+                                .aria_label(offer)
+                                .flex_none()
+                                .px_3()
+                                .mr(px(-8.0))
+                                .rounded_full()
+                                .bg(ground)
+                                .text_color(ink)
+                                .cursor_pointer()
+                                .hover(|b| b.opacity(0.85))
+                                .on_click(
+                                    cx.listener(|this, _, window, cx| this.accept(window, cx)),
+                                )
+                                .child(offer)
+                        })),
                 ),
             );
         }
@@ -1424,6 +1570,6 @@ impl Render for Marea {
                     .child(format!("{rate:.0} fps")),
             );
         }
-        root
+        root.children(self.menu.clone())
     }
 }

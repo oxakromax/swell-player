@@ -124,6 +124,9 @@ pub enum Icon {
     Heart(bool),
     Search,
     Back,
+    More,
+    Plus,
+    Cross,
     Shuffle(bool),
     /// Whether it repeats, and whether only this song.
     Repeat(bool, bool),
@@ -165,6 +168,21 @@ pub fn paint_icon(icon: Icon, b: Bounds<Pixels>, ink: Hsla, window: &mut Window)
             (16.0, 21.5),
             (6.5, 12.0),
         ]),
+        Icon::More => {
+            for x in [4.0, 12.0, 20.0] {
+                let dot = Bounds::centered_at(p(x, 12.0), size(px(4.6 * s), px(4.6 * s)));
+                window.paint_quad(gpui::fill(dot, ink).corner_radii(px(2.3 * s)));
+            }
+        }
+        Icon::Plus => {
+            shape(&[(10.6, 3.0), (13.4, 3.0), (13.4, 21.0), (10.6, 21.0)]);
+            shape(&[(3.0, 10.6), (10.6, 10.6), (10.6, 13.4), (3.0, 13.4)]);
+            shape(&[(13.4, 10.6), (21.0, 10.6), (21.0, 13.4), (13.4, 13.4)]);
+        }
+        Icon::Cross => {
+            shape(&[(6.5, 4.5), (19.5, 17.5), (17.5, 19.5), (4.5, 6.5)]);
+            shape(&[(17.5, 4.5), (19.5, 6.5), (6.5, 19.5), (4.5, 17.5)]);
+        }
         Icon::Search => {
             shape(&[(14.4, 16.8), (16.8, 14.4), (22.4, 20.0), (20.0, 22.4)]);
             let mut path = PathBuilder::stroke(px(2.6 * s));

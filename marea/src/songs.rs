@@ -1,11 +1,15 @@
 //! The list: songs, records, people and what a search finds. Only the rows in sight exist.
 
+mod edit;
+
+use edit::{Carried, Draft, songs_of};
 use gpui::{
-    AnyElement, Context, Entity, FocusHandle, FontWeight, Hsla, RenderImage, Role, ScrollStrategy,
-    SharedString, Task, UniformListScrollHandle, Window, canvas, div, prelude::*, px, uniform_list,
+    AnyElement, Context, Entity, EventEmitter, FocusHandle, FontWeight, Hsla, MouseButton,
+    MouseDownEvent, RenderImage, Role, ScrollStrategy, SharedString, Task, UniformListScrollHandle,
+    Window, canvas, div, prelude::*, px, uniform_list,
 };
 use lru::LruCache;
-use std::{num::NonZeroUsize, ops::Range, rc::Rc, sync::Arc, time::Duration};
+use std::{collections::HashMap, num::NonZeroUsize, ops::Range, rc::Rc, sync::Arc, time::Duration};
 use tokio::sync::Notify;
 
 use crate::{
@@ -15,6 +19,7 @@ use crate::{
     i18n::tr,
     library,
     lists::{self, Arrival, Door, List, Row, tracks},
+    menu::{Ask, Load, Place, Subject},
     model::TrackInfo,
     player::Swell,
     runtime, scene,
@@ -146,7 +151,16 @@ pub struct Songs {
     waves: LruCache<u64, Option<Wave>>,
     in_sight: Range<usize>,
     settling: Option<Task<()>>,
+    /// The playlists that are open, or still being changed.
+    drafts: HashMap<String, Draft>,
+    /// Between which rows a song would be dropped, how far down the list it is held and how
+    /// high the list is.
+    gap: Option<usize>,
+    held: (f32, f32),
+    pulling: Option<Task<()>>,
 }
+
+impl EventEmitter<Ask> for Songs {}
 
 impl Songs {
     pub fn new(
@@ -187,6 +201,10 @@ impl Songs {
             waves: LruCache::new(KEPT),
             in_sight: 0..0,
             settling: None,
+            drafts: HashMap::new(),
+            gap: None,
+            held: (0.0, 0.0),
+            pulling: None,
         }
     }
 
@@ -241,19 +259,29 @@ impl Songs {
             }
             self.past.push(left);
             self.fill(cx);
+            self.tidy();
         }
         self.arrived(window, cx);
     }
 
     pub fn back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        match self.past.pop() {
-            Some(page) => {
-                self.page = page;
-                self.refresh(cx);
-                self.arrived(window, cx);
-            }
-            None => window.focus(&self.home, cx),
+        if self.turn_back(cx) {
+            self.arrived(window, cx);
+        } else {
+            window.focus(&self.home, cx);
         }
+    }
+
+    /// Puts back the page behind this one, if there is one.
+    fn turn_back(&mut self, cx: &mut Context<Self>) -> bool {
+        let Some(page) = self.past.pop() else {
+            return false;
+        };
+        self.page = page;
+        self.gap = None;
+        self.refresh(cx);
+        self.tidy();
+        true
     }
 
     fn arrived(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -292,6 +320,9 @@ impl Songs {
         };
         if self.page.door.to.is_here() {
             return self.refresh(cx);
+        }
+        if let List::Playlist(id) = &self.page.door.to {
+            return self.open_playlist(id.clone(), cx);
         }
         let id = self.page.id;
         let mut arrivals = self.page.door.to.fetch(&swell, self.page.wanted.clone());
@@ -431,6 +462,7 @@ impl Songs {
                 search_data::remember(&words);
                 return self.search(true, cx);
             }
+            Row::New => return cx.emit(Ask::NewPlaylist),
             Row::Forget => {
                 search_data::clear_recent();
                 self.take_keys(window, cx);
@@ -468,8 +500,7 @@ impl Songs {
         };
         // An artist's page only shows a few of the songs that this plays.
         let (List::Artist(artist), Some(swell)) = (&self.page.door.to, self.swell.clone()) else {
-            let info = |row: &Row| row.song().map(|s| s.info.clone());
-            return go(self.page.rows.iter().filter_map(info).collect());
+            return go(songs_of(&self.page.rows));
         };
         let songs = lists::top_tracks(swell.api.clone(), *artist);
         cx.spawn(async move |_, _| match runtime::spawn(songs).await {
@@ -477,6 +508,52 @@ impl Songs {
             Err(err) => swell.problem(tr("Couldn't load the artist's tracks"), &err),
         })
         .detach();
+    }
+
+    /// Asks for the menu of a row.
+    fn menu_of(&mut self, i: usize, at: gpui::Point<gpui::Pixels>, cx: &mut Context<Self>) {
+        let subject = match self.page.rows.get(i) {
+            Some(Row::Song(song)) => {
+                let movable = self.movable();
+                let place = movable.contains(&i).then(|| Place {
+                    row: i,
+                    first: movable.start,
+                    last: movable.end - 1,
+                });
+                Subject::song(&song.info, place)
+            }
+            Some(Row::Door(door)) if door.to.link().is_some() => {
+                let own = self.swell.as_ref().and_then(|swell| {
+                    let mut all = swell.library.own_playlists().into_iter();
+                    all.find(|p| door.to == List::Playlist(p.uuid.clone()))
+                });
+                Subject {
+                    title: door.title.clone(),
+                    songs: Load::Of(door.to.clone()),
+                    door: Some(door.clone()),
+                    place: None,
+                    own,
+                }
+            }
+            _ => return,
+        };
+        cx.emit(Ask::Menu(Box::new(subject), at));
+    }
+
+    /// Asks for the menu of the whole page.
+    fn menu_of_page(&mut self, at: gpui::Point<gpui::Pixels>, cx: &mut Context<Self>) {
+        let subject = Subject {
+            title: self.page.door.title.clone(),
+            songs: Load::Here(match self.page.door.to {
+                // It only has some of theirs.
+                List::Artist(_) => Vec::new(),
+                _ => songs_of(&self.page.rows),
+            }),
+            door: Some(self.page.door.clone()),
+            place: None,
+            own: self.own(),
+        };
+        cx.emit(Ask::Menu(Box::new(subject), at));
     }
 
     // ---- What rows wear -------------------------------------------------------
@@ -657,6 +734,18 @@ impl Songs {
                 (sign.into_any_element(), words.clone(), "".into())
             }
             Row::Forget => (square().into_any_element(), tr("Clear").into(), "".into()),
+            Row::New => {
+                let plus = canvas(
+                    |_, _, _| {},
+                    move |b, _, window, _| draw::paint_icon(Icon::Plus, b, text, window),
+                );
+                let sign = square().child(plus.size(px(22.0)));
+                (
+                    sign.into_any_element(),
+                    tr("New Playlist…").into(),
+                    "".into(),
+                )
+            }
         };
         let song = row.song();
         let wave = song.and_then(|s| self.waves.get(&s.id).cloned().flatten());
@@ -668,8 +757,42 @@ impl Songs {
         } else {
             0.0
         };
+        let movable = self.movable().contains(&i);
+        let mut tools = Vec::new();
+        if let Some(song) = song.filter(|_| movable) {
+            let (id, words) = (
+                song.id,
+                match self.page.door.to {
+                    List::Queue => tr("Remove from Queue"),
+                    _ => tr("Remove from This Playlist"),
+                },
+            );
+            let remove = cx.listener(move |this, _, _, cx| {
+                cx.stop_propagation();
+                this.remove(i, id, cx);
+            });
+            tools.push(icon_button(words, Icon::Cross, 36.0, text).on_click(remove));
+        }
+        if song.is_some() || matches!(&row, Row::Door(door) if door.to.link().is_some()) {
+            let open = cx.listener(move |this, e: &gpui::ClickEvent, _, cx| {
+                cx.stop_propagation();
+                this.menu_of(i, e.position(), cx);
+            });
+            tools.push(icon_button(tr("More…"), Icon::More, 36.0, text).on_click(open));
+        }
+        let sky = self.shown.inks.sky.color();
+        let carried = song.filter(|_| movable).map(|song| self.carried(i, song));
         div()
             .id(i)
+            .group("row")
+            .relative()
+            .when_some(carried, |row, carried| row.on_drag(carried, Self::ghost))
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |this, e: &MouseDownEvent, _, cx| {
+                    this.menu_of(i, e.position, cx);
+                }),
+            )
             .role(Role::Button)
             .aria_label(if more.is_empty() {
                 title.clone()
@@ -715,19 +838,24 @@ impl Songs {
                     }),
             )
             .when(w > 720.0 && song.is_some(), |row| {
-                row.child(
-                    canvas(
-                        |_, _, _| {},
-                        move |b, _, window, _| {
-                            if let Some(wave) = &wave {
-                                draw::paint_silhouette(b, wave, played, on, off, window)
-                            }
-                        },
-                    )
+                let shape = canvas(
+                    |_, _, _| {},
+                    move |b, _, window, _| {
+                        if let Some(wave) = &wave {
+                            draw::paint_silhouette(b, wave, played, on, off, window)
+                        }
+                    },
+                );
+                let shape = div()
                     .w(px((w * 0.13).min(190.0)))
                     .h(px(30.0))
-                    .flex_none(),
-                )
+                    .flex_none()
+                    .child(shape.size_full());
+                // Its end would be under the buttons.
+                row.child(match movable {
+                    true => shape.group_hover("row", |shape| shape.invisible()),
+                    false => shape,
+                })
             })
             .children(last.map(|last| {
                 div()
@@ -737,6 +865,21 @@ impl Songs {
                     .text_size(px(15.0))
                     .child(last)
             }))
+            .when(!tools.is_empty(), |row| {
+                row.child(
+                    div()
+                        .absolute()
+                        .right(px(8.0))
+                        .top(px((ROW - 40.0) / 2.0))
+                        .p(px(2.0))
+                        .flex()
+                        .rounded_full()
+                        .bg(sky)
+                        .invisible()
+                        .group_hover("row", |tools| tools.visible())
+                        .children(tools),
+                )
+            })
             .into_any_element()
     }
 
@@ -933,11 +1076,31 @@ impl Songs {
                 );
             }
         }
-        let (Some(swell), Some(item)) = (&self.swell, to.item()) else {
+        let Some(swell) = &self.swell else {
+            return all;
+        };
+        if *to == List::Queue && self.page.rows.len() > 1 {
+            all.push(
+                icon_button(tr("Clear Queue"), Icon::Cross, 40.0, text)
+                    .on_click(cx.listener(|this, _, _, _| this.clear_queue()))
+                    .into_any_element(),
+            );
+        }
+        let more =
+            icon_button(tr("More Options"), Icon::More, 40.0, text)
+                .on_click(cx.listener(|this, e: &gpui::ClickEvent, _, cx| {
+                    this.menu_of_page(e.position(), cx)
+                }))
+                .into_any_element();
+        let Some(item) = to.item() else {
+            if self.page.songs > 0 && matches!(to, List::Favourites | List::Queue) {
+                all.push(more);
+            }
             return all;
         };
         // One's own playlists are always in the collection.
-        let own = matches!(&item, library::Item::Playlist(id)
+        let own = self.own().is_some()
+            || matches!(&item, library::Item::Playlist(id)
             if swell.library.own_playlists().iter().any(|p| p.uuid == *id));
         if swell.library.is_loaded() && !own {
             let liked = swell.is_liked(&item);
@@ -954,6 +1117,7 @@ impl Songs {
                     .into_any_element(),
             );
         }
+        all.push(more);
         all
     }
 }
@@ -979,6 +1143,8 @@ impl Render for Songs {
             rows.map(|i| this.row(i, cx)).collect::<Vec<_>>()
         });
         let quiet = self.page.quiet();
+        let (ink, held) = (self.shown.inks.text.color(), cx.has_active_drag());
+        let gap = (self.gap.filter(|_| held)).map(|gap| self.scrolled() + gap as f32 * ROW);
         let (back, buttons) = (self.back_button(cx), self.buttons(cx));
         div()
             .size_full()
@@ -989,11 +1155,29 @@ impl Render for Songs {
                     .role(Role::List)
                     .right(px(SIDE - 16.0))
                     .bottom(px(BAND + 98.0))
+                    .on_drag_move(
+                        cx.listener(|this, e: &gpui::DragMoveEvent<Carried>, _, cx| {
+                            let y = (e.event.position.y - e.bounds.top()).as_f32();
+                            this.carry(y, e.bounds.size.height.as_f32(), cx);
+                        }),
+                    )
+                    .on_drop(cx.listener(|this, carried: &Carried, _, cx| {
+                        this.dropped(carried, cx);
+                    }))
                     .child(
                         uniform_list("songs", self.page.rows.len(), rows)
                             .track_scroll(&self.page.scroll)
                             .size_full(),
-                    ),
+                    )
+                    .children(gap.map(|y| {
+                        at(16.0, y - 5.0).right(px(16.0)).h(px(10.0)).child(
+                            canvas(
+                                |_, _, _| {},
+                                move |b, _, window, _| draw::paint_underline(b, ink, window),
+                            )
+                            .size_full(),
+                        )
+                    })),
             )
             .children(quiet.map(|words| {
                 at(left + 16.0, top + 16.0)
