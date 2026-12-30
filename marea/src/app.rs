@@ -5,7 +5,6 @@ use gpui::{
     MouseMoveEvent, NavigationDirection, Role, ScrollEvent, SharedString, Task, Window, canvas,
     div, fill, prelude::*, px,
 };
-use gtk::gio;
 use std::{
     collections::HashMap,
     mem,
@@ -17,6 +16,7 @@ use std::{
 use crate::{
     covers,
     draw::rect,
+    house::{House, Stay},
     i18n::tr,
     library::Item,
     lists::Door,
@@ -53,6 +53,8 @@ const ASK_SECONDS: f32 = 0.5;
 const BROWSING_SECONDS: f32 = 4.0;
 /// A song skipped at once is not worth listening to in the background.
 const LISTEN_AFTER: Duration = Duration::from_millis(1500);
+/// Pictures asked for and not wanted for this long mean that the window cannot be seen.
+const UNSEEN: Duration = Duration::from_secs(2);
 /// What stands for a song's wave until it is known.
 const UNKNOWN_WAVE: f32 = 0.1;
 const TOAST: Duration = Duration::from_secs(4);
@@ -107,6 +109,7 @@ impl Spring {
     }
 }
 
+#[derive(Clone, Copy)]
 pub struct Start {
     pub mode: Option<Mode>,
     /// Shows how many pictures a second are being drawn.
@@ -189,6 +192,11 @@ pub struct Marea {
     toast: Option<Toast>,
     /// What is asked over everything else.
     menu: Option<Entity<Menu>>,
+    /// Nobody can see the window.
+    asleep: bool,
+    /// The cover that comes next is that of a song already here.
+    returning: bool,
+    _watch: Task<()>,
     /// Whether a next picture has been asked for.
     awake: bool,
     /// The wait for the next picture, on a screen faster than the sea.
@@ -208,12 +216,8 @@ pub struct Marea {
 }
 
 impl Marea {
-    pub fn new(
-        start: Start,
-        app: gio::Application,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Self {
+    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let start = cx.global::<House>().start;
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
         let plain = Scene::plain();
@@ -264,6 +268,9 @@ impl Marea {
             dragging: None,
             toast: None,
             menu: None,
+            asleep: false,
+            returning: false,
+            _watch: Task::ready(()),
             awake: false,
             nap: None,
             naps: 0,
@@ -313,75 +320,148 @@ impl Marea {
             gtk::set_focused(window.is_window_active());
         })
         .detach();
-        cx.spawn_in(window, async move |this, cx| {
-            Self::live(app, start.mode.is_none(), this, cx).await
+        cx.observe_window_visibility(window, |this, _, window, cx| {
+            if window.is_visible() {
+                this.rise(window, cx);
+            } else {
+                this.sleep(cx);
+            }
         })
         .detach();
+        // Not every desktop says that a window cannot be seen, but none asks it for pictures.
+        this._watch = cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(UNSEEN).await;
+                let watched = this.update(cx, |this, cx| {
+                    if this.awake && this.nap.is_none() && this.last.elapsed() > UNSEEN {
+                        this.sleep(cx);
+                    }
+                });
+                if watched.is_err() {
+                    return;
+                }
+            }
+        });
+        this.settle(window, cx);
         this.tell_views(window, cx);
-        this.wake(window, cx);
         this
     }
 
-    /// Opens Swell and then listens to it for as long as the window is there.
-    async fn live(
-        app: gio::Application,
-        choose_view: bool,
-        this: gpui::WeakEntity<Self>,
-        cx: &mut gpui::AsyncWindowContext,
-    ) {
-        let (swell, mut news) = match Swell::open(app).await {
-            Ok(Some(opened)) => opened,
-            Ok(None) => {
-                let _ = this.update_in(cx, |this, window, cx| {
-                    this.song = Song::saying(tr("Sign In"), signed_out());
-                    this.tell_views(window, cx);
-                    cx.notify();
-                });
-                return;
-            }
-            Err(err) => {
-                log::warn!("could not open the session: {err:#}");
-                let _ = this.update_in(cx, |this, window, cx| {
-                    this.song = Song::saying("Swell", crate::session::open_error());
-                    this.tell_views(window, cx);
-                    cx.notify();
-                });
-                return;
-            }
-        };
-        let _ = this.update_in(cx, |this, window, cx| {
-            let last = swell.clone();
-            cx.on_app_quit(move |_, _| {
-                last.close();
-                async {}
-            })
-            .detach();
-            this.song = Song::nothing();
-            this.swell = Some(swell.clone());
-            this.songs_view
+    /// Someone has signed in or out, or the window has just opened.
+    pub fn settle(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.menu = None;
+        self.toast = None;
+        let stay = House::stay(cx);
+        if let Stay::In(swell) = stay {
+            self.swell = Some(swell.clone());
+            self.songs_view
                 .update(cx, |songs, cx| songs.connect(swell.clone(), cx));
-            this.options(cx);
-            if choose_view && swell.playback.current().is_none() {
-                this.show(Mode::List, window, cx);
+            self.state = swell.playback.state();
+            let song = swell.playback.current();
+            if song.is_none() && cx.global::<House>().start.mode.is_none() {
+                self.show(Mode::List, window, cx);
             }
-            this.wake(window, cx);
-        });
-        cx.spawn({
-            let swell = swell.clone();
-            async move |_| swell.load_library().await
-        })
-        .detach();
-        while let Some(news) = news.recv().await {
-            let heard = this.update_in(cx, |this, window, cx| this.hear(news, window, cx));
-            if heard.is_err() {
-                return;
+            self.song = Song::nothing();
+            if let Some(song) = song {
+                self.follow(Song::new(song), window, cx);
+            }
+            self.options(cx);
+        } else {
+            self.swell = None;
+            self.songs_view.update(cx, |songs, cx| songs.sign_out(cx));
+            self.state = PlayState::Stopped;
+            self.now = Now::default();
+            self.change = None;
+            self.waves.clear();
+            self.song = match stay {
+                Stay::Out(Some(why)) => Song::saying(tr("Sign In"), why),
+                Stay::Out(None) => Song::saying(tr("Sign In"), signed_out()),
+                _ => Song::saying("Swell", tr("Loading…")),
+            };
+            self.undress(cx);
+            self.verses = None;
+            self.show(Mode::Playing, window, cx);
+        }
+        self.tell_views(window, cx);
+        self.wake(window, cx);
+    }
+
+    // ---- Out of sight ---------------------------------------------------------------
+
+    /// Nobody can see the window: the music goes on, and every picture is let go of.
+    fn sleep(&mut self, cx: &mut Context<Self>) {
+        if self.asleep {
+            return;
+        }
+        self.asleep = true;
+        self.nap = None;
+        if let Some(change) = self.change.take() {
+            self.pass_to(change.song);
+        }
+        self.listening = None;
+        self.drops.clear();
+        self.undress(cx);
+        self.songs_view.update(cx, |songs, cx| songs.undress(cx));
+        crate::mem::trim_soon();
+        crate::glue::poke();
+    }
+
+    /// Lets go of the covers, in memory and on the graphics card.
+    fn undress(&mut self, cx: &mut Context<Self>) {
+        self.film = None;
+        self.filming = None;
+        self.album = 0;
+        self.filmed = 0.0;
+        if let Some(frame) = self.frame.take() {
+            frame.discard(cx);
+        }
+        self.coming.clear();
+        self.worn = SharedString::default();
+        self.scene = self.plain.clone();
+        for (_, scene) in self.scenes.drain() {
+            for picture in scene.pictures() {
+                cx.drop_image(picture, None);
             }
         }
     }
 
+    /// The song that plays now, without anything to see.
+    fn pass_to(&mut self, song: Arc<Song>) {
+        if song != self.song {
+            self.song = song;
+            self.browsing = None;
+            self.verses = None;
+            self.reading = None;
+            self.raised = Spring::new(0.0, self.raised.stiffness);
+            self.curve = Arc::new(vec![UNKNOWN_WAVE; wave::POINTS]);
+        }
+    }
+
+    /// The window can be seen again: the sun comes up where the song has got to.
+    fn rise(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !mem::take(&mut self.asleep) {
+            return;
+        }
+        self.returning = true;
+        self.last = Instant::now();
+        self.ask_in = ASK_SECONDS;
+        let told = self.swell.as_ref().and_then(|s| s.playback.position());
+        self.seconds = told.unwrap_or(0.0) as f32;
+        self.line = Spring::new(self.sung(), self.line.stiffness);
+        let song = self.song.clone();
+        self.prepare(&song, window, cx);
+        self.film(cx);
+        if self.verses.is_none() && self.reading.is_none() {
+            self.read(window, cx);
+        }
+        self.look_ahead(window, cx);
+        self.options(cx);
+        self.wake(window, cx);
+    }
+
     // ---- What the player says ---------------------------------------------------
 
-    fn hear(&mut self, news: News, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn hear(&mut self, news: News, window: &mut Window, cx: &mut Context<Self>) {
         match news {
             News::Player(Event::Track(song)) => {
                 let song = song.map_or_else(Song::nothing, Song::new);
@@ -409,8 +489,8 @@ impl Marea {
                     .update(cx, |songs, cx| songs.library_changed(window, cx));
                 self.options(cx);
             }
-            News::Raise => window.activate_window(),
-            News::Quit => cx.quit(),
+            // The house takes care of these.
+            News::Raise | News::Quit | News::Expired => {}
         }
         self.wake(window, cx);
     }
@@ -436,6 +516,9 @@ impl Marea {
         self.seconds = begun.unwrap_or(0.0) as f32;
         self.ask_in = ASK_SECONDS;
         self.dragging = None;
+        if self.asleep {
+            return self.pass_to(song);
+        }
         self.prepare(&song, window, cx);
         match &mut self.change {
             // Until the old sun has set, only what rises next changes.
@@ -485,6 +568,7 @@ impl Marea {
         }
         self.line = Spring::new(self.sung(), self.line.stiffness);
         self.options(cx);
+        self.returning = false;
         self.look_ahead(window, cx);
         self.forget(cx);
     }
@@ -589,7 +673,8 @@ impl Marea {
                         this.left = this.seconds;
                         this.change = Some(Change {
                             song: this.song.clone(),
-                            at: 0.0,
+                            // Back from out of sight there is no other sun to see off.
+                            at: if this.returning { 0.499 } else { 0.0 },
                             waited: 0.0,
                         });
                     }
@@ -602,7 +687,7 @@ impl Marea {
 
     /// Gets the next song's cover ready, and listens to both songs for their waves.
     fn look_ahead(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(swell) = self.swell.clone() else {
+        let Some(swell) = self.swell.clone().filter(|_| !self.asleep) else {
             return;
         };
         let next = swell.playback.next_upcoming().map(Song::new);
@@ -892,7 +977,7 @@ impl Marea {
         let keys = &event.keystroke;
         if keys.modifiers.modified() {
             match keys.key.as_str() {
-                "q" if keys.modifiers.secondary(cx) => cx.quit(),
+                "q" if keys.modifiers.secondary(cx) => House::quit_soon(cx),
                 _ if self.menu.is_some() => {}
                 "z" if keys.modifiers.secondary(cx)
                     && matches!(&self.toast, Some(t) if matches!(t.offer, Some(Offer::Undo(_)))) =>
@@ -998,7 +1083,8 @@ impl Marea {
     /// Asks for pictures until nothing is left to move.
     fn wake(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         cx.notify();
-        if !self.awake {
+        if self.asleep {
+        } else if !self.awake {
             self.awake = true;
             self.napped = true;
             self.last = Instant::now();
@@ -1039,6 +1125,13 @@ impl Marea {
 
     /// Runs before a picture is drawn.
     fn tick(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.asleep {
+            self.awake = false;
+            if window.is_visible() {
+                self.rise(window, cx);
+            }
+            return;
+        }
         let passed = self.last.elapsed().as_secs_f32();
         if !mem::take(&mut self.napped) {
             let swift = passed < SWIFT_SECONDS;

@@ -218,6 +218,33 @@ impl Songs {
         .detach();
     }
 
+    /// Forgets everything of an account.
+    pub fn sign_out(&mut self, cx: &mut Context<Self>) {
+        self.swell = None;
+        self.pages += 1;
+        self.page = Page::new(self.pages, Door::favourites());
+        self.page.loading = true;
+        self.past.clear();
+        self.favourite = None;
+        self.drafts.clear();
+        self.gap = None;
+        self.waves.clear();
+        self.undress(cx);
+    }
+
+    /// Lets go of the small pictures, in memory and on the graphics card.
+    pub fn undress(&mut self, cx: &mut Context<Self>) {
+        self.settling = None;
+        // The rows ask for theirs again when they are next drawn.
+        self.in_sight = 0..0;
+        while let Some((_, picture)) = self.pictures.pop_lru() {
+            if let Some(picture) = picture {
+                cx.drop_image(picture, None);
+            }
+        }
+        cx.notify();
+    }
+
     /// The lists, or what is in the queue, changed.
     pub fn refresh(&mut self, cx: &mut Context<Self>) {
         let Some(swell) = &self.swell else { return };

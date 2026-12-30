@@ -56,6 +56,7 @@ mod covers;
 mod draw;
 mod field;
 mod glue;
+mod house;
 mod lists;
 mod menu;
 mod palette;
@@ -71,11 +72,10 @@ mod water;
 mod wave;
 
 use anyhow::{Context, Result};
-use app::{Marea, Mode, Start};
+use app::{Mode, Start};
 use gio::prelude::*;
-use gpui::{
-    App, AppContext, Bounds, TaskExt, TitlebarOptions, WindowBounds, WindowOptions, px, size,
-};
+use gpui::{App, QuitMode};
+use house::House;
 use std::borrow::Cow;
 
 fn main() -> Result<()> {
@@ -111,21 +111,18 @@ fn main() -> Result<()> {
         },
         meter: var("METER").is_some(),
     };
-    let across = (number("W").unwrap_or(1360.0), number("H").unwrap_or(860.0));
-    gpui_platform::application().run(move |cx| {
-        glue::start(cx);
-        cx.on_window_closed(|cx, _| {
-            if cx.windows().is_empty() {
-                cx.quit();
-            }
-        })
-        .detach();
-        open(cx, app, start, across);
-    });
+    let across = number("W").zip(number("H"));
+    gpui_platform::application()
+        .with_quit_mode(QuitMode::Explicit)
+        .run(move |cx| {
+            glue::start(cx);
+            add_fonts(cx);
+            House::open(app, start, across, cx);
+        });
     Ok(())
 }
 
-fn open(cx: &mut App, app: gio::Application, start: Start, across: (f32, f32)) {
+fn add_fonts(cx: &App) {
     let fonts: [&[u8]; 3] = [
         include_bytes!("../assets/fonts/DelaGothicOne-Regular.ttf"),
         include_bytes!("../assets/fonts/ZenKakuGothicNew-Medium.ttf"),
@@ -134,20 +131,4 @@ fn open(cx: &mut App, app: gio::Application, start: Start, across: (f32, f32)) {
     cx.text_system()
         .add_fonts(fonts.map(Cow::Borrowed).to_vec())
         .expect("the embedded fonts are valid");
-    let bounds = Bounds::centered(None, size(px(across.0), px(across.1)), cx);
-    cx.open_window(
-        WindowOptions {
-            window_bounds: Some(WindowBounds::Windowed(bounds)),
-            window_min_size: Some(size(px(560.0), px(560.0))),
-            titlebar: Some(TitlebarOptions {
-                title: Some("Swell: Marea".into()),
-                ..Default::default()
-            }),
-            app_id: Some("swell-marea".into()),
-            ..Default::default()
-        },
-        |window, cx| cx.new(|cx| Marea::new(start, app, window, cx)),
-    )
-    .detach_and_log_err(cx);
-    cx.activate(true);
 }

@@ -1,22 +1,21 @@
 //! Swell itself, without its GTK interface: the session, the library and the playback engine.
 
-use anyhow::Result;
 use gpui::Context;
 use gtk::{gio, prelude::*};
 use std::{rc::Rc, sync::Arc};
-use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
+use tokio::sync::mpsc::UnboundedSender;
 
 use crate::{
-    api::{self, Api},
+    api::Api,
     glue,
     i18n::tr,
     library::{Item, Library},
     lists::Door,
     model::TrackInfo,
     playback::{Event, Playback, Source},
-    runtime, session, settings,
+    settings,
     songs::Songs,
-    tidal::pages::Target,
+    tidal::{self, pages::Target},
 };
 
 /// What the player has to say. It speaks from inside its own calls, so the window hears it
@@ -31,6 +30,8 @@ pub enum News {
     /// Something outside asks for the window: the tray, a notification, another Swell.
     Raise,
     Quit,
+    /// TIDAL no longer takes the session.
+    Expired,
 }
 
 pub type Undo = Box<dyn FnOnce(&mut Songs, &mut Context<Songs>)>;
@@ -44,51 +45,42 @@ pub struct Swell {
     pub api: Arc<Api>,
     pub playback: Rc<Playback>,
     pub library: Rc<Library>,
-    settings: Rc<settings::Store>,
+    pub settings: Rc<settings::Store>,
     app: gio::Application,
     news: UnboundedSender<News>,
 }
 
 impl Swell {
-    /// Opens the session that Swell saved, if there is one.
-    pub async fn open(
+    /// Has the player and the library of an account ready; what they say goes to `news`.
+    pub fn new(
+        api: Arc<Api>,
+        settings: Rc<settings::Store>,
         app: gio::Application,
-    ) -> Result<Option<(Rc<Self>, UnboundedReceiver<News>)>> {
-        let settings = settings::Store::load();
-        let http = api::http_client();
-        api::preconnect(&http);
-        let Some(stored) = runtime::spawn(session::load()).await? else {
-            return Ok(None);
-        };
-        let api = Api::restore(stored, http);
+        news: UnboundedSender<News>,
+    ) -> Rc<Self> {
         let playback = Playback::new(api.clone(), settings.clone());
         let library = Library::new(api.clone());
         playback.attach(&app);
-
-        let (news, heard) = unbounded_channel();
         let tell = |make: fn() -> News| {
             let news = news.clone();
             move || drop(news.send(make()))
         };
         playback.set_app_hooks(tell(|| News::Raise), tell(|| News::Quit));
-        gtk::on_present(tell(|| News::Raise));
-        app.connect_activate(|_| gtk::Window.present());
         let to = news.clone();
         playback.subscribe(move |event| drop(to.send(News::Player(event.clone()))));
         let changed = tell(|| News::Library);
         library.connect_changed(move |_| changed());
 
         playback.restore_session();
-        let this = Rc::new(Self {
+        glue::poke();
+        Rc::new(Self {
             api,
             playback,
             library,
             settings,
             app,
             news,
-        });
-        glue::poke();
-        Ok(Some((this, heard)))
+        })
     }
 
     /// Loads which songs are favourites, and the playlists.
@@ -99,8 +91,16 @@ impl Swell {
     }
 
     pub fn problem(&self, what: &str, err: &anyhow::Error) {
+        // A late answer from a session that ended says nothing about the next one.
+        if self.api.is_signed_out() {
+            return;
+        }
         log::warn!("{what}: {err:#}");
-        self.say(what);
+        if tidal::is_auth_error(err) {
+            let _ = self.news.send(News::Expired);
+        } else {
+            self.say(what);
+        }
     }
 
     /// Asks something of the player, which goes on by itself afterwards.

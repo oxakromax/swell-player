@@ -46,7 +46,7 @@ impl Song {
         )
     }
 
-    pub fn saying(title: &'static str, more: &'static str) -> Arc<Self> {
+    pub fn saying(title: &'static str, more: impl Into<SharedString>) -> Arc<Self> {
         Arc::new(Self {
             id: 0,
             title: title.into(),
