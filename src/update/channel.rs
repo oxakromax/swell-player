@@ -188,10 +188,12 @@ pub fn development_build() -> bool {
 }
 
 /// Whether `exe` is in a Cargo target directory (`target/release/`,
-/// `target/<triple>/debug/deps/`…): one that has Cargo's `CACHEDIR.TAG`,
-/// or a `target` next to a `Cargo.toml`.
+/// `target/<triple>/debug/deps/`, or, with the build-dir layout of newer
+/// Cargo (1.101 here), `target/<triple>/debug/build/<crate>/<hash>/out/`
+/// for tests): one that has Cargo's `CACHEDIR.TAG`, or a `target` next to a
+/// `Cargo.toml`.
 fn in_cargo_target(exe: &Path) -> bool {
-    exe.ancestors().skip(1).take(4).any(|dir| {
+    exe.ancestors().skip(1).take(7).any(|dir| {
         dir.join("CACHEDIR.TAG").is_file()
             || (dir.file_name().is_some_and(|name| name == "target")
                 && dir.parent().is_some_and(|p| p.join("Cargo.toml").is_file()))
@@ -408,8 +410,19 @@ mod tests {
 
     #[test]
     fn cargo_target_directories() {
-        // The tests themselves run from target/<profile>/deps.
+        // The tests themselves run from target/<profile>/deps, or from
+        // target/<profile>/build/<crate>/<hash>/out with newer Cargo.
         assert!(development_build());
         assert!(!in_cargo_target(Path::new("/usr/bin/swell-player")));
+        // Test binaries under Cargo's newer build-dir layout sit seven
+        // directories below `target`.
+        let root = std::env::temp_dir().join(format!("swell-target-{}", std::process::id()));
+        let out =
+            root.join("target/x86_64-unknown-linux-gnu/debug/build/swell-player/0123abcd/out");
+        std::fs::create_dir_all(&out).unwrap();
+        std::fs::write(root.join("target/CACHEDIR.TAG"), "").unwrap();
+        let found = in_cargo_target(&out.join("swell_player-0123abcd"));
+        std::fs::remove_dir_all(&root).unwrap();
+        assert!(found);
     }
 }
