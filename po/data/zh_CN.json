@@ -1,5 +1,6 @@
 {
   "A failing audio output pauses playback instead of skipping through the queue": "音频输出出错时会暂停播放，而不是跳过整个队列",
+  "A long title or many artists no longer push the controls aside or shrink the seek bar: text that doesn’t fit ends in “…” and its tooltip shows all of it": "长标题或众多艺人不再把控制按钮挤到一边或缩短进度条：放不下的文字以“…”结尾，悬停提示会显示完整内容",
   "A new track always starts at your volume, also with normalisation or on a change of sample rate": "新曲目总是以你设定的音量开始，开启音量标准化或采样率变化时也一样",
   "A real queue, shuffle and repeat, synced lyrics and a sleep timer": "真正的队列、随机播放和循环播放、同步歌词以及睡眠定时器",
   "A tray icon while Swell runs in the background, and memory no longer grows with every track.": "Swell 在后台运行时会在托盘显示图标，内存也不会再随每首曲目增长。",
@@ -31,6 +32,7 @@
   "The home’s “View All” pages that TIDAL sends empty, such as Personal Radio Stations, show what the home shows instead of nothing.": "TIDAL 返回为空的首页“查看全部”页面（例如个性化电台）现在会显示首页上的内容，而不是什么都没有。",
   "The interface in French, German, Italian, Brazilian Portuguese, Russian, Japanese, Korean and Chinese": "界面支持法语、德语、意大利语、巴西葡萄牙语、俄语、日语、韩语和中文",
   "The narrow layout, for small windows and phones": "窄屏布局，适用于小窗口和手机",
+  "The playback controls stay in place with long titles.": "标题很长时，播放控制按钮也会保持原位。",
   "Updated libraries, among them zbus 6 for the media controls and the tray icon on Linux": "更新了依赖库，其中 Linux 上的媒体控制和托盘图标改用 zbus 6",
   "Updates on Windows no longer stop with the installer frozen.": "Windows 上的更新不会再卡在冻结的安装程序上。",
   "Windows: an update ends the helper programs that outlive Swell instead of keeping the old version": "Windows：更新会结束 Swell 退出后仍在运行的辅助程序，而不是保留旧版本",
