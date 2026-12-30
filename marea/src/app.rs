@@ -8,6 +8,7 @@ use gpui::{
 use gtk::gio;
 use std::{
     collections::HashMap,
+    mem,
     rc::Rc,
     sync::Arc,
     time::{Duration, Instant},
@@ -36,9 +37,14 @@ use crate::{
 };
 
 const CHANGE_SECONDS: f32 = 2.2;
-/// A sea nobody is touching needs no more than about 60 pictures a second, whatever the screen
-/// can show: on faster ones every other refresh is skipped.
-const AMBIENT_SECONDS: f32 = 0.0124;
+/// A sea nobody is touching needs no more than 60 pictures a second, whatever the screen can show.
+const AMBIENT_SECONDS: f32 = 1.0 / 60.0;
+/// Refreshes closer together than this are those of a screen faster than the sea.
+const SWIFT_SECONDS: f32 = 0.0124;
+/// How many of them in a row it takes to believe it.
+const SURE: u8 = 3;
+/// After this many pictures the screen is looked at again: the window may be on another one.
+const NAPS: u8 = 120;
 /// How long dusk waits for a cover that does not come.
 const PATIENCE: f32 = 4.0;
 /// How often the player is asked where the song is; in between, time just passes.
@@ -185,6 +191,13 @@ pub struct Marea {
     menu: Option<Entity<Menu>>,
     /// Whether a next picture has been asked for.
     awake: bool,
+    /// The wait for the next picture, on a screen faster than the sea.
+    nap: Option<Task<()>>,
+    naps: u8,
+    /// The next picture was not asked for at a refresh, so it says nothing about the screen.
+    napped: bool,
+    /// Quick refreshes seen in a row.
+    swift: u8,
     last: Instant,
     meter: Meter,
     songs_view: Entity<Songs>,
@@ -252,6 +265,10 @@ impl Marea {
             toast: None,
             menu: None,
             awake: false,
+            nap: None,
+            naps: 0,
+            napped: false,
+            swift: 0,
             last: Instant::now(),
             meter: Meter {
                 shown: start.meter,
@@ -983,28 +1000,61 @@ impl Marea {
         cx.notify();
         if !self.awake {
             self.awake = true;
+            self.napped = true;
             self.last = Instant::now();
+            cx.on_next_frame(window, Self::tick);
+        } else if self.nap.take().is_some() {
+            // Something was touched: it answers now, not when the sea was due.
+            self.napped = true;
             cx.on_next_frame(window, Self::tick);
         }
     }
 
-    /// Runs once per refresh of the screen, before anything is drawn.
-    fn tick(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let passed = self.last.elapsed().as_secs_f32();
-        let touched = self.change.is_some()
-            || self.dragging.is_some()
-            || !self.drops.is_empty()
-            || self.views.iter().any(|v| v.speed != 0.0);
-        if !touched && passed < AMBIENT_SECONDS {
+    /// Asks for the next picture: at the next refresh, or when the sea is due if the screen is
+    /// faster than that. A refresh asked for and not drawn in is no way to wait: on Wayland GPUI
+    /// then lets a whole sixtieth of a second go by, instead of the time to the next refresh.
+    fn again(&mut self, touched: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if touched || self.swift < SURE {
             cx.on_next_frame(window, Self::tick);
             return;
+        }
+        self.naps += 1;
+        if self.naps >= NAPS {
+            (self.naps, self.swift) = (0, SURE - 1);
+        }
+        let due = Duration::from_secs_f32(AMBIENT_SECONDS);
+        let left = due.saturating_sub(self.last.elapsed());
+        // Started here, so that the time it takes to draw this picture counts too.
+        let timer = cx.background_executor().timer(left);
+        self.nap = Some(cx.spawn_in(window, async move |this, cx| {
+            timer.await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                if this.nap.take().is_some() {
+                    this.napped = true;
+                    cx.on_next_frame(window, Self::tick);
+                }
+            });
+        }));
+    }
+
+    /// Runs before a picture is drawn.
+    fn tick(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let passed = self.last.elapsed().as_secs_f32();
+        if !mem::take(&mut self.napped) {
+            let swift = passed < SWIFT_SECONDS;
+            self.swift = if swift { SURE.min(self.swift + 1) } else { 0 };
         }
         self.last = Instant::now();
         self.awake = self.advance(passed, window, cx);
         self.tell_views(window, cx);
         cx.notify();
         if self.awake {
-            cx.on_next_frame(window, Self::tick);
+            let touched = self.change.is_some()
+                || self.dragging.is_some()
+                || !self.drops.is_empty()
+                || self.views.iter().any(|v| v.speed != 0.0)
+                || (self.mode == Mode::Lyrics && self.line.speed != 0.0);
+            self.again(touched, window, cx);
         }
     }
 

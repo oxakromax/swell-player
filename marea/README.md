@@ -124,7 +124,9 @@ every platform: textured and rounded rectangles.
 - The lines carved in the wave are one filled shape. Traced strokes cost far
   more.
 - The sea runs at up to 60 frames a second and goes to the screen's own rate
-  while something is being dragged or changing.
+  while something is being dragged or changing, or the lyrics move to the next
+  line. On faster screens it waits on a timer: a refresh asked for and not
+  drawn in makes GPUI wait 16.7 ms more on Wayland.
 
 ## Licences
 
