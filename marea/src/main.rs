@@ -281,7 +281,8 @@ fn probe(cx: &App) {
                 };
                 let len = bytes.len();
                 let ready = cx
-                    .background_spawn(async move {
+                    .background_executor()
+                    .spawn(async move {
                         let begun = at.elapsed();
                         let fine = scene::thumbnail(&bytes).is_some();
                         (begun, at.elapsed(), fine)

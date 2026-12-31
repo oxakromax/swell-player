@@ -105,6 +105,13 @@ pub async fn picture(picture: &Picture, size: u32) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
+/// Whether TIDAL answered that there is no such picture, so asking again is of no use.
+pub fn is_missing(err: &anyhow::Error) -> bool {
+    (err.downcast_ref::<reqwest::Error>())
+        .and_then(|err| err.status())
+        .is_some_and(|status| status.is_client_error())
+}
+
 /// An album's animated cover, as a file.
 pub async fn video(id: &str) -> Result<PathBuf> {
     check(id)?;

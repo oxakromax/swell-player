@@ -43,6 +43,8 @@ const LOW: f32 = 52.0;
 const KEPT: NonZeroUsize = NonZeroUsize::new(300).unwrap();
 /// While the list flies past, only the rows where it stops are worth fetching.
 const SETTLE: Duration = Duration::from_millis(90);
+/// How long after a small picture did not come it is asked for again, if it is still in sight.
+const AGAIN: Duration = Duration::from_secs(5);
 /// How long after the last letter a search is made.
 const TYPING: Duration = Duration::from_millis(300);
 /// How many pages one can go back.
@@ -783,8 +785,19 @@ impl Songs {
                         .await
                 }
                 Err(err) => {
-                    log::debug!("no small cover: {err:#}");
-                    None
+                    log::info!("no small cover: {err:#}");
+                    if covers::is_missing(&err) {
+                        return;
+                    }
+                    cx.background_executor().timer(AGAIN).await;
+                    let _ = this.update(cx, |this, cx| {
+                        // The row asks for it when it is next drawn.
+                        if let Some(None) = this.pictures.peek(&picture) {
+                            this.pictures.pop(&picture);
+                            cx.notify();
+                        }
+                    });
+                    return;
                 }
             };
             if small.is_some() {
