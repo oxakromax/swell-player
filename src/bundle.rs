@@ -29,8 +29,8 @@ fn set_default(key: &str, value: impl AsRef<OsStr>) {
     }
 }
 
-/// Call first in `main`: before any thread starts and before GStreamer or
-/// GTK are initialised.
+/// Call first in `main`: before any thread starts and before GStreamer
+/// is initialised.
 pub fn setup() {
     let Some(prefix) = prefix() else {
         return;
@@ -61,7 +61,7 @@ pub fn setup() {
         );
     } else {
         // Contents/MacOS/Swell (the launcher script) sets these, plus the dyld
-        // and gdk-pixbuf ones; repeated for a direct start of the binary.
+        // one; repeated for a direct start of the binary.
         set_default(
             "GST_PLUGIN_SYSTEM_PATH_1_0",
             prefix.join("Resources").join("lib").join("gstreamer-1.0"),
@@ -74,14 +74,8 @@ pub fn setup() {
             "GIO_MODULE_DIR",
             prefix.join("Resources").join("lib").join("gio-modules"),
         );
-        let share = prefix.join("Resources").join("share");
-        set_default(
-            "GSETTINGS_SCHEMA_DIR",
-            share.join("glib-2.0").join("schemas"),
-        );
-        set_default("XDG_DATA_DIRS", share);
         // Started from Finder there is no LANG, so the C library's locale is
-        // "C" and libintl ignores LANGUAGE: GTK's and libadwaita's strings
+        // "C" and libintl ignores LANGUAGE: GStreamer's messages
         // would stay English. Take the system's language instead.
         if ["LC_ALL", "LC_MESSAGES", "LANG"]
             .iter()
