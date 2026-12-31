@@ -24,6 +24,9 @@ and this project adheres to
 - **Ubuntu 24.04 and other older systems:** Swell no longer needs GTK 4 and
   libadwaita, so the `.deb` installs on Ubuntu 24.04 too.
 - **macOS:** `tidal://` links open Swell.
+- **The window's bar is Swell's own:** its buttons are at the top of the sky, in
+  the cover's colours, and the header moves the window. On Linux they follow
+  the desktop's order; a desktop that insists on its own bar keeps it.
 
 ### Changed
 

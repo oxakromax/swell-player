@@ -2289,3 +2289,15 @@ msgstr "No se pudo cargar tu biblioteca"
 #: src/ui/window.rs:801
 msgid "Couldn't open the track"
 msgstr "No se pudo abrir la canción"
+
+#: marea/src/frame.rs
+msgid "Minimize"
+msgstr "Minimizar"
+
+#: marea/src/frame.rs
+msgid "Maximize"
+msgstr "Maximizar"
+
+#: marea/src/frame.rs
+msgid "Restore"
+msgstr "Restaurar"

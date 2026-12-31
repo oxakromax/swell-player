@@ -206,6 +206,8 @@ pub struct Marea {
     /// The cover that comes next is that of a song already here.
     returning: bool,
     _watch: Task<()>,
+    /// The window's bar is pressed: if the hand moves, so does the window.
+    pub gripped: bool,
     /// Whether a next picture has been asked for.
     awake: bool,
     /// The wait for the next picture, on a screen faster than the sea.
@@ -290,6 +292,7 @@ impl Marea {
             asleep: false,
             returning: false,
             _watch: Task::ready(()),
+            gripped: false,
             awake: false,
             nap: None,
             naps: 0,
@@ -1893,7 +1896,10 @@ impl Render for Marea {
                 })),
         );
 
-        root = root.child(keep(&self.controls)).child(keep(&self.tabs));
+        root = root
+            .child(keep(&self.controls))
+            .children(self.header_grip(window, cx))
+            .child(keep(&self.tabs));
         if self.aside.at > 0.0 {
             root = root.child(self.queue_view.clone());
         }
@@ -1944,6 +1950,7 @@ impl Render for Marea {
                 ),
             );
         }
+        root = root.children(self.frame(inks.text.color(), window, cx));
         let rate = self.count();
         if self.meter.shown {
             root = root.child(

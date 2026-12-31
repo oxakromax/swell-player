@@ -757,7 +757,9 @@ impl Render for Tabs {
             .when(hidden, |all| {
                 all.child(
                     at(if narrow { 10.0 } else { SIDE - 32.0 }, 28.0).child(
-                        icon_button(tr("Show Sidebar"), Icon::Side, 44.0, text).on_click(open),
+                        icon_button(tr("Show Sidebar"), Icon::Side, 44.0, text)
+                            .occlude()
+                            .on_click(open),
                     ),
                 )
             })
@@ -778,6 +780,7 @@ impl Render for Tabs {
                     .when(!narrow, |all| {
                         all.gap_2().child(
                             icon_button(tr("Search"), Icon::Search, 44.0, text)
+                                .occlude()
                                 .on_click(press(&self.marea, |m, window, cx| {
                                     m.open(Door::search(), window, cx)
                                 })),
@@ -789,6 +792,7 @@ impl Render for Tabs {
                             .id(name)
                             .role(Role::Tab)
                             .aria_label(name)
+                            .occlude()
                             .relative()
                             .h(px(44.0))
                             .px(px(if narrow { 9.0 } else { 12.0 }))
@@ -820,6 +824,7 @@ impl Render for Tabs {
                     }))
                     .child(
                         icon_button(tr("Main Menu"), Icon::Menu, 44.0, text)
+                            .occlude()
                             .on_click(press(&self.marea, |m, window, cx| m.main_menu(window, cx))),
                     ),
             )

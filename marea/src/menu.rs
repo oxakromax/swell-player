@@ -11,6 +11,7 @@ use crate::{
     app::Marea,
     draw,
     field::{Field, Typed},
+    frame::TOP,
     i18n::tr,
     library::Item,
     lists::{self, Door, List},
@@ -552,7 +553,7 @@ impl Menu {
         let ink = inks.foam.color();
         let apart = entries.iter().filter(|e| e.apart).count() as f32;
         let tall = HEAD + entries.len() as f32 * LINE + apart * GAP + 10.0;
-        let tall = tall.min(h - 24.0);
+        let tall = tall.min(h - TOP - 12.0);
         let (x, y) = (self.at.x.as_f32(), self.at.y.as_f32());
         let lines = entries.iter().enumerate().map(|(i, entry)| {
             let act = entry.act.clone();
@@ -575,7 +576,7 @@ impl Menu {
         self.card(WIDE.min(w - 24.0), Role::Menu)
             .absolute()
             .left(px(x.min(w - WIDE - 12.0).max(12.0)))
-            .top(px(y.min(h - tall - 12.0).max(12.0)))
+            .top(px(y.min(h - tall - 12.0).max(TOP)))
             .h(px(tall))
             .child(self.head(title.unwrap_or_default()))
             .child(

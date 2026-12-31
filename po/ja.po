@@ -2285,3 +2285,15 @@ msgstr "ライブラリを読み込めませんでした"
 #: src/ui/window.rs:801
 msgid "Couldn't open the track"
 msgstr "曲を開けませんでした"
+
+#: marea/src/frame.rs
+msgid "Minimize"
+msgstr "最小化"
+
+#: marea/src/frame.rs
+msgid "Maximize"
+msgstr "最大化"
+
+#: marea/src/frame.rs
+msgid "Restore"
+msgstr "元のサイズに戻す"

@@ -148,6 +148,10 @@ pub enum Icon {
     Check,
     /// To the next thing.
     Onward,
+    /// The window's own: a last ripple on the horizon.
+    Minimize,
+    /// Whether the window is large already.
+    Maximize(bool),
 }
 
 /// A closed curve around a centre, as points.
@@ -218,6 +222,34 @@ pub fn paint_icon(icon: Icon, b: Bounds<Pixels>, ink: Hsla, window: &mut Window)
                 let mut wave: Vec<_> = (0..=20).map(crest).collect();
                 wave.extend((0..=20).rev().map(crest).map(|(x, y)| (x, y + 2.4)));
                 shape(&wave);
+            }
+        }
+        Icon::Minimize => {
+            let crest = |i: i32| {
+                let x = 2.0 + i as f32;
+                (x, 11.0 + ((x - 2.0) * 0.314).sin() * 2.2)
+            };
+            let mut wave: Vec<_> = (0..=20).map(crest).collect();
+            wave.extend((0..=20).rev().map(crest).map(|(x, y)| (x, y + 2.6)));
+            shape(&wave);
+        }
+        Icon::Maximize(large) => {
+            // Four bars around a square.
+            let mut square = |x: f32, y: f32, s: f32| {
+                let t = 2.4;
+                shape(&[(x, y), (x + s, y), (x + s, y + t), (x, y + t)]);
+                let low = y + s - t;
+                shape(&[(x, low), (x + s, low), (x + s, y + s), (x, y + s)]);
+                shape(&[(x, y + t), (x + t, y + t), (x + t, low), (x, low)]);
+                let far = x + s - t;
+                shape(&[(far, y + t), (x + s, y + t), (x + s, low), (far, low)]);
+            };
+            if large {
+                square(3.0, 8.0, 13.0);
+                shape(&[(8.0, 3.0), (21.0, 3.0), (21.0, 5.4), (8.0, 5.4)]);
+                shape(&[(18.6, 5.4), (21.0, 5.4), (21.0, 16.0), (18.6, 16.0)]);
+            } else {
+                square(4.0, 4.0, 16.0);
             }
         }
         Icon::Menu | Icon::Sort => {

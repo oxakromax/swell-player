@@ -16,6 +16,7 @@ use crate::{
     app::Marea,
     draw::{self, Icon},
     field::{Field, Typed},
+    frame::TOP,
     house::House,
     i18n::{tr, trn},
     lists::Door,
@@ -846,7 +847,7 @@ impl Render for Panel {
             .aria_label(self.title())
             .occlude()
             .w(px(wide))
-            .max_h(px((h - 24.0).min(680.0)))
+            .max_h(px((h - 2.0 * TOP - 8.0).min(680.0)))
             .flex()
             .flex_col()
             .overflow_hidden()
@@ -890,7 +891,7 @@ impl Render for Panel {
                     all.child(if y > h * 0.6 {
                         card.bottom(px((h - y).max(12.0)))
                     } else {
-                        card.top(px(y.max(12.0))).max_h(px(h - y.max(12.0) - 12.0))
+                        card.top(px(y.max(TOP))).max_h(px(h - y.max(TOP) - 12.0))
                     })
                 }
                 None => all

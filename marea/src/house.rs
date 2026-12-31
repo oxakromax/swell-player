@@ -4,7 +4,8 @@
 use anyhow::Result;
 use gpui::{
     App, AppContext, BorrowAppContext, Bounds, Context, Global, SharedString, Task,
-    TitlebarOptions, Window, WindowBounds, WindowHandle, WindowOptions, px, size,
+    TitlebarOptions, Window, WindowBounds, WindowDecorations, WindowHandle, WindowOptions, px,
+    size,
 };
 use gtk::{gio, prelude::*};
 use std::{
@@ -415,8 +416,11 @@ impl House {
                 window_min_size: Some(size(px(560.0), px(560.0))),
                 titlebar: Some(TitlebarOptions {
                     title: Some(config::APP_NAME.into()),
+                    // Swell draws its own bar: see `frame`.
+                    appears_transparent: true,
                     ..Default::default()
                 }),
+                window_decorations: Some(WindowDecorations::Client),
                 // On Wayland the icon is that of the desktop entry with this name.
                 app_id: Some(config::APP_ID.into()),
                 icon: icon.ok().map(|icon| Arc::new(icon.into_rgba8())),

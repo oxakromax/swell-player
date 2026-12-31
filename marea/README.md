@@ -33,6 +33,9 @@ something to do; nothing polls.
   the water at the playhead and runs away from there.
 - **The tide is the navigation.** Low tide shows the list, high tide the
   song, and in the lyrics the lines to come are still under water.
+- **The window has no bar apart** (`src/frame.rs`). The top of the sky has its
+  buttons and moves it, as do the empty parts of the header. macOS draws its own
+  three buttons there. On X11 without a compositor, the system's bar stays.
 - **Pausing calms the sea**, and a calm sea draws no frames. Neither does a window
   that nobody can see: it lets its pictures go and only the music stays.
 - **The title is set as large as it fits**, so long ones wrap whole.

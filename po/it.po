@@ -2294,3 +2294,15 @@ msgstr "Impossibile caricare la tua libreria"
 #: src/ui/window.rs:801
 msgid "Couldn't open the track"
 msgstr "Impossibile aprire il brano"
+
+#: marea/src/frame.rs
+msgid "Minimize"
+msgstr "Riduci a icona"
+
+#: marea/src/frame.rs
+msgid "Maximize"
+msgstr "Ingrandisci"
+
+#: marea/src/frame.rs
+msgid "Restore"
+msgstr "Ripristina"

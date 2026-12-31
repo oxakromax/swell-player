@@ -70,6 +70,7 @@ mod app;
 mod covers;
 mod draw;
 mod field;
+mod frame;
 mod glue;
 mod house;
 mod lists;
