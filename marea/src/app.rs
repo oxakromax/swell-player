@@ -356,17 +356,17 @@ impl Marea {
             if window.is_visible() {
                 this.rise(window, cx);
             } else {
-                this.sleep(cx);
+                this.sleep(window, cx);
             }
         })
         .detach();
         // Not every desktop says that a window cannot be seen, but none asks it for pictures.
-        this._watch = cx.spawn(async move |this, cx| {
+        this._watch = cx.spawn_in(window, async move |this, cx| {
             loop {
                 cx.background_executor().timer(UNSEEN).await;
-                let watched = this.update(cx, |this, cx| {
+                let watched = this.update_in(cx, |this, window, cx| {
                     if this.awake && this.nap.is_none() && this.last.elapsed() > UNSEEN {
-                        this.sleep(cx);
+                        this.sleep(window, cx);
                     }
                 });
                 if watched.is_err() {
@@ -430,19 +430,34 @@ impl Marea {
 
     // ---- Out of sight ---------------------------------------------------------------
 
-    /// Nobody can see the window: the music goes on, and every picture is let go of.
-    fn sleep(&mut self, cx: &mut Context<Self>) {
+    /// Nobody can see the window: the music goes on, and the pictures are let go of. Only a light
+    /// copy of the cover stays, so that the window comes back as it was left.
+    fn sleep(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.asleep {
             return;
         }
         self.asleep = true;
-        self.nap = None;
+        if self.nap.take().is_some() {
+            // Nothing else was going to ask for the next picture: `wake` has to.
+            self.awake = false;
+        }
         if let Some(change) = self.change.take() {
             self.pass_to(change.song);
         }
         self.listening = None;
         self.drops.clear();
+        let cover = self.song.cover.clone();
+        let here = match self.scenes.get(&cover) {
+            Some(scene) => Some(scene.light()),
+            None => (self.worn == cover).then(|| self.scene.clone()),
+        };
         self.undress(cx);
+        if let Some(scene) = here {
+            self.scene = scene;
+            self.worn = cover;
+        } else {
+            self.prepare(&self.song.clone(), window, cx);
+        }
         for songs in [&self.songs_view, &self.queue_view] {
             songs.update(cx, |songs, cx| songs.undress(cx));
         }
@@ -460,10 +475,21 @@ impl Marea {
             frame.discard(cx);
         }
         self.coming.clear();
-        self.worn = SharedString::default();
-        self.scene = self.plain.clone();
+        self.wear(SharedString::default(), self.plain.clone(), cx);
         for (_, scene) in self.scenes.drain() {
             for picture in scene.pictures() {
+                cx.drop_image(picture, None);
+            }
+        }
+    }
+
+    /// Puts a cover in the sky. The one that was there is let go of if nothing else keeps it.
+    fn wear(&mut self, cover: SharedString, scene: Scene, cx: &mut Context<Self>) {
+        let kept = self.worn.is_empty() || self.scenes.contains_key(&self.worn);
+        self.worn = cover;
+        let old = mem::replace(&mut self.scene, scene);
+        if !kept {
+            for picture in old.pictures() {
                 cx.drop_image(picture, None);
             }
         }
@@ -569,7 +595,15 @@ impl Marea {
         self.ask_in = ASK_SECONDS;
         self.dragging = None;
         if self.asleep {
-            return self.pass_to(song);
+            self.pass_to(song.clone());
+            // Its cover has to be there when the window comes back.
+            if song.cover.is_empty() {
+                self.wear(SharedString::default(), self.plain.clone(), cx);
+            } else if self.worn != song.cover {
+                self.coming.clear();
+                self.prepare(&song, window, cx);
+            }
+            return;
         }
         self.prepare(&song, window, cx);
         match &mut self.change {
@@ -605,11 +639,10 @@ impl Marea {
     fn arrive(&mut self, song: Arc<Song>, window: &mut Window, cx: &mut Context<Self>) {
         let again = song == self.song;
         self.song = song;
-        self.worn = SharedString::default();
-        self.scene = self.plain.clone();
-        if let Some(scene) = self.scenes.get(&self.song.cover) {
-            self.worn = self.song.cover.clone();
-            self.scene = scene.clone();
+        let cover = self.song.cover.clone();
+        match self.scenes.get(&cover).cloned() {
+            Some(scene) => self.wear(cover, scene, cx),
+            None => self.wear(SharedString::default(), self.plain.clone(), cx),
         }
         if !again {
             self.browsing = None;
@@ -775,15 +808,30 @@ impl Marea {
                 };
                 let _ = this.update_in(cx, |this, window, cx| {
                     this.coming.remove(&key);
-                    let scene = scene.unwrap_or_else(|| this.plain.clone());
+                    let ours = this.song.cover == key;
+                    if this.asleep {
+                        if let Some(scene) = scene.filter(|_| ours) {
+                            this.wear(key, scene.light(), cx);
+                        }
+                        return crate::mem::trim_soon();
+                    }
+                    let light = ours && this.worn == key;
+                    let scene = scene.unwrap_or_else(|| match light {
+                        true => this.scene.clone(),
+                        false => this.plain.clone(),
+                    });
+                    // Back from out of sight there is no other sun to see off.
+                    if light || (ours && this.returning && this.change.is_none()) {
+                        this.wear(key.clone(), scene.clone(), cx);
+                        this.returning = false;
+                    }
                     this.scenes.insert(key.clone(), scene);
                     // It came too late for its own sunrise: it gets another.
                     if this.song.cover == key && this.worn != key && this.change.is_none() {
                         this.left = this.seconds;
                         this.change = Some(Change {
                             song: this.song.clone(),
-                            // Back from out of sight there is no other sun to see off.
-                            at: if this.returning { 0.499 } else { 0.0 },
+                            at: 0.0,
                             waited: 0.0,
                         });
                     }

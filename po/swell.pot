@@ -18,7 +18,7 @@ msgstr ""
 
 #: marea/src/app.rs:242
 #: marea/src/app.rs:417
-#: marea/src/app.rs:1813
+#: marea/src/app.rs:1861
 #: marea/src/panel/about.rs:58
 #: marea/src/panel/about.rs:95
 #: marea/src/panel/preferences.rs:387
@@ -29,7 +29,7 @@ msgstr ""
 msgid "Loading…"
 msgstr ""
 
-#: marea/src/app.rs:1002
+#: marea/src/app.rs:1050
 #: marea/src/panel/about.rs:267
 #: marea/src/views.rs:574
 #: src/ui/widgets/np_controls.rs:504
@@ -39,17 +39,17 @@ msgstr ""
 msgid "Volume"
 msgstr ""
 
-#: marea/src/app.rs:1012
+#: marea/src/app.rs:1060
 #: src/ui/widgets/np_controls.rs:630
 msgid "Muted"
 msgstr ""
 
-#: marea/src/app.rs:1815
+#: marea/src/app.rs:1863
 #: src/ui/widgets/lyrics_view.rs:179
 msgid "No Lyrics for This Track"
 msgstr ""
 
-#: marea/src/app.rs:1869
+#: marea/src/app.rs:1917
 #: marea/src/panel/about.rs:266
 #: src/ui/widgets/np_controls.rs:329
 msgid "Seek"

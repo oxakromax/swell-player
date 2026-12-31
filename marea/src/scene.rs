@@ -68,6 +68,15 @@ impl Scene {
         }
     }
 
+    /// The same without its largest picture: what is kept while nobody looks.
+    pub fn light(&self) -> Self {
+        Self {
+            full: self.half.clone(),
+            side: self.side / 2.0,
+            ..self.clone()
+        }
+    }
+
     pub fn pictures(self) -> impl Iterator<Item = Arc<RenderImage>> {
         [self.full, self.half, self.mirrored]
             .into_iter()
