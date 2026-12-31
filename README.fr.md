@@ -174,8 +174,9 @@ macOS 15 et ultérieur, ouvrez-la une fois, puis autorisez-la dans
 **Réglages Système → Confidentialité et sécurité → Ouvrir quand même**.
 Comme chaque version est signée ad hoc, macOS peut redemander l’accès à
 l’élément de trousseau de Swell après une mise à jour : choisissez
-**Toujours autoriser**. L’image disque Intel (x86_64) est fournie au mieux, donc une
-version peut en être dépourvue.
+**Toujours autoriser**.
+Les versions sont destinées aux Mac avec puce Apple ; la 1.3.3 est la dernière
+avec une image disque Intel.
 
 Les builds Windows et macOS sont plus récents que celui de Linux : MPRIS et
 les remarques sur le bit-perfect ci-dessous sont propres à Linux.

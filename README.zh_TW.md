@@ -149,8 +149,7 @@ sudo dnf install ./swell-player-*.rpm
 在 macOS 15 及更新版本中，請先開啟一次，然後在**系統設定 → 隱私權與安全性 →
 仍要打開**中允許它。由於每個版本都使用臨時（ad hoc）簽署，更新後 macOS 可能會
 再次詢問是否允許存取 Swell 的鑰匙圈項目：請選擇**永遠允許**。
-Intel (x86_64) 磁碟映像檔
-只是盡力提供，因此某個版本可能沒有它。
+發行版本適用於搭載 Apple 晶片的 Mac；1.3.3 是最後一個提供 Intel 磁碟映像檔的版本。
 
 Windows 與 macOS 版本比 Linux 版本更新：下文的 MPRIS 與
 bit-perfect 說明僅適用於 Linux。
