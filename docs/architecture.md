@@ -62,6 +62,10 @@ embedded, so it runs from anywhere without being installed.
 - **DNS without stalls.** Names are resolved with
   [hickory](https://crates.io/crates/hickory-resolver): on some networks
   glibc's parallel A/AAAA lookups stall for 5 s.
+- **Covers from an address that answers** (`marea/src/reach.rs`). TIDAL's
+  image host resolves to one address at a time, and some networks cannot
+  connect to one of them. Every name server of the system is asked, the
+  addresses are tried at once, and the ones that worked are kept for a week.
 
 ## Playback
 

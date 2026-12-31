@@ -8,6 +8,16 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Fixed
+
+- **Covers that took very long or never came:** TIDAL serves them from many
+  addresses, and on some networks one of them never answers. Swell now moves
+  on to another at once, remembers which one worked, and is no longer held up
+  by a name server that does not answer.
+- A small cover that could not be downloaded stayed blank until the window was
+  opened again. It is now asked for again while it is in sight, and so is the
+  cover of the song that plays.
+
 ## [2.0.0] - 2026-12-31
 
 ### Added

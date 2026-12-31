@@ -225,9 +225,6 @@ fn window(link: link::Link, service: Option<std::rc::Rc<service::Service>>) {
     gpui.run(move |cx| {
         glue::start(cx);
         add_fonts(cx);
-        if std::env::var_os("MAREA_PROBE").is_some() {
-            probe(cx);
-        }
         House::open(link, service, start, across, handed, cx);
     });
 }
@@ -243,47 +240,4 @@ fn add_fonts(cx: &App) {
     cx.text_system()
         .add_fonts(fonts.map(Cow::Borrowed).to_vec())
         .expect("the embedded fonts are valid");
-}
-
-fn probe(cx: &App) {
-    use std::time::Instant;
-    cx.spawn(async move |cx| {
-        let id = "30d83a8c-1db6-439d-84b4-dbfb6f03c44c";
-        let at = Instant::now();
-        let mut all = Vec::new();
-        for size in [160, 320, 640, 1280] {
-            all.push(cx.spawn(async move |_| {
-                let got = runtime::spawn(async move {
-                    covers::picture(&covers::Picture::Cover(id.into()), size).await
-                })
-                .await;
-                eprintln!(
-                    "PROBE new {size} {:?} {:?}",
-                    at.elapsed(),
-                    got.map(|b| b.len())
-                );
-            }));
-        }
-        for one in all {
-            one.await;
-        }
-        let at = Instant::now();
-        let got = runtime::spawn(async move {
-            let url = format!(
-                "https://resources.tidal.com/images/{}/160x160.jpg",
-                id.replace('-', "/")
-            );
-            Ok(api::http_client()
-                .get(url)
-                .send()
-                .await?
-                .bytes()
-                .await?
-                .len())
-        })
-        .await;
-        eprintln!("PROBE old 160 {:?} {got:?}", at.elapsed());
-        eprintln!("PROBE done");
-    })
-    .detach();
 }
