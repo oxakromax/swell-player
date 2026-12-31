@@ -18,7 +18,7 @@ msgstr ""
 
 #: marea/src/app.rs:240
 #: marea/src/app.rs:414
-#: marea/src/app.rs:1817
+#: marea/src/app.rs:1810
 #: marea/src/panel/about.rs:58
 #: marea/src/panel/about.rs:95
 #: marea/src/panel/preferences.rs:387
@@ -44,12 +44,12 @@ msgstr ""
 msgid "Muted"
 msgstr ""
 
-#: marea/src/app.rs:1819
+#: marea/src/app.rs:1812
 #: src/ui/widgets/lyrics_view.rs:179
 msgid "No Lyrics for This Track"
 msgstr ""
 
-#: marea/src/app.rs:1873
+#: marea/src/app.rs:1866
 #: marea/src/panel/about.rs:266
 #: src/ui/widgets/np_controls.rs:329
 msgid "Seek"

@@ -120,6 +120,20 @@ pub struct Palette {
     pub accent: Ink,
 }
 
+/// The text between two papers. From a light one to a dark one it would cross the paper's own
+/// colour and vanish, so there it is whichever of the two reads better, helped a little if neither does.
+fn written(from: (Ink, Ink), to: (Ink, Ink), paper: Ink, t: f32) -> Ink {
+    if (from.0.l > from.1.l) == (to.0.l > to.1.l) {
+        return from.1.mix(to.1, t);
+    }
+    let better = if from.1.contrast(paper) >= to.1.contrast(paper) {
+        from.1
+    } else {
+        to.1
+    };
+    better.readable_on(paper, 3.0)
+}
+
 impl Palette {
     /// The water's own colour at `depth`: 0 on the horizon, 1 at our feet.
     pub fn water(&self, depth: f32) -> Ink {
@@ -178,12 +192,13 @@ impl Palette {
     }
 
     pub fn mix(&self, o: &Self, t: f32) -> Self {
+        let (sky, front) = (self.sky.mix(o.sky, t), self.front.mix(o.front, t));
         Self {
-            sky: self.sky.mix(o.sky, t),
-            text: self.text.mix(o.text, t),
+            sky,
+            text: written((self.sky, self.text), (o.sky, o.text), sky, t),
             mid: self.mid.mix(o.mid, t),
-            front: self.front.mix(o.front, t),
-            foam: self.foam.mix(o.foam, t),
+            front,
+            foam: written((self.front, self.foam), (o.front, o.foam), front, t),
             accent: self.accent.mix(o.accent, t),
         }
     }
@@ -320,6 +335,20 @@ mod tests {
             let p = Palette::from_pixels(&cover);
             assert!(p.text.contrast(p.sky) >= 4.5, "{p:?}");
             assert!(p.foam.contrast(p.front) >= 4.5, "{p:?}");
+        }
+    }
+
+    /// The list stays while the songs change, so its text must not cross the paper's colour.
+    #[test]
+    fn text_is_readable_between_two_songs() {
+        let covers = [[8, 8, 10], [250, 248, 244], [60, 20, 90], [240, 200, 60]];
+        let all = covers.map(|c| Palette::from_pixels(&vec![c; 400]));
+        for (a, b) in all.iter().flat_map(|a| all.iter().map(move |b| (a, b))) {
+            for t in 0..=20 {
+                let p = a.mix(b, t as f32 / 20.0);
+                assert!(p.text.contrast(p.sky) >= 2.5, "{t}: {p:?}");
+                assert!(p.foam.contrast(p.front) >= 2.5, "{t}: {p:?}");
+            }
         }
     }
 }

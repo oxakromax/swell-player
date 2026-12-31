@@ -23,7 +23,6 @@ and this project adheres to
   updates and the eleven languages.
 - **Ubuntu 24.04 and other older systems:** Swell no longer needs GTK 4 and
   libadwaita, so the `.deb` installs on Ubuntu 24.04 too.
-
 - **macOS:** `tidal://` links open Swell.
 
 ### Changed

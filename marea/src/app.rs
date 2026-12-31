@@ -1579,17 +1579,9 @@ impl Marea {
         }
     }
 
-    /// Words leave before the sun does and come back after it.
+    /// The words about the song leave before the sun does and come back after it.
     fn risen(&self) -> f32 {
         (1.0 - self.set() * 1.6).max(0.0)
-    }
-
-    /// A song that is being carried needs somewhere to land, also when another begins to play.
-    fn list_risen(&self, cx: &gpui::App) -> f32 {
-        if cx.has_active_drag() {
-            return 1.0;
-        }
-        self.risen()
     }
 
     fn shown(&self, window: &Window, presence: f32) -> Shown {
@@ -1616,7 +1608,7 @@ impl Marea {
         let shown = |presence| self.shown(window, presence);
         if list > 0.0 {
             let played = (self.playhead() * 40.0) as u32;
-            let there = shown(list * self.list_risen(cx));
+            let there = shown(list);
             tell(&self.songs_view, there, |v| &mut v.shown, cx);
             tell(&self.songs_view, played, |v| &mut v.played, cx);
         }
@@ -1638,7 +1630,8 @@ impl Marea {
         if now > 0.0 {
             tell(&self.heading, shown(now * risen), |v| &mut v.shown, cx);
         }
-        let named = shown((1.0 - now) * risen);
+        // What one reads and presses stays while the songs change: only the sun sets.
+        let named = shown(1.0 - now);
         tell(&self.controls, named, |v| &mut v.shown, cx);
         tell(&self.tabs, shown(1.0), |v| &mut v.shown, cx);
         if let Some(menu) = &self.menu {
@@ -1795,7 +1788,7 @@ impl Render for Marea {
         }
 
         // ---- Words -------------------------------------------------------------
-        if list * self.list_risen(cx) > 0.0 {
+        if list > 0.0 {
             root = root.child(keep(&self.songs_view));
         }
         if list > 0.0 && views::roomy(w) && !self.siding {
