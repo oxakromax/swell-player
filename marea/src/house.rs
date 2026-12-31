@@ -185,6 +185,7 @@ impl House {
             .detach();
         cx.spawn(async move |cx| {
             while let Some(urls) = handed.recv().await {
+                log::info!("the system handed over {} link(s)", urls.len());
                 cx.update(|cx| {
                     Self::raise(cx);
                     Self::follow(targets(urls.into_iter()), cx);

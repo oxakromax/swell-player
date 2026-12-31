@@ -21,7 +21,7 @@ use crate::{
     runtime,
     songs::Songs,
     tidal::models::Playlist,
-    views::{DISPLAY, Shown, at},
+    views::{Shown, Titled, at},
 };
 
 const WIDE: f32 = 292.0;
@@ -512,7 +512,7 @@ impl Menu {
             .px_4()
             .pt(px(12.0))
             .truncate()
-            .font_family(DISPLAY)
+            .titled(&words)
             .text_size(px(16.0))
             .line_height(px(24.0))
             .child(words)
@@ -749,7 +749,7 @@ impl Menu {
             .gap_3()
             .child(
                 div()
-                    .font_family(DISPLAY)
+                    .titled(&title)
                     .text_size(px(19.0))
                     .line_height(px(27.0))
                     .child(title),

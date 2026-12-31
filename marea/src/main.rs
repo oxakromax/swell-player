@@ -185,9 +185,11 @@ fn main() -> Result<()> {
     Ok(())
 }
 
+static DISPLAY_FONT: &[u8] = include_bytes!("../assets/fonts/DelaGothicOne-Regular.ttf");
+
 fn add_fonts(cx: &App) {
     let fonts: [&[u8]; 3] = [
-        include_bytes!("../assets/fonts/DelaGothicOne-Regular.ttf"),
+        DISPLAY_FONT,
         include_bytes!("../assets/fonts/ZenKakuGothicNew-Medium.ttf"),
         include_bytes!("../assets/fonts/ZenKakuGothicNew-Bold.ttf"),
     ];

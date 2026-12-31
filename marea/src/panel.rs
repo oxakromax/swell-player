@@ -29,7 +29,7 @@ use crate::{
         Pkce,
         models::{Artist, Credit},
     },
-    views::{DISPLAY, Shown, at, icon_button},
+    views::{DISPLAY, Shown, Titled, at, icon_button},
 };
 
 const LINE: f32 = 40.0;
@@ -593,7 +593,7 @@ impl Panel {
                 .px_5()
                 .pt(px(18.0))
                 .pb(px(4.0))
-                .font_family(DISPLAY)
+                .titled(&name)
                 .text_size(px(16.0))
                 .line_height(px(24.0))
                 .child(name)
@@ -792,7 +792,7 @@ impl Panel {
                     .flex_1()
                     .min_w_0()
                     .py_2()
-                    .font_family(DISPLAY)
+                    .titled(&self.title())
                     .text_size(px(19.0))
                     .line_height(px(26.0))
                     .child(self.title()),

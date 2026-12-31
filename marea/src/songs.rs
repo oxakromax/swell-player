@@ -30,7 +30,9 @@ use crate::{
     sea::{self, BAND},
     search_data,
     song::Song,
-    views::{ASIDE, DISPLAY, MENU, SIDE, Shown, artists, at, clock, icon_button, link_to, roomy},
+    views::{
+        ASIDE, DISPLAY, MENU, SIDE, Shown, Titled, artists, at, clock, icon_button, link_to, roomy,
+    },
     wave,
 };
 
@@ -1023,9 +1025,7 @@ impl Songs {
                             .text_size(px(large))
                             .line_height(px(large + 6.0))
                             .font_weight(FontWeight::BOLD)
-                            .when(current, |t| {
-                                t.font_family(DISPLAY).font_weight(FontWeight::NORMAL)
-                            })
+                            .when(current, |t| t.titled(&title))
                             .child(title),
                     )
                     .when(!more.is_empty(), |both| {
@@ -1109,7 +1109,7 @@ impl Songs {
                 div()
                     .min_w_0()
                     .truncate()
-                    .font_family(DISPLAY)
+                    .titled(&title)
                     .text_size(px(19.0))
                     .line_height(px(28.0))
                     .child(title.clone()),
@@ -1248,7 +1248,7 @@ impl Songs {
                     .min_w_0()
                     .child(
                         div()
-                            .font_family(DISPLAY)
+                            .titled(&title)
                             .text_size(px(size))
                             .line_height(gpui::relative(1.24))
                             .line_clamp(lines)
@@ -1523,7 +1523,7 @@ impl Songs {
                             .min_w_0()
                             .child(
                                 div()
-                                    .font_family(DISPLAY)
+                                    .titled(tr("Queue"))
                                     .text_size(px(20.0))
                                     .line_height(px(26.0))
                                     .child(tr("Queue")),

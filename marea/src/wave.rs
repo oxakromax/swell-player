@@ -258,11 +258,16 @@ mod tests {
     fn a_file_is_listened_to() {
         gst::init().unwrap();
         let path = std::env::temp_dir().join(format!("marea-wave-{}.wav", std::process::id()));
-        let line = format!(
-            "audiotestsrc num-buffers=300 ! audio/x-raw,rate=44100 ! wavenc ! filesink location={}",
-            path.display()
-        );
-        let make = gst::parse::launch(&line).unwrap();
+        let line =
+            "audiotestsrc num-buffers=300 ! audio/x-raw,rate=44100 ! wavenc ! filesink name=file";
+        let make = gst::parse::launch(line)
+            .unwrap()
+            .downcast::<gst::Pipeline>()
+            .unwrap();
+        // Set here and not in the text, where Windows's backslashes would be escapes.
+        make.by_name("file")
+            .unwrap()
+            .set_property("location", path.to_str().unwrap());
         make.set_state(gst::State::Playing).unwrap();
         let bus = make.bus().unwrap();
         bus.timed_pop_filtered(gst::ClockTime::from_seconds(10), &[gst::MessageType::Eos])

@@ -34,7 +34,9 @@ use crate::{
     songs::Songs,
     tidal,
     video::{Film, Frame},
-    views::{self, Controls, Heading, Now, SIDE, Shown, Tabs, Verses, at, clock, keep, tell},
+    views::{
+        self, Controls, Heading, Now, SIDE, Shown, Tabs, Titled, Verses, at, clock, keep, tell,
+    },
     wave::{self, Heard},
 };
 
@@ -1818,7 +1820,7 @@ impl Render for Marea {
                     };
                     root = root.child(
                         at(SIDE, level - 74.0)
-                            .font_family(views::DISPLAY)
+                            .titled(&none)
                             .text_size(px(30.0))
                             .line_height(px(40.0))
                             .opacity(there)

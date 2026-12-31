@@ -2,10 +2,15 @@
 //! while a song plays the sea moves behind text that nobody lays out twice.
 
 use gpui::{
-    AnyElement, App, Context, Div, Entity, FontWeight, Hsla, Role, SharedString, Stateful,
+    AnyElement, App, Context, Div, Entity, Font, FontWeight, Hsla, Role, SharedString, Stateful,
     StyledText, TextRun, WeakEntity, Window, canvas, div, font, prelude::*, px,
 };
-use std::{cell::Cell, collections::HashMap, rc::Rc, sync::Arc};
+use std::{
+    cell::Cell,
+    collections::HashMap,
+    rc::Rc,
+    sync::{Arc, LazyLock},
+};
 
 use crate::{
     app::{MODES, Marea, Mode},
@@ -20,6 +25,39 @@ use crate::{
 
 pub const DISPLAY: &str = "Dela Gothic One";
 pub const TEXT: &str = "Zen Kaku Gothic New";
+
+/// Whether the large letters have every letter of a text. They lack Korean and
+/// much of Chinese, and a word half in them and half in the system's looks broken.
+fn has_letters(words: &str) -> bool {
+    static FACE: LazyLock<Option<ttf_parser::Face>> =
+        LazyLock::new(|| ttf_parser::Face::parse(crate::DISPLAY_FONT, 0).ok());
+    let Some(face) = &*FACE else {
+        return true;
+    };
+    words
+        .chars()
+        .filter(|c| !c.is_ascii() && c.is_alphabetic())
+        .all(|c| face.glyph_index(c).is_some())
+}
+
+/// The letters for a title that says `words`.
+fn letters(words: &str) -> Font {
+    if has_letters(words) {
+        font(DISPLAY)
+    } else {
+        font(TEXT).bold()
+    }
+}
+
+pub trait Titled: Styled {
+    /// In the large letters, or in the bold of the small ones if those lack some of `words`.
+    fn titled(self, words: &str) -> Self {
+        let Font { family, weight, .. } = letters(words);
+        self.font_family(family).font_weight(weight)
+    }
+}
+
+impl<T: Styled> Titled for T {}
 pub const SIDE: f32 = 48.0;
 
 /// What a view shows. The view is drawn again only when one of these differs.
@@ -210,10 +248,10 @@ fn to_album(title: Stateful<Div>, song: &Arc<Song>, marea: &WeakEntity<Marea>) -
         })
 }
 
-fn run(len: usize) -> TextRun {
+fn run(words: &str) -> TextRun {
     TextRun {
-        len,
-        font: font(DISPLAY),
+        len: words.len(),
+        font: letters(words),
         color: gpui::black(),
         background_color: None,
         underline: None,
@@ -225,7 +263,7 @@ fn run(len: usize) -> TextRun {
 fn wide(text: &str, size: f32, window: &Window) -> f32 {
     window
         .text_system()
-        .shape_line(text.to_owned().into(), px(size), &[run(text.len())], None)
+        .shape_line(text.to_owned().into(), px(size), &[run(text)], None)
         .width()
         .as_f32()
 }
@@ -256,13 +294,7 @@ impl Heading {
                 .split_whitespace()
                 .all(|word| wide(word, size, window) <= w);
             let lines = text
-                .shape_text(
-                    title.clone(),
-                    px(size),
-                    &[run(title.len())],
-                    Some(px(w)),
-                    None,
-                )
+                .shape_text(title.clone(), px(size), &[run(&title)], Some(px(w)), None)
                 .map_or(1, |l| {
                     l.iter()
                         .map(|l| l.wrap_boundaries().len() + 1)
@@ -304,7 +336,7 @@ impl Render for Heading {
                 .text_color(inks.text.color())
                 .child(
                     to_album(div().id("title"), &song, &self.marea)
-                        .font_family(DISPLAY)
+                        .titled(&title)
                         .text_size(px(size))
                         .line_height(gpui::relative(1.08))
                         .line_clamp(((h * 0.57 - 188.0) / (size * 1.08)).max(1.0) as usize)
@@ -444,7 +476,7 @@ impl Verses {
                             ))
                         })
                         .whitespace_nowrap()
-                        .font_family(DISPLAY)
+                        .titled(&row.text)
                         .text_size(px(real))
                         .line_height(px(size * TOGETHER))
                         .text_color(ink.color())
@@ -717,12 +749,14 @@ impl Render for Tabs {
         // While the menu is beside the list there is nothing to open.
         let hidden = !(self.mode == Mode::List && roomy(self.shown.w));
         let open = press(&self.marea, |m, _, cx| m.open_side(cx));
+        // In a narrow window the search is only in the menu, which has it too.
+        let narrow = self.shown.w < 560.0;
         div()
             .size_full()
             .text_color(text)
             .when(hidden, |all| {
                 all.child(
-                    at(SIDE - 32.0, 28.0).child(
+                    at(if narrow { 10.0 } else { SIDE - 32.0 }, 28.0).child(
                         icon_button(tr("Show Sidebar"), Icon::Side, 44.0, text).on_click(open),
                     ),
                 )
@@ -739,15 +773,16 @@ impl Render for Tabs {
             .child(
                 at(0.0, 30.0)
                     .left_auto()
-                    .right(px(SIDE - 12.0))
+                    .right(px(if narrow { 10.0 } else { SIDE - 12.0 }))
                     .flex()
-                    .gap_2()
-                    .child(
-                        icon_button(tr("Search"), Icon::Search, 44.0, text)
-                            .on_click(press(&self.marea, |m, window, cx| {
-                                m.open(Door::search(), window, cx)
-                            })),
-                    )
+                    .when(!narrow, |all| {
+                        all.gap_2().child(
+                            icon_button(tr("Search"), Icon::Search, 44.0, text)
+                                .on_click(press(&self.marea, |m, window, cx| {
+                                    m.open(Door::search(), window, cx)
+                                })),
+                        )
+                    })
                     .children(MODES.map(|(mode, name)| {
                         let name = tr(name);
                         div()
@@ -756,11 +791,11 @@ impl Render for Tabs {
                             .aria_label(name)
                             .relative()
                             .h(px(44.0))
-                            .px_3()
+                            .px(px(if narrow { 9.0 } else { 12.0 }))
                             .flex()
                             .items_center()
                             .cursor_pointer()
-                            .text_size(px(16.0))
+                            .text_size(px(if narrow { 14.0 } else { 16.0 }))
                             .font_weight(FontWeight::BOLD)
                             .hover(|t| t.bg(text.opacity(0.08)))
                             .on_click(press(&self.marea, move |m, window, cx| {
@@ -805,4 +840,25 @@ pub fn tell<V: 'static, T: PartialEq>(
             cx.notify();
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn titles_change_letters_only_when_some_are_missing() {
+        for words in [
+            "Canciones favoritas",
+            "Коллекция",
+            "お気に入りの曲",
+            "",
+            "…",
+        ] {
+            assert!(has_letters(words), "{words}");
+        }
+        for words in ["즐겨찾는 곡", "喜欢的曲目"] {
+            assert!(!has_letters(words), "{words}");
+        }
+    }
 }

@@ -14,7 +14,7 @@ use crate::{
     runtime,
     song::Song,
     tidal::models::Playlist,
-    views,
+    views::Titled,
 };
 
 /// How long others' playlists are shown as they were without asking.
@@ -233,7 +233,7 @@ impl Render for Ghost {
                     .rounded_full()
                     .bg(self.ground)
                     .text_color(self.ink)
-                    .font_family(views::DISPLAY)
+                    .titled(&self.words)
                     .text_size(px(15.0))
                     .child(self.words.clone()),
             )

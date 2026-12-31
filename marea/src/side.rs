@@ -17,7 +17,7 @@ use crate::{
     player::Swell,
     sea::BAND,
     songs::{Carried, icon_of},
-    views::{DISPLAY, MENU, SIDE, Shown, at, cover_side, icon_button, press, roomy},
+    views::{MENU, SIDE, Shown, Titled, at, cover_side, icon_button, press, roomy},
 };
 
 const LINE: f32 = 33.0;
@@ -107,7 +107,7 @@ impl Side {
                     .justify_between()
                     .child(
                         div()
-                            .font_family(DISPLAY)
+                            .titled(name)
                             .text_size(px(14.0))
                             .line_height(px(28.0))
                             .child(*name),
