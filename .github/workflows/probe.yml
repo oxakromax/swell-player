@@ -1,0 +1,60 @@
+name: probe
+on:
+  push:
+    branches: [claude/project-thread-xuy1dc]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [debug, release]
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - shell: pwsh
+        run: |
+          git config --global core.autocrlf false
+          "CARGO_HOME=$env:RUNNER_TEMP\cargo-home" >> $env:GITHUB_ENV
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: msys2/setup-msys2@ec48f7c5447b3140e2b088413ae3a55687bccb6e # v2.33.0
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-rust
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-nasm
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-glib2
+            mingw-w64-ucrt-x86_64-gstreamer
+            mingw-w64-ucrt-x86_64-gst-plugins-base
+            mingw-w64-ucrt-x86_64-gst-plugins-good
+            mingw-w64-ucrt-x86_64-sqlite3
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            ${{ runner.temp }}/cargo-home/registry/index
+            ${{ runner.temp }}/cargo-home/registry/cache
+            ${{ runner.temp }}/cargo-home/git/db
+            target
+          key: windows-ucrt64-${{ hashFiles('Cargo.lock') }}
+          restore-keys: |
+            windows-ucrt64-
+      - run: cargo build --locked ${{ matrix.profile == 'release' && '--release' || '' }}
+      - shell: pwsh
+        run: |
+          $env:PATH = "$(msys2 -c 'cygpath -w /ucrt64/bin');$env:PATH"
+          $env:MAREA_PROBE = '1'
+          $env:RUST_LOG = 'info,reqwest=debug,hickory_resolver=debug,rustls_platform_verifier=debug'
+          $env:RUST_BACKTRACE = '1'
+          $p = Start-Process -FilePath target/${{ matrix.profile }}/swell-player.exe -PassThru -RedirectStandardError probe.log
+          Start-Sleep -Seconds 60
+          Get-Content probe.log
+          Get-Process swell-player -ErrorAction SilentlyContinue | Stop-Process -Force

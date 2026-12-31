@@ -224,6 +224,9 @@ fn window(link: link::Link, service: Option<std::rc::Rc<service::Service>>) {
     gpui.run(move |cx| {
         glue::start(cx);
         add_fonts(cx);
+        if std::env::var_os("MAREA_PROBE").is_some() {
+            probe(cx);
+        }
         House::open(link, service, start, across, handed, cx);
     });
 }
@@ -239,4 +242,39 @@ fn add_fonts(cx: &App) {
     cx.text_system()
         .add_fonts(fonts.map(Cow::Borrowed).to_vec())
         .expect("the embedded fonts are valid");
+}
+
+fn probe(cx: &App) {
+    cx.spawn(async move |cx| {
+        for url in ["https://api.tidal.com/", "https://resources.tidal.com/"] {
+            let got = runtime::spawn(async move {
+                Ok(api::http_client().get(url).send().await?.status().to_string())
+            })
+            .await;
+            eprintln!("PROBE {url} {got:?}");
+        }
+        let id = "30d83a8c-1db6-439d-84b4-dbfb6f03c44c";
+        for size in [160, 640, 1280] {
+            let got = runtime::spawn(async move {
+                covers::picture(&covers::Picture::Cover(id.into()), size).await
+            })
+            .await;
+            let bytes = match got {
+                Ok(bytes) => bytes,
+                Err(err) => {
+                    eprintln!("PROBE {size} failed: {err:?}");
+                    include_bytes!("../data/swell.png").to_vec()
+                }
+            };
+            eprintln!("PROBE {size}: {} bytes", bytes.len());
+            let ready = cx
+                .background_spawn(async move {
+                    (scene::Scene::of(&bytes).is_some(), scene::thumbnail(&bytes).is_some())
+                })
+                .await;
+            eprintln!("PROBE {size}: scene and thumbnail {ready:?}");
+        }
+        eprintln!("PROBE done");
+    })
+    .detach();
 }
