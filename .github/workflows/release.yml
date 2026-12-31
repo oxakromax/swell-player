@@ -167,6 +167,33 @@ jobs:
           path: dist/*.rpm
           if-no-files-found: error
 
+  # The packages install and run on a clean system with what they say they
+  # need: the build containers have every library already.
+  linux-install:
+    name: Linux – installs on ${{ matrix.image }}
+    needs: [linux-deb, linux-rpm]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { image: "ubuntu:24.04", package: linux-deb }
+          - { image: "debian:13", package: linux-deb }
+          - { image: "fedora:43", package: linux-rpm }
+    container: ${{ matrix.image }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ matrix.package }}
+          path: dist
+      - run: |
+          if [ ${{ matrix.package }} = linux-deb ]; then
+            apt-get update && apt-get install -y ./dist/*.deb
+          else
+            dnf install -y ./dist/*.rpm
+          fi
+          swell-player --version
+
   flatpak:
     name: Linux – Flatpak bundle
     needs: meta
@@ -361,10 +388,11 @@ jobs:
       needs.meta.result == 'success' &&
       needs.linux-deb.result == 'success' &&
       needs.linux-rpm.result == 'success' &&
+      needs.linux-install.result == 'success' &&
       needs.flatpak.result == 'success' &&
       needs.windows.result == 'success' &&
       needs.macos.result == 'success'
-    needs: [meta, linux-deb, linux-rpm, flatpak, windows, macos, macos-intel]
+    needs: [meta, linux-deb, linux-rpm, linux-install, flatpak, windows, macos, macos-intel]
     runs-on: ubuntu-latest
     permissions:
       contents: write
