@@ -149,7 +149,7 @@ sudo dnf install ./swell-player-*.rpm
 在 macOS 15 及更高版本中，请先打开一次，然后在**系统设置 → 隐私与安全性 →
 仍要打开**中允许它。由于每个版本都使用临时（ad hoc）签名，更新后 macOS 可能会
 再次询问是否允许访问 Swell 的钥匙串项目：请选择**始终允许**。
-`tidal://` 链接在 macOS 上暂时无法打开 Swell，而 Intel (x86_64) 磁盘映像
+Intel (x86_64) 磁盘映像
 只是尽力提供，因此某个版本可能没有它。
 
 Windows 和 macOS 版本比 Linux 版本更新：下文的 MPRIS 和

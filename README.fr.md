@@ -174,8 +174,7 @@ macOS 15 et ultérieur, ouvrez-la une fois, puis autorisez-la dans
 **Réglages Système → Confidentialité et sécurité → Ouvrir quand même**.
 Comme chaque version est signée ad hoc, macOS peut redemander l’accès à
 l’élément de trousseau de Swell après une mise à jour : choisissez
-**Toujours autoriser**. Les liens `tidal://` n’ouvrent pas encore Swell sur
-macOS, et l’image disque Intel (x86_64) est fournie au mieux, donc une
+**Toujours autoriser**. L’image disque Intel (x86_64) est fournie au mieux, donc une
 version peut en être dépourvue.
 
 Les builds Windows et macOS sont plus récents que celui de Linux : MPRIS et

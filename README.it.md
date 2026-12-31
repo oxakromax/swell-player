@@ -172,8 +172,7 @@ con il tasto destro (o Control-clic) e scegli **Apri**; su macOS 15 e
 successivi, aprila una volta, poi consentila in **Impostazioni di Sistema →
 Privacy e sicurezza → Apri comunque**. Poiché ogni release è firmata ad hoc,
 dopo un aggiornamento macOS può chiedere di nuovo l’accesso all’elemento del
-portachiavi di Swell: scegli **Consenti sempre**. I collegamenti `tidal://`
-non aprono ancora Swell su macOS, e l’immagine disco Intel (x86_64) viene
+portachiavi di Swell: scegli **Consenti sempre**. L’immagine disco Intel (x86_64) viene
 fornita al meglio delle possibilità, quindi una release potrebbe non averla.
 
 Le build per Windows e macOS sono più recenti di quella per Linux: MPRIS e

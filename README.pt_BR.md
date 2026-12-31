@@ -168,8 +168,7 @@ direito (ou com Control) nele e escolha **Abrir**; no macOS 15 e posteriores,
 abra-o uma vez e depois permita-o em **Ajustes do Sistema → Privacidade e
 Segurança → Abrir Mesmo Assim**. Como cada versão é assinada ad hoc, o macOS
 pode pedir novamente acesso ao item do Chaveiro do Swell após uma
-atualização: escolha **Sempre Permitir**. Os links `tidal://` ainda não
-abrem o Swell no macOS, e a imagem de disco Intel (x86_64) é feita na base
+atualização: escolha **Sempre Permitir**. A imagem de disco Intel (x86_64) é feita na base
 do melhor esforço, então uma versão pode não tê-la.
 
 As builds para Windows e macOS são mais novas que a do Linux: o MPRIS e as

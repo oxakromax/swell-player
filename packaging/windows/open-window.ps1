@@ -21,13 +21,6 @@ $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
 $graphics.CopyFromScreen($screen.Location, [System.Drawing.Point]::Empty, $screen.Size)
 $bitmap.Save((Join-Path $PWD $Picture))
 
-# TEMPORARY: the picture, in the log
-$small = New-Object System.Drawing.Bitmap $bitmap, 900, ([int](900 * $screen.Height / $screen.Width))
-$small.Save("$env:TEMP\p.jpg", [System.Drawing.Imaging.ImageFormat]::Jpeg)
-Write-Output 'PICTURE'
-Write-Output ([Convert]::ToBase64String([IO.File]::ReadAllBytes("$env:TEMP\p.jpg"), 'InsertLineBreaks'))
-Write-Output 'END'
-
 $ended = $swell.HasExited
 if (-not $ended) { Stop-Process -Id $swell.Id -Force }
 Get-Content $log -ErrorAction SilentlyContinue

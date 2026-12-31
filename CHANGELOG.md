@@ -24,6 +24,8 @@ and this project adheres to
 - **Ubuntu 24.04 and other older systems:** Swell no longer needs GTK 4 and
   libadwaita, so the `.deb` installs on Ubuntu 24.04 too.
 
+- **macOS:** `tidal://` links open Swell.
+
 ### Changed
 
 - Swell now needs a graphics driver with Vulkan or OpenGL ES.

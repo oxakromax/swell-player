@@ -175,7 +175,7 @@ neuer öffnen Sie sie einmal und erlauben sie dann unter **Systemeinstellungen �
 Datenschutz & Sicherheit → Trotzdem öffnen**. Da jede Version ad hoc signiert
 wird, fragt macOS nach einem Update möglicherweise erneut nach dem Zugriff
 auf den Schlüsselbund-Eintrag von Swell: Wählen Sie **Immer erlauben**.
-`tidal://`-Links öffnen Swell unter macOS noch nicht, und das
+Das
 Intel-Image (x86_64) wird nur nach Möglichkeit bereitgestellt, daher kann es
 bei einer Version fehlen.
 
