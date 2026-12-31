@@ -6368,7 +6368,7 @@ dependencies = [
 
 [[package]]
 name = "swell-player"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "anyhow",
  "base64 0.23.1",
@@ -6406,7 +6406,7 @@ dependencies = [
 
 [[package]]
 name = "swell-player-gtk"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "anyhow",
  "base64 0.23.1",

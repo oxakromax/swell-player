@@ -2,7 +2,7 @@
 
 pkgname=swell-player-git
 _pkgname=swell-player
-pkgver=2.0.0
+pkgver=2.0.1
 pkgrel=1
 pkgdesc="Fast, lightweight native TIDAL client with bit-perfect Hi-Res playback (development version)"
 arch=('x86_64' 'aarch64')
