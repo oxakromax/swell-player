@@ -195,7 +195,10 @@ cmd_rpm() {
     licenses >/dev/null
     mkdir -p "$out"
     # Assets in the metadata name target/release/..., relative to the crate.
-    (cd "$root" && cargo generate-rpm --output "$out")
+    # It ignores a script that fails, so the script is tried here first.
+    local requires="$root/packaging/linux/rpm-requires.sh"
+    [ -n "$(binary | "$requires")" ] || die "no library requirements found (objdump is in binutils)"
+    (cd "$root" && cargo generate-rpm --auto-req "$requires" --output "$out")
 }
 
 cmd_checksums() {

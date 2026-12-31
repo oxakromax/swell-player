@@ -34,6 +34,11 @@ and this project adheres to
 - New icon.
 - The keyboard shortcuts are new; Ctrl+? lists them.
 
+### Fixed
+
+- The Fedora `.rpm` installs again: it asked for versions of glibc's symbols
+  that no package provides, so `dnf` refused it.
+
 ### Removed
 
 - The GTK interface is no longer in the packages. Its code stays in the
