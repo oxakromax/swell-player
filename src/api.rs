@@ -32,6 +32,13 @@ use crate::tidal::{self, Authz, Client, DeviceCode, Pkce};
 /// VPN), so requests multiplexed on it fail fast instead of hanging; every
 /// request also has an overall deadline.
 pub fn http_client() -> reqwest::Client {
+    http_builder()
+        .build()
+        .expect("failed to build the HTTP client")
+}
+
+/// What [`http_client`] is made of, for a client that differs in something.
+pub fn http_builder() -> reqwest::ClientBuilder {
     reqwest::Client::builder()
         .connect_timeout(Duration::from_secs(10))
         .timeout(Duration::from_secs(30))
@@ -40,8 +47,6 @@ pub fn http_client() -> reqwest::Client {
         .http2_keep_alive_interval(Duration::from_secs(20))
         .http2_keep_alive_timeout(Duration::from_secs(10))
         .http2_keep_alive_while_idle(true)
-        .build()
-        .expect("failed to build the HTTP client")
 }
 
 /// Opens the connections to TIDAL's API and image hosts in the background,

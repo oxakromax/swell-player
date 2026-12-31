@@ -835,7 +835,8 @@ impl Marea {
             let key = key.clone();
             async move |this, cx| {
                 let bytes =
-                    runtime::spawn(async move { covers::picture(&picture, size).await }).await;
+                    runtime::spawn(async move { covers::picture_at_last(&picture, size).await })
+                        .await;
                 let scene = match bytes {
                     Ok(bytes) => cx.background_spawn(async move { Scene::of(&bytes) }).await,
                     Err(err) => {

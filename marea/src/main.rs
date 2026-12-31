@@ -81,6 +81,7 @@ mod palette;
 mod panel;
 mod player;
 mod playlists;
+mod reach;
 mod remote;
 mod scene;
 mod sea;
@@ -247,57 +248,42 @@ fn add_fonts(cx: &App) {
 fn probe(cx: &App) {
     use std::time::Instant;
     cx.spawn(async move |cx| {
-        let at = Instant::now();
         let id = "30d83a8c-1db6-439d-84b4-dbfb6f03c44c";
-        for (name, http) in [
-            ("hickory", api::http_client()),
-            (
-                "system",
-                reqwest::Client::builder().no_hickory_dns().build().unwrap(),
-            ),
-        ] {
-            for url in ["https://api.tidal.com/", "https://resources.tidal.com/"] {
-                let (http, now) = (http.clone(), Instant::now());
-                let got =
-                    runtime::spawn(
-                        async move { Ok(http.get(url).send().await?.status().to_string()) },
-                    )
-                    .await;
-                eprintln!("PROBE {name} {url} {:?} {got:?}", now.elapsed());
-            }
-        }
+        let at = Instant::now();
         let mut all = Vec::new();
-        for n in 0..24 {
-            all.push(cx.spawn(async move |cx| {
-                let size = [160, 320, 640, 1280][n % 4];
+        for size in [160, 320, 640, 1280] {
+            all.push(cx.spawn(async move |_| {
                 let got = runtime::spawn(async move {
                     covers::picture(&covers::Picture::Cover(id.into()), size).await
                 })
                 .await;
-                let came = at.elapsed();
-                let bytes = match got {
-                    Ok(bytes) => bytes,
-                    Err(err) => return eprintln!("PROBE {n} {size} {came:?} failed: {err:?}"),
-                };
-                let len = bytes.len();
-                let ready = cx
-                    .background_executor()
-                    .spawn(async move {
-                        let begun = at.elapsed();
-                        let fine = scene::thumbnail(&bytes).is_some();
-                        (begun, at.elapsed(), fine)
-                    })
-                    .await;
                 eprintln!(
-                    "PROBE {n} {size} {len} bytes {came:?} {ready:?} {:?}",
-                    at.elapsed()
+                    "PROBE new {size} {:?} {:?}",
+                    at.elapsed(),
+                    got.map(|b| b.len())
                 );
             }));
         }
         for one in all {
             one.await;
         }
-        eprintln!("PROBE done {:?}", at.elapsed());
+        let at = Instant::now();
+        let got = runtime::spawn(async move {
+            let url = format!(
+                "https://resources.tidal.com/images/{}/160x160.jpg",
+                id.replace('-', "/")
+            );
+            Ok(api::http_client()
+                .get(url)
+                .send()
+                .await?
+                .bytes()
+                .await?
+                .len())
+        })
+        .await;
+        eprintln!("PROBE old 160 {:?} {got:?}", at.elapsed());
+        eprintln!("PROBE done");
     })
     .detach();
 }
