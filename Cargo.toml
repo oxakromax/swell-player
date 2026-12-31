@@ -40,6 +40,8 @@ gpui = "=0.3.0"
 # macOS: `font-kit` draws the text, and `runtime_shaders` compiles the Metal
 # shaders at the start, so building needs no Xcode.
 gpui_platform = { version = "=0.3.0", features = ["wayland", "x11", "font-kit", "runtime_shaders"] }
+# The resolver reqwest already uses, to ask each name server by itself.
+hickory-resolver = "0.26.3"
 gst = { version = "0.25.4", package = "gstreamer" }
 gst-app = { version = "0.25.2", package = "gstreamer-app" }
 # Stands in for GTK and libadwaita under the modules shared with gtk/.

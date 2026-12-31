@@ -783,8 +783,19 @@ impl Songs {
                         .await
                 }
                 Err(err) => {
-                    log::debug!("no small cover: {err:#}");
-                    None
+                    log::info!("no small cover: {err:#}");
+                    if covers::is_missing(&err) {
+                        return;
+                    }
+                    cx.background_executor().timer(covers::AGAIN).await;
+                    let _ = this.update(cx, |this, cx| {
+                        // Its row asks for it as it is drawn, if it is still in sight.
+                        if let Some(None) = this.pictures.peek(&picture) {
+                            this.pictures.pop(&picture);
+                            cx.notify();
+                        }
+                    });
+                    return;
                 }
             };
             if small.is_some() {

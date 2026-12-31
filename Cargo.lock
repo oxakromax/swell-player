@@ -6382,6 +6382,7 @@ dependencies = [
  "gpui_platform",
  "gstreamer",
  "gstreamer-app",
+ "hickory-resolver",
  "image",
  "keyring",
  "log",

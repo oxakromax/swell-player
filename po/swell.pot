@@ -18,7 +18,7 @@ msgstr ""
 
 #: marea/src/app.rs:247
 #: marea/src/app.rs:431
-#: marea/src/app.rs:1911
+#: marea/src/app.rs:1912
 #: marea/src/panel/about.rs:58
 #: marea/src/panel/about.rs:95
 #: marea/src/panel/preferences.rs:390
@@ -29,7 +29,7 @@ msgstr ""
 msgid "Loading…"
 msgstr ""
 
-#: marea/src/app.rs:1100
+#: marea/src/app.rs:1101
 #: marea/src/panel/about.rs:267
 #: marea/src/views.rs:574
 #: src/ui/widgets/np_controls.rs:504
@@ -39,17 +39,17 @@ msgstr ""
 msgid "Volume"
 msgstr ""
 
-#: marea/src/app.rs:1110
+#: marea/src/app.rs:1111
 #: src/ui/widgets/np_controls.rs:630
 msgid "Muted"
 msgstr ""
 
-#: marea/src/app.rs:1913
+#: marea/src/app.rs:1914
 #: src/ui/widgets/lyrics_view.rs:179
 msgid "No Lyrics for This Track"
 msgstr ""
 
-#: marea/src/app.rs:1967
+#: marea/src/app.rs:1968
 #: marea/src/panel/about.rs:266
 #: src/ui/widgets/np_controls.rs:329
 msgid "Seek"
@@ -69,8 +69,8 @@ msgstr ""
 
 #: marea/src/frame.rs:149
 #: marea/src/panel.rs:802
-#: marea/src/songs.rs:1315
-#: marea/src/songs.rs:1546
+#: marea/src/songs.rs:1326
+#: marea/src/songs.rs:1557
 #: src/ui/widgets/now_playing.rs:283
 #: src/ui/widgets/now_playing.rs:286
 msgid "Close"
@@ -88,7 +88,7 @@ msgstr ""
 
 #: marea/src/lists.rs:108
 #: marea/src/side.rs:47
-#: marea/src/songs.rs:1232
+#: marea/src/songs.rs:1243
 #: src/ui/nav.rs:177
 #: src/ui/nav.rs:407
 #: src/ui/sidebar.rs:288
@@ -99,8 +99,8 @@ msgstr ""
 
 #: marea/src/lists.rs:112
 #: marea/src/panel/about.rs:253
-#: marea/src/songs.rs:1526
-#: marea/src/songs.rs:1529
+#: marea/src/songs.rs:1537
+#: marea/src/songs.rs:1540
 #: marea/src/songs/edit.rs:307
 #: marea/src/views.rs:732
 #: src/ui/shortcuts.rs:56
@@ -437,7 +437,7 @@ msgstr ""
 
 #: marea/src/menu.rs:625
 #: marea/src/side.rs:116
-#: marea/src/songs.rs:910
+#: marea/src/songs.rs:921
 #: src/ui/dialogs/playlist.rs:221
 #: src/ui/menus.rs:811
 msgid "New Playlist…"
@@ -524,22 +524,22 @@ msgid "Add to Queue"
 msgstr ""
 
 #: marea/src/menu.rs:836
-#: marea/src/songs.rs:1354
+#: marea/src/songs.rs:1365
 #: src/ui/menus.rs:579
 #: src/ui/widgets/heart_button.rs:185
 msgid "Follow"
 msgstr ""
 
 #: marea/src/menu.rs:837
-#: marea/src/songs.rs:1355
+#: marea/src/songs.rs:1366
 #: src/ui/menus.rs:577
 #: src/ui/widgets/heart_button.rs:189
 msgid "Unfollow"
 msgstr ""
 
 #: marea/src/menu.rs:838
-#: marea/src/songs.rs:932
-#: marea/src/songs.rs:1356
+#: marea/src/songs.rs:943
+#: marea/src/songs.rs:1367
 #: marea/src/views.rs:629
 #: src/ui/menus.rs:439
 #: src/ui/widgets/heart_button.rs:175
@@ -549,8 +549,8 @@ msgid "Add to Favourites"
 msgstr ""
 
 #: marea/src/menu.rs:839
-#: marea/src/songs.rs:931
-#: marea/src/songs.rs:1357
+#: marea/src/songs.rs:942
+#: marea/src/songs.rs:1368
 #: marea/src/views.rs:627
 #: src/ui/menus.rs:437
 #: src/ui/widgets/heart_button.rs:173
@@ -571,13 +571,13 @@ msgid "Move Down"
 msgstr ""
 
 #: marea/src/menu.rs:851
-#: marea/src/songs.rs:945
+#: marea/src/songs.rs:956
 #: src/ui/menus.rs:489
 msgid "Remove from This Playlist"
 msgstr ""
 
 #: marea/src/menu.rs:853
-#: marea/src/songs.rs:944
+#: marea/src/songs.rs:955
 #: src/ui/widgets/queue_view.rs:522
 #: src/ui/widgets/queue_view.rs:524
 #: src/ui/widgets/track_row.rs:384
@@ -735,7 +735,7 @@ msgid "Paste the address of the “Oops” page"
 msgstr ""
 
 #: marea/src/panel.rs:361
-#: marea/src/songs.rs:1327
+#: marea/src/songs.rs:1338
 #: src/ui/pages/collection.rs:123
 msgid "Sort"
 msgstr ""
@@ -884,7 +884,7 @@ msgstr ""
 
 #: marea/src/panel.rs:786
 #: marea/src/panel/about.rs:257
-#: marea/src/songs.rs:1278
+#: marea/src/songs.rs:1289
 #: src/ui/shortcuts.rs:44
 msgid "Back"
 msgstr ""
@@ -1216,7 +1216,7 @@ msgid "Mute"
 msgstr ""
 
 #: marea/src/panel/about.rs:269
-#: marea/src/songs.rs:1306
+#: marea/src/songs.rs:1317
 #: marea/src/views.rs:698
 #: src/ui/menus.rs:565
 #: src/ui/menus.rs:792
@@ -1806,19 +1806,19 @@ msgstr ""
 msgid "Couldn't load the artist's tracks"
 msgstr ""
 
-#: marea/src/songs.rs:901
+#: marea/src/songs.rs:912
 #: src/ui/pages/search_views.rs:557
 #: src/ui/widgets/queue_view.rs:97
 msgid "Clear"
 msgstr ""
 
-#: marea/src/songs.rs:959
+#: marea/src/songs.rs:970
 #: src/ui/menus.rs:828
 msgid "More…"
 msgstr ""
 
-#: marea/src/songs.rs:1122
-#: marea/src/songs.rs:1135
+#: marea/src/songs.rs:1133
+#: marea/src/songs.rs:1146
 #: src/ui/debug.rs:58
 #: src/ui/pages/artist.rs:271
 #: src/ui/pages/explore.rs:176
@@ -1830,12 +1830,12 @@ msgstr ""
 msgid "View All"
 msgstr ""
 
-#: marea/src/songs.rs:1155
+#: marea/src/songs.rs:1166
 #: src/ui/pages/collection.rs:451
 msgid "{shown} of {count}"
 msgstr ""
 
-#: marea/src/songs.rs:1300
+#: marea/src/songs.rs:1311
 #: marea/src/views.rs:624
 #: src/playback/tray/mod.rs:65
 #: src/ui/menus.rs:791
@@ -1847,19 +1847,19 @@ msgstr ""
 msgid "Play"
 msgstr ""
 
-#: marea/src/songs.rs:1336
+#: marea/src/songs.rs:1347
 #: marea/src/views.rs:684
 #: src/ui/widgets/page_header.rs:503
 #: src/ui/widgets/track_row.rs:388
 msgid "More Options"
 msgstr ""
 
-#: marea/src/songs.rs:1493
+#: marea/src/songs.rs:1504
 #: src/ui/widgets/queue_view.rs:313
 msgid "Playing from {source}"
 msgstr ""
 
-#: marea/src/songs.rs:1542
+#: marea/src/songs.rs:1553
 #: src/ui/widgets/queue_view.rs:100
 msgid "Clear Queue"
 msgstr ""

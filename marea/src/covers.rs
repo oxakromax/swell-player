@@ -12,13 +12,18 @@ use std::{
 };
 use tokio::sync::Semaphore;
 
-use crate::api;
+use crate::{api, reach::Reach};
 
 const HOST: &str = "https://resources.tidal.com";
 /// Pictures being fetched at once.
 const AT_ONCE: usize = 6;
 /// No animated cover is anywhere near this; it is held in memory while it comes.
 const LARGEST: usize = 64 * 1024 * 1024;
+
+/// How long after a picture did not come it is asked for again.
+pub const AGAIN: Duration = Duration::from_secs(5);
+/// How many times more the cover of the song that plays is asked for.
+const TIMES: usize = 5;
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Picture {
@@ -57,13 +62,16 @@ fn is_tidals(url: &str) -> bool {
     let Ok(url) = url::Url::parse(url) else {
         return false;
     };
-    let host = url.host_str().unwrap_or_default();
     url.scheme() == "https"
         && url.port().is_none()
-        && ["tidal.com", "tidalhifi.com"].iter().any(|own| {
-            host.strip_suffix(own)
-                .is_some_and(|sub| sub.is_empty() || sub.ends_with('.'))
-        })
+        && is_tidals_host(url.host_str().unwrap_or_default())
+}
+
+pub fn is_tidals_host(host: &str) -> bool {
+    ["tidal.com", "tidalhifi.com"].iter().any(|own| {
+        host.strip_suffix(own)
+            .is_some_and(|sub| sub.is_empty() || sub.ends_with('.'))
+    })
 }
 
 fn folder() -> PathBuf {
@@ -72,7 +80,12 @@ fn folder() -> PathBuf {
 
 fn http() -> &'static reqwest::Client {
     static HTTP: OnceLock<reqwest::Client> = OnceLock::new();
-    HTTP.get_or_init(api::http_client)
+    HTTP.get_or_init(|| {
+        api::http_builder()
+            .dns_resolver(Reach::default())
+            .build()
+            .expect("failed to build the HTTP client")
+    })
 }
 
 /// TIDAL's ids are UUIDs. They become file names, so nothing else passes.
@@ -103,6 +116,25 @@ pub async fn picture(picture: &Picture, size: u32) -> Result<Vec<u8>> {
         log::debug!("could not keep a cover: {err:#}");
     }
     Ok(bytes)
+}
+
+/// Whether TIDAL answered that there is no such picture, so asking again is of no use.
+pub fn is_missing(err: &anyhow::Error) -> bool {
+    (err.downcast_ref::<reqwest::Error>())
+        .and_then(|err| err.status())
+        .is_some_and(|status| status.is_client_error())
+}
+
+/// The same for the cover of the song that plays, which nothing else asks for again.
+pub async fn picture_at_last(wanted: &Picture, size: u32) -> Result<Vec<u8>> {
+    for _ in 0..TIMES {
+        match picture(wanted, size).await {
+            Err(err) if !is_missing(&err) => log::info!("no cover yet: {err:#}"),
+            done => return done,
+        }
+        tokio::time::sleep(AGAIN).await;
+    }
+    picture(wanted, size).await
 }
 
 /// An album's animated cover, as a file.

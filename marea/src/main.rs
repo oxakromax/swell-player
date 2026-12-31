@@ -81,6 +81,7 @@ mod palette;
 mod panel;
 mod player;
 mod playlists;
+mod reach;
 mod remote;
 mod scene;
 mod sea;
