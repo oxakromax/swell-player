@@ -175,9 +175,8 @@ neuer öffnen Sie sie einmal und erlauben sie dann unter **Systemeinstellungen �
 Datenschutz & Sicherheit → Trotzdem öffnen**. Da jede Version ad hoc signiert
 wird, fragt macOS nach einem Update möglicherweise erneut nach dem Zugriff
 auf den Schlüsselbund-Eintrag von Swell: Wählen Sie **Immer erlauben**.
-Das
-Intel-Image (x86_64) wird nur nach Möglichkeit bereitgestellt, daher kann es
-bei einer Version fehlen.
+Die Releases sind für Macs mit Apple-Chip; 1.3.3 war die letzte Version mit
+einem Intel-Image.
 
 Die Builds für Windows und macOS sind neuer als der für Linux: MPRIS und die
 Bit-perfect-Hinweise unten gelten nur für Linux.

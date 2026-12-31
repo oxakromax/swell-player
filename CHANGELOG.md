@@ -8,6 +8,11 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Removed
+
+- The disk image for Macs with an Intel processor. Homebrew no longer has the
+  libraries built for them, so 1.3.3 was the last release with one.
+
 ## [2.0.0] - 2026-12-31
 
 ### Added

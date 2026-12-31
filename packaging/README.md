@@ -259,8 +259,8 @@ systems.
   self-contained folder with the GStreamer and GLib DLLs, plugins and
   translations) and Inno Setup on `packaging/windows/swell.iss`.
 - **macOS** (Homebrew): `packaging/macos/bundle.sh` makes `Swell.app` and the
-  `.dmg`, signed ad hoc. The Intel disk image is best effort: when that job
-  fails, the release is published without it.
+  `.dmg`, signed ad hoc. Releases have it for Apple silicon only: Homebrew no
+  longer has built packages for Intel.
 
 `packaging/windows/open-window.ps1` and `packaging/macos/open-window.sh` open
 Swell for a while and keep a picture of the screen; CI and the release

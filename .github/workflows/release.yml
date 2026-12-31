@@ -10,10 +10,8 @@ name: Release
 # - running it by hand on a tag ("Use workflow from" a v<version> tag): the
 #   same as pushing that tag, so it creates, or adds to, that tag's draft.
 #
-# The Intel macOS build is best effort: Homebrew may have to build GStreamer
-# from source on that runner and time out. When it fails the release
-# is still drafted, without the Intel disk image; every other package is
-# required.
+# macOS is for Apple silicon only: Homebrew has no built GStreamer for Intel any
+# more, and building it takes longer than a job may.
 on:
   push:
     tags: ["v*"]
@@ -312,9 +310,6 @@ jobs:
             dist/*-setup.exe
           if-no-files-found: error
 
-  # Apple silicon (required) and Intel (best effort: `continue-on-error`,
-  # and `publish` does not wait for it to succeed). One job with a matrix
-  # would give `publish` a single result for both.
   macos:
     name: macOS (arm64) – app and disk image
     needs: meta
@@ -324,7 +319,7 @@ jobs:
       ARCH: arm64
       HOMEBREW_NO_AUTO_UPDATE: "1"
       HOMEBREW_NO_INSTALL_CLEANUP: "1"
-    steps: &macos-steps
+    steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
@@ -366,33 +361,10 @@ jobs:
           path: dist/*.dmg
           if-no-files-found: error
 
-  macos-intel:
-    name: macOS (x86_64, best effort) – app and disk image
-    needs: meta
-    runs-on: macos-15-intel
-    continue-on-error: true
-    timeout-minutes: 120
-    env:
-      VERSION: ${{ needs.meta.outputs.version }}
-      ARCH: x86_64
-      HOMEBREW_NO_AUTO_UPDATE: "1"
-      HOMEBREW_NO_INSTALL_CLEANUP: "1"
-    steps: *macos-steps
-
   publish:
     name: Draft release
-    # always(): run even when the best-effort Intel macOS build failed or
-    # was cancelled; every other package must have been built.
-    if: >-
-      always() && startsWith(github.ref, 'refs/tags/v') &&
-      needs.meta.result == 'success' &&
-      needs.linux-deb.result == 'success' &&
-      needs.linux-rpm.result == 'success' &&
-      needs.linux-install.result == 'success' &&
-      needs.flatpak.result == 'success' &&
-      needs.windows.result == 'success' &&
-      needs.macos.result == 'success'
-    needs: [meta, linux-deb, linux-rpm, linux-install, flatpak, windows, macos, macos-intel]
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [meta, linux-deb, linux-rpm, linux-install, flatpak, windows, macos]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -404,7 +376,6 @@ jobs:
         with:
           persist-credentials: false
 
-      # Whatever was built, the Intel disk image included when it exists.
       - uses: actions/download-artifact@v8
         with:
           path: dist
@@ -420,15 +391,7 @@ jobs:
           packaging/release.sh checksums dist
 
       - name: Release notes
-        env:
-          INTEL_RESULT: ${{ needs.macos-intel.result }}
         run: |
-          if compgen -G "dist/*-macos-x86_64.dmg" >/dev/null; then
-            mac_row="| macOS (Apple silicon / Intel) | \`…-macos-arm64.dmg\` / \`…-macos-x86_64.dmg\` |"
-          else
-            echo "::warning::no Intel macOS disk image (macos-intel: $INTEL_RESULT); drafting the release without it"
-            mac_row="| macOS (Apple silicon) | \`…-macos-arm64.dmg\` |"
-          fi
           cat > "$RUNNER_TEMP/notes.md" <<EOF
           Swell $VERSION
 
@@ -441,7 +404,7 @@ jobs:
           | Fedora (43 or newer) | \`.rpm\` |
           | Any distribution, sandboxed | \`swell-player-$VERSION-x86_64.flatpak\` (\`flatpak install --user ./swell-player-$VERSION-x86_64.flatpak\`) |
           | Windows 10/11 (x64) | \`…-windows-x86_64-setup.exe\` (installer) or \`…-windows-x86_64-portable.zip\` |
-          $mac_row
+          | macOS (Apple silicon) | \`…-macos-arm64.dmg\` |
 
           \`SHA256SUMS\` lists the checksums of every file. \`THIRD-PARTY-LICENSES.txt\` has the licences
           of the Rust crates built into Swell (every package carries it too).

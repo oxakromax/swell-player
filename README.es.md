@@ -170,8 +170,9 @@ haz clic derecho (o Control-clic) sobre ella y elige **Abrir**; en macOS 15
 y posteriores, ábrela una vez y luego permítela en **Ajustes del Sistema →
 Privacidad y seguridad → Abrir igualmente**. Como cada versión se firma ad
 hoc, macOS puede volver a pedir acceso al elemento de Swell en el Llavero
-tras una actualización: elige **Permitir siempre**. La imagen de disco para Intel (x86_64) se
-ofrece sin garantías, así que puede faltar en alguna versión.
+tras una actualización: elige **Permitir siempre**.
+Las versiones son para Mac con Apple Silicon; la 1.3.3 fue la última con
+imagen de disco para Intel.
 
 Las compilaciones para Windows y macOS son más recientes que la de Linux:
 MPRIS y las notas sobre bit-perfect de más abajo son específicas de Linux.
