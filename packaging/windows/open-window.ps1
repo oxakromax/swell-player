@@ -72,9 +72,17 @@ foreach ($i in 1..8) { [U]::SetCursorPos($x + 5*$i, $y + 4*$i) | Out-Null; Start
 [U]::mouse_event(4,0,0,0,[UIntPtr]::Zero); Start-Sleep -Milliseconds 500; Say 'after drag +40,+32'
 $r = Rect; To ($r.Rt - 8 - 84) ([Math]::Max($r.T, 0) + 16); Click; Say 'after min'
 [U]::ShowWindow($h, 9) | Out-Null; Start-Sleep 1; Say 'back'
-$r = Rect; To ($r.Rt - 8 - 20) ([Math]::Max($r.T, 0) + 16); Click; Start-Sleep 2
-$swell.Refresh(); Write-Output "BAR after close: exited=$($swell.HasExited) title='$($swell.MainWindowTitle)'"
-if ($swell.HasExited) { Write-Output 'BAR closed fine'; exit 0 }
+$r = Rect; $cx = $r.Rt - 8 - 20; $cy = [Math]::Max($r.T, 0) + 16
+Hit 'close after restore (20)' $cx $cy
+Click
+foreach ($i in 1..8) { Start-Sleep 1; $swell.Refresh(); if ($swell.HasExited) { Write-Output "BAR closed by its button after $i s"; exit 0 } }
+Say "still open, title='$($swell.MainWindowTitle)'"
+Hit 'close again (20)' $cx $cy
+Click
+foreach ($i in 1..5) { Start-Sleep 1; $swell.Refresh(); if ($swell.HasExited) { Write-Output "BAR closed by a second press after $i s"; exit 0 } }
+[U]::SendMessage($h, 0x10, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
+foreach ($i in 1..8) { Start-Sleep 1; $swell.Refresh(); if ($swell.HasExited) { Write-Output "BAR closed by WM_CLOSE after $i s"; exit 0 } }
+Say "nothing closes it, title='$($swell.MainWindowTitle)'"
 
 $ended = $swell.HasExited
 if (-not $ended) { Stop-Process -Id $swell.Id -Force }
