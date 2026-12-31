@@ -158,7 +158,7 @@ pub struct Marea {
     /// The covers ready to be shown: the current one and the next.
     scenes: HashMap<SharedString, Scene>,
     coming: HashMap<SharedString, Task<()>>,
-    plain: Scene,
+    plain: Option<Scene>,
     /// What is in the sky, and whose cover it is.
     scene: Scene,
     worn: SharedString,
@@ -238,7 +238,12 @@ impl Marea {
         let start = cx.global::<House>().start;
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
-        let plain = Scene::plain();
+        // It may already be known what plays: see `settle`.
+        let dressed = House::to_wear(cx);
+        let plain = dressed.is_none().then(Scene::plain);
+        let scene = dressed
+            .or(plain.clone())
+            .expect("there is one or the other");
         let song = Song::saying("Swell", tr("Loading…"));
         let shown = Shown {
             w: 0.0,
@@ -246,7 +251,7 @@ impl Marea {
             room: 0.0,
             song: song.clone(),
             presence: 0.0,
-            inks: plain.inks,
+            inks: scene.inks,
         };
         let marea = cx.weak_entity();
         let mode = start.mode.unwrap_or(Mode::Playing);
@@ -255,7 +260,7 @@ impl Marea {
             swell: None,
             scenes: HashMap::new(),
             coming: HashMap::new(),
-            scene: plain.clone(),
+            scene,
             plain,
             worn: SharedString::default(),
             film: None,
@@ -425,7 +430,7 @@ impl Marea {
                 Stay::Out(_) => Song::saying("Swell", ""),
                 _ => Song::saying("Swell", tr("Loading…")),
             };
-            self.undress(cx);
+            self.undress(None, cx);
             self.verses = None;
             self.show(Mode::Playing, window, cx);
             if let Stay::Out(why) = stay {
@@ -460,11 +465,9 @@ impl Marea {
             Some(scene) => Some(scene.light()),
             None => (self.worn == cover).then(|| self.scene.clone()),
         };
-        self.undress(cx);
-        if let Some(scene) = here {
-            self.scene = scene;
-            self.worn = cover;
-        } else {
+        let lost = here.is_none();
+        self.undress(here.map(|scene| (cover, scene)), cx);
+        if lost {
             self.prepare(&self.song.clone(), window, cx);
         }
         for songs in [&self.songs_view, &self.queue_view] {
@@ -474,8 +477,8 @@ impl Marea {
         crate::glue::poke();
     }
 
-    /// Lets go of the covers, in memory and on the graphics card.
-    fn undress(&mut self, cx: &mut Context<Self>) {
+    /// Lets go of the covers, in memory and on the graphics card, except for one to stay in.
+    fn undress(&mut self, stay: Option<(SharedString, Scene)>, cx: &mut Context<Self>) {
         self.film = None;
         self.filming = None;
         self.album = 0;
@@ -484,11 +487,33 @@ impl Marea {
             frame.discard(cx);
         }
         self.coming.clear();
-        self.wear(SharedString::default(), self.plain.clone(), cx);
+        match stay {
+            Some((cover, scene)) => {
+                self.wear(cover, scene, cx);
+                self.forget_plain(cx);
+            }
+            None => self.wear_plain(cx),
+        }
         for (_, scene) in self.scenes.drain() {
             for picture in scene.pictures() {
                 cx.drop_image(picture, None);
             }
+        }
+    }
+
+    /// The sun without a cover, which is only kept while there is a use for it.
+    fn plain(&mut self) -> Scene {
+        self.plain.get_or_insert_with(Scene::plain).clone()
+    }
+
+    fn wear_plain(&mut self, cx: &mut Context<Self>) {
+        let plain = self.plain();
+        self.wear(SharedString::default(), plain, cx);
+    }
+
+    fn forget_plain(&mut self, cx: &mut Context<Self>) {
+        for picture in self.plain.take().into_iter().flat_map(Scene::pictures) {
+            cx.drop_image(picture, None);
         }
     }
 
@@ -607,14 +632,18 @@ impl Marea {
             self.pass_to(song.clone());
             // Its cover has to be there when the window comes back.
             if song.cover.is_empty() {
-                self.wear(SharedString::default(), self.plain.clone(), cx);
+                self.wear_plain(cx);
             } else if self.worn != song.cover {
                 self.coming.clear();
                 self.prepare(&song, window, cx);
             }
             return;
         }
-        self.prepare(&song, window, cx);
+        if song.cover.is_empty() {
+            self.plain();
+        } else {
+            self.prepare(&song, window, cx);
+        }
         match &mut self.change {
             // Until the old sun has set, only what rises next changes.
             Some(change) if change.at < 0.5 => {
@@ -651,7 +680,7 @@ impl Marea {
         let cover = self.song.cover.clone();
         match self.scenes.get(&cover).cloned() {
             Some(scene) => self.wear(cover, scene, cx),
-            None => self.wear(SharedString::default(), self.plain.clone(), cx),
+            None => self.wear_plain(cx),
         }
         if !again {
             self.browsing = None;
@@ -801,8 +830,7 @@ impl Marea {
             return;
         }
         // No larger than the sun gets.
-        let tall = window.viewport_size().height.as_f32() * window.scale_factor();
-        let size = covers::sun(tall);
+        let size = covers::sun(Self::tall(window));
         let task = cx.spawn_in(window, {
             let key = key.clone();
             async move |this, cx| {
@@ -827,7 +855,7 @@ impl Marea {
                     let light = ours && this.worn == key;
                     let scene = scene.unwrap_or_else(|| match light {
                         true => this.scene.clone(),
-                        false => this.plain.clone(),
+                        false => this.plain(),
                     });
                     // Back from out of sight there is no other sun to see off.
                     if light || (ours && this.returning && this.change.is_none()) {
@@ -851,14 +879,25 @@ impl Marea {
         self.coming.insert(key, task);
     }
 
-    /// Gets the next song's cover ready, and listens to both songs for their waves.
+    /// The height of the window, in the pixels of the screen.
+    fn tall(window: &Window) -> f32 {
+        window.viewport_size().height.as_f32() * window.scale_factor()
+    }
+
+    /// Gets the next song's cover at hand, and listens to both songs for their waves.
     fn look_ahead(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(swell) = self.swell.clone().filter(|_| !self.asleep) else {
             return;
         };
         let next = swell.playback.next_upcoming().map(Song::new);
-        if let Some(next) = &next {
-            self.prepare(next, window, cx);
+        // Its pictures take tens of MB, so they are made as this sun sets: only the file is got.
+        if let Some(picture) = next.as_ref().and_then(|next| next.picture()) {
+            let size = covers::sun(Self::tall(window));
+            runtime::runtime().spawn(async move {
+                if let Err(err) = covers::picture(&picture, size).await {
+                    log::info!("no cover for the next song: {err:#}");
+                }
+            });
         }
         let songs: Vec<_> = [Some(self.song.clone()), next]
             .into_iter()
@@ -981,24 +1020,26 @@ impl Marea {
 
     /// Lets go of the covers that are neither here nor coming.
     fn forget(&mut self, cx: &mut Context<Self>) {
-        let next = self
-            .swell
-            .as_ref()
-            .and_then(|s| s.playback.next_upcoming())
-            .and_then(|next| next.cover)
-            .unwrap_or_default();
         let after = self.change.as_ref().map(|c| c.song.cover.clone());
         let near = |key: &SharedString| {
-            *key == self.worn
-                || *key == self.song.cover
-                || *key.as_ref() == *next
-                || after.as_ref() == Some(key)
+            *key == self.worn || *key == self.song.cover || after.as_ref() == Some(key)
         };
+        // Unless it stands for a cover that could not be had.
+        let stands = |scene: &Scene| self.plain.as_ref().is_some_and(|plain| plain.is(scene));
+        let plain = self.worn.is_empty()
+            || after.as_ref().is_some_and(|cover| cover.is_empty())
+            || self.scenes.values().any(stands);
         let old: Vec<_> = self.scenes.keys().filter(|k| !near(k)).cloned().collect();
         for scene in old.iter().filter_map(|key| self.scenes.remove(key)) {
             for picture in scene.pictures() {
                 cx.drop_image(picture, None);
             }
+        }
+        if !plain {
+            self.forget_plain(cx);
+        }
+        if !old.is_empty() || !plain {
+            crate::mem::trim_soon();
         }
         if self.waves.len() > 500 {
             let here = self.song.id;
@@ -1576,7 +1617,7 @@ impl Marea {
     fn dusk(&self) -> Option<(&Scene, f32)> {
         let change = self.change.as_ref().filter(|c| c.at < 0.5)?;
         let scene = if change.song.cover.is_empty() {
-            &self.plain
+            self.plain.as_ref()?
         } else {
             self.scenes.get(&change.song.cover)?
         };

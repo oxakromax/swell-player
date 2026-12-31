@@ -117,8 +117,25 @@ Everything that is neither music nor a list is a topic of `src/panel.rs`: the ma
 menu, the preferences, credits and texts, and signing in. What is ordered or
 filtered is worked out in `src/order.rs`.
 
-When the window is closed with "Run in Background" on, `src/house.rs` keeps the
-music, the tray and the media keys, and opens a new window when asked.
+Swell runs as two processes of the same program:
+
+- The player (`src/service.rs`) is the one that is started. It has the music,
+  the queue, the tray, the media keys, the session and the settings, and
+  nothing that draws. It is the only one that renews the session's tokens.
+- The window (`src/house.rs`, started with `--window`) has the pages and the
+  graphics. `src/remote.rs` stands there for the playback: it answers from
+  what the player last told, and passes on what is asked of it.
+
+They talk in lines of JSON over the window's standard input and output
+(`src/link.rs`). When the window is closed with "Run in Background" on, its
+process ends, and with it goes all the memory of the interface and of the
+graphics driver, which no driver gives back while its process lives. Asked for
+again, the player starts another, which waits for the cover of what plays so
+that it opens as it was left. If the window crashes, the music goes on.
+
+On macOS both sides share one process (as with `SWELL_TOGETHER=1` elsewhere,
+to try it), because there the Dock's icon, the menu bar and the links belong to
+the application that has the window. Closing the window frees less there.
 
 GPUI has no text field, so `src/field.rs` is one: a single line, with
 selection, clipboard and input methods.

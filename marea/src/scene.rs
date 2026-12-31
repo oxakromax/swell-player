@@ -68,6 +68,11 @@ impl Scene {
         }
     }
 
+    /// Whether they are the very same pictures.
+    pub fn is(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.full, &other.full)
+    }
+
     /// The same without its largest picture: what is kept while nobody looks.
     pub fn light(&self) -> Self {
         Self {

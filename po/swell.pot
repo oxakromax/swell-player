@@ -16,20 +16,20 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: marea/src/app.rs:242
-#: marea/src/app.rs:417
-#: marea/src/app.rs:1861
+#: marea/src/app.rs:247
+#: marea/src/app.rs:431
+#: marea/src/app.rs:1911
 #: marea/src/panel/about.rs:58
 #: marea/src/panel/about.rs:95
-#: marea/src/panel/preferences.rs:387
-#: marea/src/panel/preferences.rs:488
+#: marea/src/panel/preferences.rs:390
+#: marea/src/panel/preferences.rs:492
 #: marea/src/songs.rs:125
 #: marea/src/views.rs:637
 #: src/ui/dialogs/preferences.rs:601
 msgid "Loading…"
 msgstr ""
 
-#: marea/src/app.rs:1050
+#: marea/src/app.rs:1100
 #: marea/src/panel/about.rs:267
 #: marea/src/views.rs:574
 #: src/ui/widgets/np_controls.rs:504
@@ -39,17 +39,17 @@ msgstr ""
 msgid "Volume"
 msgstr ""
 
-#: marea/src/app.rs:1060
+#: marea/src/app.rs:1110
 #: src/ui/widgets/np_controls.rs:630
 msgid "Muted"
 msgstr ""
 
-#: marea/src/app.rs:1863
+#: marea/src/app.rs:1913
 #: src/ui/widgets/lyrics_view.rs:179
 msgid "No Lyrics for This Track"
 msgstr ""
 
-#: marea/src/app.rs:1917
+#: marea/src/app.rs:1967
 #: marea/src/panel/about.rs:266
 #: src/ui/widgets/np_controls.rs:329
 msgid "Seek"
@@ -68,7 +68,7 @@ msgid "Restore"
 msgstr ""
 
 #: marea/src/frame.rs:149
-#: marea/src/panel.rs:803
+#: marea/src/panel.rs:802
 #: marea/src/songs.rs:1315
 #: marea/src/songs.rs:1546
 #: src/ui/widgets/now_playing.rs:283
@@ -76,14 +76,9 @@ msgstr ""
 msgid "Close"
 msgstr ""
 
-#: marea/src/house.rs:226
+#: marea/src/house.rs:217
 #: src/ui/context.rs:258
 msgid "Your TIDAL session has expired. Please sign in again."
-msgstr ""
-
-#: marea/src/house.rs:273
-#: src/ui/window.rs:403
-msgid "Couldn't remove your session from the keyring."
 msgstr ""
 
 #: marea/src/lists.rs:104
@@ -359,7 +354,7 @@ msgid "Couldn't load the mix"
 msgstr ""
 
 #: marea/src/lists.rs:412
-#: marea/src/player.rs:127
+#: marea/src/player.rs:102
 #: src/ui/pages/collection_grid.rs:482
 msgid "Couldn't update your collection"
 msgstr ""
@@ -609,7 +604,7 @@ msgstr ""
 
 #: marea/src/menu.rs:873
 #: marea/src/menu.rs:893
-#: marea/src/panel.rs:376
+#: marea/src/panel.rs:375
 #: src/ui/dialogs/credits.rs:26
 #: src/ui/menus.rs:482
 #: src/ui/pages/album.rs:362
@@ -618,15 +613,15 @@ msgid "Credits"
 msgstr ""
 
 #: marea/src/menu.rs:877
-#: marea/src/panel.rs:375
-#: marea/src/panel.rs:426
+#: marea/src/panel.rs:374
+#: marea/src/panel.rs:425
 #: src/ui/widgets/np_common.rs:496
 msgid "Audio Format"
 msgstr ""
 
 #: marea/src/menu.rs:878
-#: marea/src/panel.rs:363
-#: marea/src/panel.rs:425
+#: marea/src/panel.rs:362
+#: marea/src/panel.rs:424
 #: src/ui/widgets/np_common.rs:918
 msgid "Sleep Timer"
 msgstr ""
@@ -664,14 +659,14 @@ msgid "Delete Playlist…"
 msgstr ""
 
 #: marea/src/menu.rs:894
-#: marea/src/panel.rs:378
+#: marea/src/panel.rs:377
 #: src/ui/pages/album.rs:437
 #: src/ui/pages/album.rs:460
 msgid "Review"
 msgstr ""
 
 #: marea/src/menu.rs:899
-#: marea/src/panel.rs:377
+#: marea/src/panel.rs:376
 #: src/ui/pages/artist.rs:353
 msgid "Biography"
 msgstr ""
@@ -739,112 +734,112 @@ msgstr ""
 msgid "Paste the address of the “Oops” page"
 msgstr ""
 
-#: marea/src/panel.rs:362
+#: marea/src/panel.rs:361
 #: marea/src/songs.rs:1327
 #: src/ui/pages/collection.rs:123
 msgid "Sort"
 msgstr ""
 
-#: marea/src/panel.rs:364
-#: marea/src/panel.rs:427
+#: marea/src/panel.rs:363
+#: marea/src/panel.rs:426
 #: src/ui/sidebar.rs:903
 msgid "_Preferences"
 msgstr ""
 
-#: marea/src/panel.rs:365
-#: marea/src/panel/preferences.rs:195
+#: marea/src/panel.rs:364
+#: marea/src/panel/preferences.rs:198
 #: src/ui/dialogs/preferences.rs:58
 msgid "Streaming Quality"
 msgstr ""
 
-#: marea/src/panel.rs:366
-#: marea/src/panel/preferences.rs:201
+#: marea/src/panel.rs:365
+#: marea/src/panel/preferences.rs:204
 #: src/ui/dialogs/preferences.rs:82
 msgid "Volume Normalisation"
 msgstr ""
 
-#: marea/src/panel.rs:367
-#: marea/src/panel/preferences.rs:210
+#: marea/src/panel.rs:366
+#: marea/src/panel/preferences.rs:213
 #: src/ui/dialogs/preferences.rs:136
 msgid "Crossfade"
 msgstr ""
 
-#: marea/src/panel.rs:368
-#: marea/src/panel/preferences.rs:222
+#: marea/src/panel.rs:367
+#: marea/src/panel/preferences.rs:225
 #: src/ui/dialogs/preferences.rs:150
 msgid "Output Device"
 msgstr ""
 
-#: marea/src/panel.rs:369
-#: marea/src/panel/preferences.rs:247
+#: marea/src/panel.rs:368
+#: marea/src/panel/preferences.rs:250
 #: src/ui/dialogs/preferences.rs:344
 msgid "Language"
 msgstr ""
 
-#: marea/src/panel.rs:371
-#: marea/src/panel/preferences.rs:299
+#: marea/src/panel.rs:370
+#: marea/src/panel/preferences.rs:302
 #: src/ui/dialogs/preferences.rs:600
 msgid "Blocked Artists"
 msgstr ""
 
-#: marea/src/panel.rs:372
+#: marea/src/panel.rs:371
 #: src/ui/window.rs:413
 msgid "Sign Out?"
 msgstr ""
 
-#: marea/src/panel.rs:373
-#: marea/src/panel.rs:428
+#: marea/src/panel.rs:372
+#: marea/src/panel.rs:427
 #: src/ui/sidebar.rs:904
 msgid "_Keyboard Shortcuts"
 msgstr ""
 
-#: marea/src/panel.rs:374
-#: marea/src/panel.rs:429
+#: marea/src/panel.rs:373
+#: marea/src/panel.rs:428
 #: src/ui/sidebar.rs:905
 msgid "_About Swell"
 msgstr ""
 
-#: marea/src/panel.rs:379
+#: marea/src/panel.rs:378
 #: src/ui/login.rs:51
 msgid "Welcome to Swell"
 msgstr ""
 
-#: marea/src/panel.rs:380
+#: marea/src/panel.rs:379
 #: marea/src/panel/login.rs:14
 #: src/ui/login.rs:29
 #: src/ui/login.rs:88
 msgid "Sign In with Browser"
 msgstr ""
 
-#: marea/src/panel.rs:381
+#: marea/src/panel.rs:380
 #: marea/src/panel/login.rs:16
 #: src/ui/login.rs:30
 #: src/ui/login.rs:138
 msgid "Use a Device Code"
 msgstr ""
 
-#: marea/src/panel.rs:431
+#: marea/src/panel.rs:430
 #: src/ui/sidebar.rs:908
 msgid "_Sign Out…"
 msgstr ""
 
-#: marea/src/panel.rs:432
+#: marea/src/panel.rs:431
 #: src/ui/sidebar.rs:911
 msgid "_Quit"
 msgstr ""
 
-#: marea/src/panel.rs:450
+#: marea/src/panel.rs:449
 #: src/ui/pages/collection.rs:271
 msgid "Ascending"
 msgstr ""
 
-#: marea/src/panel.rs:451
+#: marea/src/panel.rs:450
 #: src/ui/pages/collection.rs:272
 msgid "Descending"
 msgstr ""
 
-#: marea/src/panel.rs:464
-#: marea/src/panel.rs:480
+#: marea/src/panel.rs:463
+#: marea/src/panel.rs:479
 #: marea/src/panel/about.rs:138
 #: marea/src/panel/preferences.rs:97
 #: marea/src/panel/preferences.rs:104
@@ -855,51 +850,51 @@ msgstr ""
 msgid "Off"
 msgstr ""
 
-#: marea/src/panel.rs:465
-#: marea/src/panel.rs:485
+#: marea/src/panel.rs:464
+#: marea/src/panel.rs:484
 #: src/ui/widgets/np_common.rs:806
 msgid "End of Track"
 msgstr ""
 
-#: marea/src/panel.rs:468
+#: marea/src/panel.rs:467
 #: src/ui/format.rs:42
 #: src/ui/widgets/np_common.rs:1004
 msgid "{n} min"
 msgstr ""
 
-#: marea/src/panel.rs:481
+#: marea/src/panel.rs:480
 #: src/ui/widgets/np_common.rs:802
 msgid "15 Minutes"
 msgstr ""
 
-#: marea/src/panel.rs:482
+#: marea/src/panel.rs:481
 #: src/ui/widgets/np_common.rs:803
 msgid "30 Minutes"
 msgstr ""
 
-#: marea/src/panel.rs:483
+#: marea/src/panel.rs:482
 #: src/ui/widgets/np_common.rs:804
 msgid "45 Minutes"
 msgstr ""
 
-#: marea/src/panel.rs:484
+#: marea/src/panel.rs:483
 #: src/ui/widgets/np_common.rs:805
 msgid "60 Minutes"
 msgstr ""
 
-#: marea/src/panel.rs:787
+#: marea/src/panel.rs:786
 #: marea/src/panel/about.rs:257
 #: marea/src/songs.rs:1278
 #: src/ui/shortcuts.rs:44
 msgid "Back"
 msgstr ""
 
-#: marea/src/panel.rs:814
+#: marea/src/panel.rs:813
 #: src/ui/widgets/np_common.rs:996
 msgid "Sleep timer: stops at the end of this track"
 msgstr ""
 
-#: marea/src/panel.rs:817
+#: marea/src/panel.rs:816
 #: src/ui/widgets/np_common.rs:1005
 msgid "Sleep timer: stops in {n} minute"
 msgid_plural "Sleep timer: stops in {n} minutes"
@@ -1023,7 +1018,7 @@ msgstr ""
 
 #: marea/src/panel/about.rs:181
 #: marea/src/panel/about.rs:185
-#: marea/src/panel/preferences.rs:145
+#: marea/src/panel/preferences.rs:148
 #: src/ui/dialogs/preferences.rs:43
 #: src/ui/widgets/np_common.rs:407
 #: src/ui/widgets/np_common.rs:411
@@ -1033,7 +1028,7 @@ msgstr ""
 
 #: marea/src/panel/about.rs:182
 #: marea/src/panel/about.rs:186
-#: marea/src/panel/preferences.rs:147
+#: marea/src/panel/preferences.rs:150
 #: src/ui/dialogs/preferences.rs:46
 #: src/ui/widgets/np_common.rs:408
 #: src/ui/widgets/np_common.rs:412
@@ -1042,14 +1037,14 @@ msgid "Lossless"
 msgstr ""
 
 #: marea/src/panel/about.rs:183
-#: marea/src/panel/preferences.rs:148
+#: marea/src/panel/preferences.rs:151
 #: src/ui/dialogs/preferences.rs:47
 #: src/ui/widgets/np_common.rs:409
 msgid "High"
 msgstr ""
 
 #: marea/src/panel/about.rs:184
-#: marea/src/panel/preferences.rs:149
+#: marea/src/panel/preferences.rs:152
 #: src/ui/dialogs/preferences.rs:48
 #: src/ui/widgets/np_common.rs:410
 msgid "Low"
@@ -1118,7 +1113,7 @@ msgid "Keyboard Shortcuts"
 msgstr ""
 
 #: marea/src/panel/about.rs:239
-#: marea/src/player.rs:59
+#: marea/src/player.rs:54
 #: src/ui/context.rs:238
 #: src/ui/shortcuts.rs:31
 msgid "Undo"
@@ -1183,7 +1178,7 @@ msgid "Lyrics"
 msgstr ""
 
 #: marea/src/panel/about.rs:261
-#: marea/src/panel/preferences.rs:193
+#: marea/src/panel/preferences.rs:196
 #: src/ui/dialogs/preferences.rs:116
 #: src/ui/shortcuts.rs:60
 msgid "Playback"
@@ -1436,223 +1431,223 @@ msgstr ""
 msgid "Track"
 msgstr ""
 
-#: marea/src/panel/preferences.rs:189
+#: marea/src/panel/preferences.rs:192
 #: src/ui/dialogs/preferences.rs:66
 msgid "Hi-Res Lossless requires browser sign-in"
 msgstr ""
 
-#: marea/src/panel/preferences.rs:202
-#: marea/src/panel/preferences.rs:338
+#: marea/src/panel/preferences.rs:205
+#: marea/src/panel/preferences.rs:341
 #: src/ui/dialogs/preferences.rs:89
 msgid "Off keeps the output bit-perfect"
 msgstr ""
 
-#: marea/src/panel/preferences.rs:206
+#: marea/src/panel/preferences.rs:209
 #: src/ui/dialogs/preferences.rs:95
 msgid "Gapless Playback"
 msgstr ""
 
-#: marea/src/panel/preferences.rs:216
+#: marea/src/panel/preferences.rs:219
 #: src/ui/dialogs/preferences.rs:108
 msgid "Smooth Transitions"
 msgstr ""
 
-#: marea/src/panel/preferences.rs:217
+#: marea/src/panel/preferences.rs:220
 #: src/ui/dialogs/preferences.rs:109
 msgid "Short fades when pausing, seeking and skipping"
 msgstr ""
 
-#: marea/src/panel/preferences.rs:224
-#: marea/src/panel/preferences.rs:364
+#: marea/src/panel/preferences.rs:227
+#: marea/src/panel/preferences.rs:367
 #: src/ui/dialogs/preferences.rs:148
 msgid "System Default"
 msgstr ""
 
-#: marea/src/panel/preferences.rs:227
+#: marea/src/panel/preferences.rs:230
 #: src/ui/dialogs/preferences.rs:219
 msgid "Behaviour"
 msgstr ""
 
-#: marea/src/panel/preferences.rs:229
+#: marea/src/panel/preferences.rs:232
 #: src/ui/dialogs/preferences.rs:223
 msgid "Run in Background"
 msgstr ""
 
-#: marea/src/panel/preferences.rs:230
+#: marea/src/panel/preferences.rs:233
 #: src/ui/dialogs/preferences.rs:224
 msgid "Keep playing when the window is closed"
 msgstr ""
 
-#: marea/src/panel/preferences.rs:235
+#: marea/src/panel/preferences.rs:238
 #: src/ui/dialogs/preferences.rs:230
 msgid "Track Change Notifications"
 msgstr ""
 
-#: marea/src/panel/preferences.rs:236
+#: marea/src/panel/preferences.rs:239
 #: src/ui/dialogs/preferences.rs:231
 msgid "When the window is not focused"
 msgstr ""
 
-#: marea/src/panel/preferences.rs:241
+#: marea/src/panel/preferences.rs:244
 #: src/ui/dialogs/preferences.rs:237
 msgid "Restore Queue on Start"
 msgstr ""
 
-#: marea/src/panel/preferences.rs:255
+#: marea/src/panel/preferences.rs:258
 #: src/ui/dialogs/preferences.rs:321
 msgid "Updates"
 msgstr ""
 
-#: marea/src/panel/preferences.rs:257
+#: marea/src/panel/preferences.rs:260
 #: src/ui/dialogs/preferences.rs:263
 msgid "Check for Updates"
 msgstr ""
 
-#: marea/src/panel/preferences.rs:268
+#: marea/src/panel/preferences.rs:271
 #: src/ui/dialogs/preferences.rs:269
 msgid "Check Now"
 msgstr ""
 
-#: marea/src/panel/preferences.rs:279
+#: marea/src/panel/preferences.rs:282
 #: src/ui/dialogs/preferences.rs:392
 msgid "Storage"
 msgstr ""
 
-#: marea/src/panel/preferences.rs:282
+#: marea/src/panel/preferences.rs:285
 #: src/ui/dialogs/preferences.rs:496
 msgid "Calculating…"
 msgstr ""
 
-#: marea/src/panel/preferences.rs:287
+#: marea/src/panel/preferences.rs:290
 #: src/ui/dialogs/preferences.rs:691
 msgid "Signed in with the browser"
 msgstr ""
 
-#: marea/src/panel/preferences.rs:288
+#: marea/src/panel/preferences.rs:291
 #: src/ui/dialogs/preferences.rs:692
 msgid "Up to Hi-Res Lossless"
 msgstr ""
 
-#: marea/src/panel/preferences.rs:291
+#: marea/src/panel/preferences.rs:294
 #: src/ui/dialogs/preferences.rs:695
 msgid "Signed in with a device code"
 msgstr ""
 
-#: marea/src/panel/preferences.rs:292
+#: marea/src/panel/preferences.rs:295
 #: src/ui/dialogs/preferences.rs:696
 msgid "Up to Lossless (16-bit/44.1 kHz)"
 msgstr ""
 
-#: marea/src/panel/preferences.rs:296
+#: marea/src/panel/preferences.rs:299
 #: src/ui/dialogs/preferences.rs:745
 msgid "Account"
 msgstr ""
 
-#: marea/src/panel/preferences.rs:300
-#: marea/src/panel/preferences.rs:492
+#: marea/src/panel/preferences.rs:303
+#: marea/src/panel/preferences.rs:496
 #: src/ui/dialogs/preferences.rs:624
 msgid "Skipped in radios and mixes."
 msgstr ""
 
-#: marea/src/panel/preferences.rs:304
+#: marea/src/panel/preferences.rs:307
 #: src/ui/dialogs/preferences.rs:724
 msgid "Sign _Out…"
 msgstr ""
 
-#: marea/src/panel/preferences.rs:351
+#: marea/src/panel/preferences.rs:354
 #: src/ui/dialogs/preferences.rs:138
 msgid "Overlapping tracks are mixed, so those seconds are not bit-perfect; consecutive album tracks stay gapless"
 msgstr ""
 
-#: marea/src/panel/preferences.rs:394
-#: marea/src/panel/preferences.rs:530
+#: marea/src/panel/preferences.rs:397
+#: marea/src/panel/preferences.rs:534
 #: src/ui/dialogs/preferences.rs:339
 msgid "Automatic"
 msgstr ""
 
-#: marea/src/panel/preferences.rs:401
+#: marea/src/panel/preferences.rs:404
 #: src/ui/dialogs/preferences.rs:366
 msgid "Restart Swell to change the language"
 msgstr ""
 
-#: marea/src/panel/preferences.rs:417
+#: marea/src/panel/preferences.rs:420
 #: src/ui/dialogs/preferences.rs:499
 #: src/ui/dialogs/preferences.rs:545
 msgid "_Clear"
 msgstr ""
 
-#: marea/src/panel/preferences.rs:419
-#: marea/src/panel/preferences.rs:475
+#: marea/src/panel/preferences.rs:422
+#: marea/src/panel/preferences.rs:479
 #: src/ui/dialogs/preferences.rs:545
 #: src/ui/window.rs:418
 msgid "_Cancel"
 msgstr ""
 
-#: marea/src/panel/preferences.rs:464
+#: marea/src/panel/preferences.rs:468
 #: src/ui/window.rs:414
 msgid "You will need to sign in again to listen. Your library cached on this computer is deleted."
 msgstr ""
 
-#: marea/src/panel/preferences.rs:470
+#: marea/src/panel/preferences.rs:474
 #: src/ui/window.rs:418
 msgid "_Sign Out"
 msgstr ""
 
-#: marea/src/panel/preferences.rs:491
+#: marea/src/panel/preferences.rs:495
 #: src/ui/dialogs/preferences.rs:622
 msgid "Nothing blocked. Blocked artists are skipped in radios and mixes."
 msgstr ""
 
-#: marea/src/panel/preferences.rs:500
+#: marea/src/panel/preferences.rs:504
 #: src/ui/dialogs/preferences.rs:633
 msgid "Unblock"
 msgstr ""
 
-#: marea/src/panel/preferences.rs:540
+#: marea/src/panel/preferences.rs:544
 #: src/ui/menus.rs:870
 msgid "Blocked {name}"
 msgstr ""
 
-#: marea/src/panel/preferences.rs:547
+#: marea/src/panel/preferences.rs:551
 #: src/ui/dialogs/preferences.rs:666
 #: src/ui/menus.rs:879
 msgid "Unblocked {name}"
 msgstr ""
 
-#: marea/src/panel/preferences.rs:549
+#: marea/src/panel/preferences.rs:553
 #: src/ui/menus.rs:880
 msgid "Couldn't update blocked artists"
 msgstr ""
 
-#: marea/src/player.rs:60
+#: marea/src/player.rs:55
 #: src/ui/dialogs/playlist.rs:71
 #: src/ui/dialogs/playlist.rs:404
 #: src/ui/updates.rs:348
 msgid "Open"
 msgstr ""
 
-#: marea/src/player.rs:61
+#: marea/src/player.rs:56
 #: src/ui/updates.rs:334
 msgid "Details"
 msgstr ""
 
-#: marea/src/player.rs:62
+#: marea/src/player.rs:57
 #: src/ui/dialogs/preferences.rs:367
 #: src/ui/updates.rs:323
 msgid "Restart"
 msgstr ""
 
-#: marea/src/player.rs:161
+#: marea/src/player.rs:135
 #: src/ui/menus.rs:241
 msgid "“{title}” isn't available in your region"
 msgstr ""
 
-#: marea/src/player.rs:167
+#: marea/src/player.rs:141
 #: src/ui/menus.rs:329
 msgid "Couldn't play this track"
 msgstr ""
 
-#: marea/src/player.rs:175
+#: marea/src/player.rs:149
 #: marea/src/playlists.rs:58
 #: src/ui/menus.rs:252
 #: src/ui/menus.rs:265
@@ -1660,7 +1655,7 @@ msgstr ""
 msgid "None of these tracks are available in your region"
 msgstr ""
 
-#: marea/src/player.rs:200
+#: marea/src/player.rs:174
 #: src/ui/menus.rs:634
 #: src/ui/widgets/heart_button.rs:215
 #: src/ui/widgets/np_common.rs:765
@@ -1755,6 +1750,11 @@ msgstr ""
 #: marea/src/playlists.rs:184
 #: src/ui/dialogs/playlist.rs:540
 msgid "Couldn't delete the playlist"
+msgstr ""
+
+#: marea/src/service.rs:336
+#: src/ui/window.rs:403
+msgid "Couldn't remove your session from the keyring."
 msgstr ""
 
 #: marea/src/side.rs:40
@@ -1899,53 +1899,53 @@ msgstr ""
 msgid "Removed from “{title}”"
 msgstr ""
 
-#: marea/src/updates.rs:56
+#: marea/src/updates.rs:62
 #: src/ui/updates.rs:62
 msgid "Version {version}"
 msgstr ""
 
-#: marea/src/updates.rs:57
+#: marea/src/updates.rs:63
 #: src/ui/updates.rs:63
 msgid "Checking…"
 msgstr ""
 
-#: marea/src/updates.rs:58
+#: marea/src/updates.rs:64
 #: src/ui/updates.rs:64
 msgid "Downloading Swell {version}…"
 msgstr ""
 
-#: marea/src/updates.rs:59
+#: marea/src/updates.rs:65
 #: src/ui/updates.rs:65
 msgid "Swell {version} is up to date"
 msgstr ""
 
-#: marea/src/updates.rs:61
+#: marea/src/updates.rs:67
 #: src/ui/updates.rs:67
 #: src/ui/updates.rs:316
 msgid "Swell {version} is available"
 msgstr ""
 
-#: marea/src/updates.rs:63
+#: marea/src/updates.rs:69
 #: src/ui/updates.rs:69
 msgid "Swell {version} is ready to install"
 msgstr ""
 
-#: marea/src/updates.rs:64
+#: marea/src/updates.rs:70
 #: src/ui/updates.rs:70
 msgid "Couldn’t check for updates"
 msgstr ""
 
-#: marea/src/updates.rs:66
+#: marea/src/updates.rs:72
 #: src/ui/updates.rs:72
 msgid "Couldn’t download Swell {version}"
 msgstr ""
 
-#: marea/src/updates.rs:94
+#: marea/src/updates.rs:107
 #: src/ui/updates.rs:81
 msgid "Downloads new versions and installs them when you quit Swell"
 msgstr ""
 
-#: marea/src/updates.rs:96
+#: marea/src/updates.rs:109
 #: src/ui/updates.rs:83
 msgid "Tells you when a new version is available"
 msgstr ""
@@ -1984,46 +1984,46 @@ msgstr ""
 msgid "Show Sidebar"
 msgstr ""
 
-#: src/playback/format.rs:30
+#: src/playback/format.rs:32
 msgid "Unknown"
 msgstr ""
 
-#: src/playback/format.rs:122
+#: src/playback/format.rs:124
 msgid "{bits}-bit/{rate} kHz {codec}"
 msgstr ""
 
-#: src/playback/format.rs:136
+#: src/playback/format.rs:138
 msgid "Unknown format"
 msgstr ""
 
-#: src/playback/mod.rs:1608
+#: src/playback/mod.rs:1591
 msgid "Skipped a track that is not available"
 msgid_plural "Skipped {n} tracks that are not available"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/playback/mod.rs:1644
+#: src/playback/mod.rs:1627
 msgid "Playback needs GStreamer's playbin3"
 msgstr ""
 
-#: src/playback/mod.rs:1745
+#: src/playback/mod.rs:1728
 msgid "The TIDAL session has expired: sign in again to play"
 msgstr ""
 
-#: src/playback/mod.rs:1770
+#: src/playback/mod.rs:1753
 msgid "Connection lost — retrying"
 msgstr ""
 
-#: src/playback/mod.rs:1838
+#: src/playback/mod.rs:1821
 msgid "Could not play “{title}”. Playback stopped after {n} tracks failed"
 msgstr ""
 
-#: src/playback/mod.rs:1844
+#: src/playback/mod.rs:1827
 msgid "Could not play “{title}”, skipped"
 msgstr ""
 
-#: src/playback/mod.rs:2047
-#: src/playback/mod.rs:2085
+#: src/playback/mod.rs:2030
+#: src/playback/mod.rs:2068
 msgid "Playback failed: {error}"
 msgstr ""
 

@@ -34,6 +34,11 @@ and this project adheres to
 - The window follows the cover's colours instead of the system's light or
   dark style and accent colour.
 - A window that is hidden, or a paused song, draws nothing.
+- **Little memory with the window closed:** on Linux and Windows the music has
+  a small process of its own. Closing the window with "Run in Background" on
+  ends the interface and gives back all its memory, the graphics driver's
+  included; opening it again shows what plays at once. If the interface ever
+  fails, the music goes on.
 - New icon.
 - The keyboard shortcuts are new; Ctrl+? lists them.
 

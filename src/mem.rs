@@ -23,8 +23,16 @@ mod glibc {
 
     /// `mallopt`'s parameter for the most arenas (glibc's `malloc.h`).
     const M_ARENA_MAX: i32 = -8;
+    /// And for the size from which a block gets pages of its own.
+    const M_MMAP_THRESHOLD: i32 = -3;
 
     pub fn configure() {
+        // Covers, and the sea drawn for each, are blocks of 1 to 7 MB. glibc raises this size to
+        // that of the largest block freed, up to 32 MB: from then on they left holes in the heap.
+        // Safety: as below.
+        if std::env::var_os("MALLOC_MMAP_THRESHOLD_").is_none() {
+            unsafe { mallopt(M_MMAP_THRESHOLD, 512 * 1024) };
+        }
         // The user's own setting wins (other tunables do not count).
         let tunables = std::env::var_os("GLIBC_TUNABLES").unwrap_or_default();
         if std::env::var_os("MALLOC_ARENA_MAX").is_some()

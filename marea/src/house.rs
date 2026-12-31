@@ -378,12 +378,17 @@ impl House {
         };
         let size = covers::sun(house.settings.get().window_height as f32);
         let bytes = runtime::spawn(async move {
-            Ok(tokio::time::timeout(COVER_WAIT, covers::picture(&picture, size)).await??)
+            tokio::time::timeout(COVER_WAIT, covers::picture(&picture, size)).await?
         });
         cx.background_spawn(async move {
             let scene = Scene::of(&bytes.await.ok()?)?;
             Some((song.cover.clone(), scene))
         })
+    }
+
+    /// What the window that is opening will wear.
+    pub fn to_wear(cx: &App) -> Option<Scene> {
+        (cx.global::<Self>().dressed.as_ref()).map(|(_, scene)| scene.clone())
     }
 
     /// The cover got ready for the window that is opening.
