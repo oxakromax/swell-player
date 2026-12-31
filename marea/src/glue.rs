@@ -58,6 +58,15 @@ pub fn start(cx: &App) {
     .detach();
 }
 
+/// Gives GLib its turns now, for what was asked of it before leaving.
+pub fn settle() {
+    for _ in 0..TURNS {
+        if !MainContext::default().iteration(false) {
+            return;
+        }
+    }
+}
+
 /// GLib does not wake a thread for what that same thread asks of it. Called after everything
 /// Marea asks of the player.
 pub fn poke() {

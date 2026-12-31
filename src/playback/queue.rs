@@ -453,6 +453,15 @@ impl Queue {
     pub fn snapshot(&self) -> QueueSnapshot {
         QueueSnapshot {
             context: self.context.clone(),
+            ..self.outline()
+        }
+    }
+
+    /// The same without the context, for whoever has it already.
+    #[allow(dead_code)] // Only Marea has its window in a process of its own.
+    pub fn outline(&self) -> QueueSnapshot {
+        QueueSnapshot {
+            context: Vec::new(),
             order: self.order.clone(),
             next: self.next,
             current: self.current.as_ref().map(|c| c.track.clone()),
@@ -461,6 +470,18 @@ impl Queue {
             shuffle: self.shuffle,
             repeat: self.repeat,
         }
+    }
+
+    /// The context in its original order.
+    #[allow(dead_code)] // The same.
+    pub fn context(&self) -> &[TrackInfo] {
+        &self.context
+    }
+
+    /// The context alone, of a queue that is no longer needed.
+    #[allow(dead_code)] // The same.
+    pub fn into_context(self) -> Vec<TrackInfo> {
+        self.context
     }
 
     /// Rebuilds a saved queue, repairing anything inconsistent.
@@ -510,6 +531,37 @@ impl Queue {
 }
 
 impl Queue {
+    /// Puts back what was upcoming in `snapshot`; if another context was
+    /// started since, queues it after that one.
+    pub fn undo_clear(&mut self, snapshot: QueueSnapshot) {
+        // Same context: what is left of it is a prefix of the snapshot's.
+        let same_context = {
+            let played = self.context_in_order();
+            played.len() <= snapshot.order.len()
+                && played
+                    .iter()
+                    .zip(snapshot.order.iter().map(|&i| snapshot.context.get(i)))
+                    .all(|(a, b)| b.is_some_and(|b| a.id == b.id))
+        };
+        if same_context {
+            self.restore_upcoming(snapshot);
+        } else {
+            let upcoming: Vec<TrackInfo> = snapshot
+                .up_next
+                .iter()
+                .cloned()
+                .chain(
+                    snapshot
+                        .order
+                        .iter()
+                        .skip(snapshot.next)
+                        .filter_map(|&i| snapshot.context.get(i).cloned()),
+                )
+                .collect();
+            self.add_to_queue(upcoming);
+        }
+    }
+
     /// Puts back what was upcoming when `snapshot` was taken (the undo of
     /// [`Queue::clear_upcoming`]): the context in its play order and the
     /// up-next list. The current track, the history, shuffle and repeat stay

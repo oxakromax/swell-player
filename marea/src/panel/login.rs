@@ -195,7 +195,7 @@ impl Panel {
             Err(why) => Err(why),
         };
         match kept {
-            Ok(api) => cx.update(|cx| House::enter(api, cx)),
+            Ok(api) => cx.update(|cx| House::enter(&api, cx)),
             Err(why) => drop(this.update(cx, |this, cx| this.fail(why, cx))),
         }
     }

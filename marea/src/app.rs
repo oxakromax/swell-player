@@ -347,9 +347,9 @@ impl Marea {
         // The page may have changed by itself.
         cx.observe(&this.songs_view, |this, _, cx| this.tell_side(cx))
             .detach();
-        gtk::set_focused(window.is_window_active());
-        cx.observe_window_activation(window, |_, window, _| {
-            gtk::set_focused(window.is_window_active());
+        House::ask(crate::link::Ask::Focused(window.is_window_active()), cx);
+        cx.observe_window_activation(window, |_, window, cx| {
+            House::ask(crate::link::Ask::Focused(window.is_window_active()), cx);
         })
         .detach();
         cx.observe_window_visibility(window, |this, _, window, cx| {
@@ -397,8 +397,17 @@ impl Marea {
                 self.show(Mode::List, window, cx);
             }
             self.song = Song::nothing();
-            if let Some(song) = song {
-                self.follow(Song::new(song), window, cx);
+            let dressed = House::dressed(cx);
+            match (song.map(Song::new), dressed) {
+                // It was playing before there was a window: nothing has to rise.
+                (Some(song), Some((cover, scene))) if song.cover == cover => {
+                    self.song = song;
+                    self.wear(cover, scene, cx);
+                    self.asleep = true;
+                    self.rise(window, cx);
+                }
+                (Some(song), _) => self.follow(song, window, cx),
+                (None, _) => {}
             }
             self.options(cx);
         } else {
@@ -564,8 +573,8 @@ impl Marea {
                 self.tell_lines(cx);
                 self.options(cx);
             }
-            // The house takes care of these.
-            News::Raise | News::Quit | News::Expired | News::Links(_) => {}
+            // The house takes care of this one.
+            News::Expired => {}
         }
         self.tell_side(cx);
         self.wake(window, cx);
@@ -793,7 +802,7 @@ impl Marea {
         }
         // No larger than the sun gets.
         let tall = window.viewport_size().height.as_f32() * window.scale_factor();
-        let size = if tall * 0.72 > 700.0 { 1280 } else { 640 };
+        let size = covers::sun(tall);
         let task = cx.spawn_in(window, {
             let key = key.clone();
             async move |this, cx| {
@@ -999,7 +1008,7 @@ impl Marea {
 
     // ---- What can be asked of it ----------------------------------------------
 
-    fn ask(&mut self, what: impl FnOnce(&Rc<crate::playback::Playback>)) {
+    fn ask(&mut self, what: impl FnOnce(&Rc<crate::remote::Remote>)) {
         if let Some(swell) = &self.swell {
             swell.ask(what);
         }

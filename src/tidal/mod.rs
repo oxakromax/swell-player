@@ -232,6 +232,9 @@ impl Response {
 
 type RefreshCallback = Box<dyn Fn(Authz) -> Pin<Box<dyn Future<Output = ()> + Send>> + Send + Sync>;
 
+type Renew =
+    Box<dyn Fn(String) -> Pin<Box<dyn Future<Output = Result<Authz>> + Send>> + Send + Sync>;
+
 pub struct Client {
     http: reqwest::Client,
     pub flow: LoginFlow,
@@ -240,6 +243,8 @@ pub struct Client {
     /// clears them, so a refresh can never write tokens back afterwards.
     refreshing: tokio::sync::Mutex<()>,
     on_refresh: RefreshCallback,
+    /// Who refreshes the tokens, if it is not this client.
+    renew: Option<Renew>,
     /// Set on sign-out: nothing may be written back afterwards.
     signed_out: AtomicBool,
     locale: String,
@@ -259,9 +264,35 @@ impl Client {
             authz: RwLock::new(Arc::new(authz)),
             refreshing: tokio::sync::Mutex::new(()),
             on_refresh: Box::new(move |authz| Box::pin(on_refresh(authz))),
+            renew: None,
             signed_out: AtomicBool::new(false),
             locale: locale(),
         }
+    }
+
+    /// A client for tokens that belong to another one: `renew` asks it for
+    /// newer ones, given the access token that no longer works. A refresh
+    /// token may be good for one use only, so just one client uses it.
+    #[allow(dead_code)] // Only Marea has its window in a process of its own.
+    pub fn borrowing<F, Fut>(http: reqwest::Client, flow: LoginFlow, authz: Authz, renew: F) -> Self
+    where
+        F: Fn(String) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = Result<Authz>> + Send + 'static,
+    {
+        Self {
+            renew: Some(Box::new(move |stale| Box::pin(renew(stale)))),
+            ..Self::new(http, flow, authz, |_| async {})
+        }
+    }
+
+    /// The tokens after `stale`, for a client that borrows them.
+    #[allow(dead_code)] // The same.
+    pub async fn renewed(&self, stale: &str) -> Result<Authz> {
+        let now = self.authz();
+        if now.access_token == stale {
+            self.refresh(&now).await?;
+        }
+        Ok((*self.authz()).clone())
     }
 
     pub fn http(&self) -> &reqwest::Client {
@@ -322,7 +353,10 @@ impl Client {
         if !Arc::ptr_eq(&self.authz(), stale) {
             return Ok(());
         }
-        let fresh = auth::refresh(&self.http, self.flow.oauth_client(), stale).await?;
+        let fresh = match &self.renew {
+            Some(renew) => renew(stale.access_token.clone()).await?,
+            None => auth::refresh(&self.http, self.flow.oauth_client(), stale).await?,
+        };
         log::info!("access token refreshed");
         *self.authz.write().unwrap_or_else(|e| e.into_inner()) = Arc::new(fresh.clone());
         // Saved under the lock: sign-out waits for it before clearing.

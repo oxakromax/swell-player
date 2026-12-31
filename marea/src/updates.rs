@@ -6,15 +6,21 @@
 //! check was asked for.
 
 use anyhow::Result;
-use gpui::{App, BorrowAppContext, Task};
-use std::{fmt::Display, path::PathBuf, time::Duration};
+use gtk::glib;
+use serde::{Deserialize, Serialize};
+use std::{
+    cell::{Cell, RefCell},
+    fmt::Display,
+    path::PathBuf,
+    rc::Rc,
+    time::Duration,
+};
 
 use crate::{
-    glue,
-    house::House,
     i18n::tr,
-    player::{News, Offer},
+    player::Offer,
     runtime,
+    service::Service,
     update::{
         self, Release, Version, channel,
         install::{self, Prepared},
@@ -26,7 +32,7 @@ const FIRST: Duration = Duration::from_secs(20);
 const EVERY: Duration = Duration::from_secs(24 * 60 * 60);
 
 /// Where the checks stand.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub enum Status {
     /// Nothing checked yet.
     #[default]
@@ -70,7 +76,7 @@ impl Status {
 
     /// What is told about it, what can be done, and which version it is (and whether it only
     /// needs a restart).
-    fn news(&self) -> Option<(String, Offer, (Version, bool))> {
+    pub fn news(&self) -> Option<(String, Offer, (Version, bool))> {
         let (offer, version) = match self {
             Self::Ready(version) => (Offer::Restart, (*version, true)),
             Self::Available(release) | Self::DownloadFailed(release) => {
@@ -88,6 +94,13 @@ impl Status {
     }
 }
 
+impl Status {
+    /// What can be done about the newer version, if there is one.
+    pub fn offer(&self) -> Option<Offer> {
+        self.news().map(|(_, offer, _)| offer)
+    }
+}
+
 /// What happens here when there is a newer version.
 pub fn policy() -> &'static str {
     if channel::current().installs_updates() {
@@ -97,27 +110,24 @@ pub fn policy() -> &'static str {
     }
 }
 
+/// The checks themselves, which the player's side makes.
 #[derive(Default)]
 pub struct Updates {
-    pub status: Status,
+    status: RefCell<Status>,
     /// What there was before the check under way.
-    before: Status,
-    task: Option<Task<()>>,
+    before: RefCell<Status>,
+    task: RefCell<Option<glib::JoinHandle<()>>>,
     /// Someone asked for it, and waits.
-    asked: bool,
-    told: Option<(Version, bool)>,
+    asked: Cell<bool>,
+    told: Cell<Option<(Version, bool)>>,
 }
 
 impl Updates {
-    fn of(cx: &App) -> &Self {
-        &cx.global::<House>().updates
+    pub fn status(&self) -> Status {
+        self.status.borrow().clone()
     }
 
-    fn change<T>(cx: &mut App, change: impl FnOnce(&mut Self) -> T) -> T {
-        cx.update_global(|house: &mut House, _| change(&mut house.updates))
-    }
-
-    pub fn start(cx: &mut App) {
+    pub fn start(service: &Rc<Service>) {
         if !update::enabled() {
             return;
         }
@@ -125,109 +135,107 @@ impl Updates {
         runtime::runtime().spawn_blocking(|| {
             channel::current();
         });
-        cx.spawn(async move |cx| {
-            cx.background_executor().timer(FIRST).await;
-            loop {
-                cx.update(|cx| {
-                    if cx.global::<House>().settings.get().check_updates {
-                        Self::check(false, cx);
-                    }
-                });
-                cx.background_executor().timer(EVERY).await;
+        let weak = Rc::downgrade(service);
+        glib::spawn_future_local(async move {
+            glib::timeout_future(FIRST).await;
+            while let Some(service) = weak.upgrade() {
+                if service.settings.get().check_updates {
+                    Self::check(&service, false);
+                }
+                drop(service);
+                glib::timeout_future(EVERY).await;
             }
-        })
-        .detach();
+        });
     }
 
     /// The preference was changed.
-    pub fn allow(allowed: bool, cx: &mut App) {
-        cx.global::<House>()
-            .settings
-            .update(|s| s.check_updates = allowed);
-        glue::poke();
+    pub fn allow(service: &Rc<Service>, allowed: bool) {
+        let this = &service.updates;
         if allowed {
-            if Self::of(cx).status == Status::Idle {
-                Self::check(false, cx);
+            if this.status() == Status::Idle {
+                Self::check(service, false);
             }
             return;
         }
         // Nothing more is downloaded, told or installed.
         install::unstage();
-        Self::change(cx, |updates| {
-            updates.task = None;
-            updates.asked = false;
-        });
-        Self::set(Status::Idle, cx);
+        if let Some(task) = this.task.take() {
+            task.abort();
+        }
+        this.asked.set(false);
+        Self::set(service, Status::Idle);
     }
 
     /// Checks now, unless it is being done already.
-    pub fn check(asked: bool, cx: &mut App) {
-        let busy = Self::change(cx, |updates| {
-            updates.asked |= asked;
-            if updates.task.is_none() {
-                updates.before = updates.status.clone();
-            }
-            updates.task.is_some()
-        });
-        if busy {
+    pub fn check(service: &Rc<Service>, asked: bool) {
+        let this = &service.updates;
+        this.asked.set(this.asked.get() || asked);
+        if this.task.borrow().is_some() {
             return;
         }
-        Self::set(Status::Checking, cx);
-        let task = cx.spawn(async move |cx| {
-            let outcome = look(cx).await;
-            cx.update(|cx| {
-                let (asked, before) = Self::change(cx, |updates| {
-                    // This very task, which has nothing left to wait for.
-                    if let Some(task) = updates.task.take() {
-                        task.detach();
+        this.before.replace(this.status());
+        Self::set(service, Status::Checking);
+        let weak = Rc::downgrade(service);
+        let task = glib::spawn_future_local(async move {
+            let downloading = {
+                let weak = weak.clone();
+                move |version| {
+                    if let Some(service) = weak.upgrade() {
+                        Self::set(&service, Status::Downloading(version));
                     }
-                    let asked = std::mem::take(&mut updates.asked);
-                    (asked, updates.before.clone())
-                });
-                let status = match outcome {
-                    Ok(status) => status,
-                    Err(err) => {
-                        log::info!("could not check for updates: {err:#}");
-                        if asked { Status::Failed } else { before }
+                }
+            };
+            let outcome = look(downloading).await;
+            let Some(service) = weak.upgrade() else {
+                return;
+            };
+            let this = &service.updates;
+            // This very task, which has nothing left to wait for.
+            this.task.take();
+            let asked = this.asked.take();
+            let status = match outcome {
+                Ok(status) => status,
+                Err(err) => {
+                    log::info!("could not check for updates: {err:#}");
+                    if asked {
+                        Status::Failed
+                    } else {
+                        this.before.borrow().clone()
                     }
-                };
-                Self::set(status, cx);
-                Self::announce(cx);
-            });
+                }
+            };
+            Self::set(&service, status);
+            Self::announce(&service);
         });
-        Self::change(cx, |updates| updates.task = Some(task));
+        this.task.replace(Some(task));
     }
 
-    fn set(status: Status, cx: &mut App) {
-        Self::change(cx, |updates| updates.status = status);
-        House::tell(News::Updates, cx);
+    fn set(service: &Service, status: Status) {
+        service.updates.status.replace(status);
+        service.tell_updates();
     }
 
     /// Tells of a newer version, once, and only when there is a window to read it in.
-    pub fn announce(cx: &mut App) {
-        if !House::listens(cx) {
+    pub fn announce(service: &Service) {
+        if !service.listens() {
             return;
         }
-        let Some((words, offer, version)) = Self::of(cx).status.news() else {
+        let this = &service.updates;
+        let Some((_, _, version)) = this.status.borrow().news() else {
             return;
         };
         // Told already, unless it has become ready since.
         let old = |(last, ready): (Version, bool)| last == version.0 && (ready || !version.1);
-        if Self::of(cx).told.is_some_and(old) {
+        if this.told.get().is_some_and(old) {
             return;
         }
-        Self::change(cx, |updates| updates.told = Some(version));
-        House::tell(News::Done(words, offer), cx);
-    }
-
-    /// What can be done about the newer version, if there is one.
-    pub fn offer(cx: &App) -> Option<Offer> {
-        Self::of(cx).status.news().map(|(_, offer, _)| offer)
+        this.told.set(Some(version));
+        service.announce_update();
     }
 }
 
 /// Asks for the last version, and downloads it if it is newer and this Swell can use it.
-async fn look(cx: &mut gpui::AsyncApp) -> Result<Status> {
+async fn look(downloading: impl Fn(Version)) -> Result<Status> {
     let release = runtime::spawn(update::latest()).await?;
     if !release.is_newer() {
         // One that was downloaded and later withdrawn stays out too.
@@ -244,7 +252,7 @@ async fn look(cx: &mut gpui::AsyncApp) -> Result<Status> {
     if install::staged_version() == Some(version) {
         return Ok(Status::Ready(version));
     }
-    cx.update(|cx| Updates::set(Status::Downloading(version), cx));
+    downloading(version);
     let prepared = runtime::spawn(install::prepare(release.clone(), channel)).await;
     Ok(match prepared {
         Ok(Prepared::Staged(staged)) => {

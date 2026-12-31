@@ -93,6 +93,7 @@ use std::time::{Duration, Instant};
 
 use gtk::gio::prelude::*;
 use gtk::{gio, glib};
+use serde::{Deserialize, Serialize};
 
 use crate::api::Api;
 use crate::model::TrackInfo;
@@ -122,8 +123,9 @@ pub async fn clear_audio_cache() -> anyhow::Result<()> {
     proxy::clear_disk_cache().await
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PlayState {
+    #[default]
     Stopped,
     /// Resolving the stream or buffering.
     Loading,
@@ -132,13 +134,13 @@ pub enum PlayState {
 }
 
 /// Where the current context came from, for "Playing from …".
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Source {
     pub title: String,
     pub target: Option<Target>,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub enum Event {
     /// The current track changed (or playback ended: `None`). With gapless
     /// playback this comes when the next track actually starts.
@@ -931,37 +933,18 @@ impl Playback {
         self.queue.borrow().snapshot()
     }
 
+    /// Looks at the queue without copying it.
+    #[allow(dead_code)] // Only Marea has its window in a process of its own.
+    pub fn look_at_queue<T>(&self, look: impl FnOnce(&Queue) -> T) -> T {
+        look(&self.queue.borrow())
+    }
+
     /// Puts back what was upcoming in `snapshot`: the context in its play
     /// order and the up-next list, as they were. What plays now keeps
     /// playing. If another context was started since, the snapshot's
     /// upcoming tracks are queued after it instead.
     pub fn restore_queue(&self, snapshot: QueueSnapshot) {
-        // Same context: what is left of it is a prefix of the snapshot's.
-        let same_context = {
-            let played = self.queue.borrow().context_in_order();
-            played.len() <= snapshot.order.len()
-                && played
-                    .iter()
-                    .zip(snapshot.order.iter().map(|&i| snapshot.context.get(i)))
-                    .all(|(a, b)| b.is_some_and(|b| a.id == b.id))
-        };
-        if same_context {
-            self.queue.borrow_mut().restore_upcoming(snapshot);
-        } else {
-            let upcoming: Vec<TrackInfo> = snapshot
-                .up_next
-                .iter()
-                .cloned()
-                .chain(
-                    snapshot
-                        .order
-                        .iter()
-                        .skip(snapshot.next)
-                        .filter_map(|&i| snapshot.context.get(i).cloned()),
-                )
-                .collect();
-            self.queue.borrow_mut().add_to_queue(upcoming);
-        }
+        self.queue.borrow_mut().undo_clear(snapshot);
         self.queue_changed();
     }
 

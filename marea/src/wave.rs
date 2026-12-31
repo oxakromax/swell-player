@@ -85,6 +85,7 @@ pub async fn of(api: Arc<Api>, song: u64) -> Result<Heard> {
 
 /// Decodes a song without playing it. Blocks.
 fn listen(uri: &str) -> Result<Heard> {
+    gst::init()?;
     let line = "uridecodebin3 name=source ! audioconvert ! audioresample ! appsink name=sink";
     let pipeline = gst::parse::launch(line)?
         .downcast::<gst::Pipeline>()

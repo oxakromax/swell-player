@@ -83,6 +83,11 @@ fn check(id: &str) -> Result<()> {
     Ok(())
 }
 
+/// The size of cover for the sun of a window this tall.
+pub fn sun(tall: f32) -> u32 {
+    if tall * 0.72 > 700.0 { 1280 } else { 640 }
+}
+
 /// A picture `size` wide: 160, 320, 640, or 1280 for covers.
 pub async fn picture(picture: &Picture, size: u32) -> Result<Vec<u8>> {
     static TURN: Semaphore = Semaphore::const_new(AT_ONCE);

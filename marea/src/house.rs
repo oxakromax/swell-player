@@ -1,5 +1,5 @@
-//! What outlives the window: the session, the settings and whoever listens to the player. With
-//! the window closed the music goes on and nothing of what was drawn is left in memory.
+//! The window's side of Swell: what the window needs whoever is signed in, and what the player,
+//! which lives in a process of its own (see `service`), has to say to it.
 
 use anyhow::Result;
 use gpui::{
@@ -7,31 +7,34 @@ use gpui::{
     TitlebarOptions, Window, WindowBounds, WindowDecorations, WindowHandle, WindowOptions, px,
     size,
 };
-use gtk::{gio, prelude::*};
-use std::{
-    rc::Rc,
-    sync::{
-        Arc,
-        atomic::{AtomicBool, Ordering},
-    },
-};
+use std::{rc::Rc, sync::Arc, time::Duration};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
 use crate::{
     api::{self, Api},
     app::{Marea, Start},
-    config, glue,
+    config, covers, glue,
     i18n::tr,
-    launch, lists, mem,
+    link::{Ask, Link, Seat, Told},
+    lists, mem,
     player::{News, Swell},
-    runtime, search_data, session, settings,
+    remote::{Desk, Remote, Voice},
+    runtime,
+    scene::Scene,
+    search_data,
+    service::{self, Service},
+    settings,
+    song::Song,
     tidal::pages::Target,
-    update,
-    updates::Updates,
+    update::channel,
+    updates::Status,
 };
 
 const DRIVERS: &str = "It is drawn by the graphics card: on Linux it needs a Vulkan or OpenGL ES \
 driver (Mesa's, or that of the card's maker).";
+
+/// How long the window waits for the cover of the song that plays. It is nearly always on the disk.
+const COVER_WAIT: Duration = Duration::from_millis(800);
 
 /// Whether there is a session.
 #[derive(Clone)]
@@ -43,7 +46,11 @@ pub enum Stay {
 }
 
 pub struct House {
-    app: gio::Application,
+    voice: Voice,
+    pub desk: Arc<Desk>,
+    remote: Rc<Remote>,
+    /// The player's side, if it is in this process.
+    service: Option<Rc<Service>>,
     pub settings: Rc<settings::Store>,
     pub http: reqwest::Client,
     news: UnboundedSender<News>,
@@ -53,116 +60,58 @@ pub struct House {
     across: Option<(f32, f32)>,
     window: Option<WindowHandle<Marea>>,
     opening: bool,
+    /// The cover of the song that plays, for a window about to open.
+    dressed: Option<(SharedString, Scene)>,
     /// Links that came before there was where to open them.
     links: Vec<Target>,
-    pub updates: Updates,
+    /// Where the checks for newer versions stand.
+    pub updates: Status,
 }
 
 impl Global for House {}
 
-/// Whether Swell opens again once it has quit.
-static AGAIN: AtomicBool = AtomicBool::new(false);
-
-/// The links to TIDAL among what Swell was asked to open.
-pub fn links(files: &[gio::File]) -> Vec<Target> {
-    let uris = files.iter().map(|file| file.uri().into());
-    targets(uris)
-}
-
-fn targets(uris: impl Iterator<Item = String>) -> Vec<Target> {
-    uris.filter_map(|uri| {
-        let target = Target::from_url(&uri);
-        if target.is_none() {
-            log::warn!("not a TIDAL link: {uri}");
-        }
-        target
-    })
-    .collect()
-}
-
-/// The last thing Swell does, with everything saved: puts in place the version that was
-/// downloaded, and opens again if that was asked for.
-pub fn depart() {
-    let again = AGAIN.load(Ordering::SeqCst);
-    if !update::install::install_staged(again) && again {
-        give_name_back();
-        launch::relaunch();
-    }
-}
-
-/// The next Swell must not find this one on the bus and hand over to it.
-fn give_name_back() {
-    let Ok(bus) = gio::bus_get_sync(gio::BusType::Session, gio::Cancellable::NONE) else {
-        return;
-    };
-    let released = bus.call_sync(
-        Some("org.freedesktop.DBus"),
-        "/org/freedesktop/DBus",
-        "org.freedesktop.DBus",
-        "ReleaseName",
-        Some(&(config::APP_ID,).to_variant()),
-        None,
-        gio::DBusCallFlags::NONE,
-        1000,
-        gio::Cancellable::NONE,
-    );
-    if let Err(err) = released {
-        log::debug!("could not give the name back: {err}");
-    }
-}
-
 impl House {
-    /// Opens the window at once, and the session that Swell saved as soon as it is read.
+    /// Opens the window at once, and the session as soon as the player tells of it.
     pub fn open(
-        app: gio::Application,
+        link: Link,
+        service: Option<Rc<Service>>,
         start: Start,
         across: Option<(f32, f32)>,
         mut handed: UnboundedReceiver<Vec<String>>,
         cx: &mut App,
     ) {
-        let settings = settings::Store::load();
+        let Link { asks, told } = link;
+        let settings = settings::Store::load_only();
         let http = api::http_client();
         api::preconnect(&http);
         let (news, heard) = unbounded_channel();
-        let raise = news.clone();
-        gtk::on_present(move || drop(raise.send(News::Raise)));
-        app.connect_activate(|_| gtk::Window.present());
-        let to = news.clone();
-        app.connect_open(move |_, files, _| {
-            let _ = to.send(News::Raise);
-            let _ = to.send(News::Links(links(files)));
-        });
-        #[cfg(unix)]
-        for signal in launch::QUIT_SIGNALS {
-            let to = news.clone();
-            glib_unix::unix_signal_add_local(signal, move || {
-                let _ = to.send(News::Quit);
-                gtk::glib::ControlFlow::Break
-            });
-        }
+        let voice = Voice::new(asks);
+        let together = service.is_some();
         cx.set_global(Self {
-            app,
+            desk: Desk::new(voice.clone()),
+            remote: Remote::new(voice.clone(), settings.clone()),
+            voice,
+            service,
             settings,
-            http: http.clone(),
+            http,
             news,
             stay: Stay::Opening,
             start,
             across,
             window: None,
             opening: false,
+            dressed: None,
             links: Vec::new(),
-            updates: Updates::default(),
+            updates: Status::default(),
         });
-        cx.on_window_closed(|cx, _| {
+        cx.on_window_closed(move |cx, _| {
             if !cx.windows().is_empty() {
                 return;
             }
-            gtk::set_focused(false);
-            let stays = cx.update_global(|house: &mut Self, _| {
-                house.window = None;
-                matches!(house.stay, Stay::In(_)) && house.settings.get().background
-            });
-            if stays {
+            cx.update_global(|house: &mut Self, _| house.window = None);
+            Self::ask(Ask::Closed, cx);
+            // The player decides whether anything goes on; there is nothing left to do here.
+            if together {
                 mem::trim_soon();
                 glue::poke();
             } else {
@@ -171,17 +120,18 @@ impl House {
         })
         .detach();
         cx.on_app_quit(|cx| {
-            let house = cx.global::<Self>();
-            if let Stay::In(swell) = &house.stay {
-                swell.close();
+            if let Some(service) = &cx.global::<Self>().service {
+                // It hears what was last said to it, the size of the window among it.
+                glue::settle();
+                service.finish();
+                #[cfg(target_os = "macos")]
+                service::depart();
             }
-            house.settings.save_now();
-            #[cfg(target_os = "macos")]
-            depart();
             async {}
         })
         .detach();
-        Self::raise(cx);
+        cx.spawn(async move |cx| Self::hear(told, cx).await)
+            .detach();
         cx.spawn(async move |cx| Self::listen(heard, cx).await)
             .detach();
         cx.spawn(async move |cx| {
@@ -189,27 +139,71 @@ impl House {
                 log::info!("the system handed over {} link(s)", urls.len());
                 cx.update(|cx| {
                     Self::raise(cx);
-                    Self::follow(targets(urls.into_iter()), cx);
+                    Self::follow(service::targets(urls.into_iter()), cx);
                 });
             }
         })
         .detach();
-        Updates::start(cx);
-        cx.spawn(async move |cx| {
-            let stay = match runtime::spawn(session::load()).await {
-                Ok(Some(stored)) => Ok(Api::restore(stored, http)),
-                Ok(None) => Err(None),
-                Err(err) => {
-                    log::warn!("could not open the session: {err:#}");
-                    Err(Some(session::open_error().into()))
+        // It looks at files, and the preferences tell what it finds.
+        runtime::runtime().spawn_blocking(|| {
+            channel::current();
+        });
+    }
+
+    /// Says something to the player.
+    pub fn ask(ask: Ask, cx: &App) {
+        cx.global::<Self>().voice.say(ask);
+    }
+
+    /// Hears the player for as long as it is there. The first thing it tells is what plays and
+    /// who is signed in, and the window waits for that: it opens as it was left.
+    async fn hear(mut told: UnboundedReceiver<Told>, cx: &mut gpui::AsyncApp) {
+        let mut opened = false;
+        while let Some(told) = told.recv().await {
+            let seated = matches!(told, Told::Seat(_));
+            cx.update(|cx| match told {
+                Told::Mirror(mirror) => {
+                    let events = cx.global::<Self>().remote.clone().hear(*mirror);
+                    for event in events {
+                        Self::tell(News::Player(event), cx);
+                    }
                 }
-            };
-            cx.update(|cx| match stay {
-                Ok(api) => Self::enter(api, cx),
-                Err(why) => Self::settle(Stay::Out(why), cx),
+                Told::Seat(Seat::Opening) => Self::settle(Stay::Opening, cx),
+                Told::Seat(Seat::Out(why)) => Self::settle(Stay::Out(why.map(Into::into)), cx),
+                Told::Seat(Seat::In(stored)) => {
+                    let house = cx.global::<Self>();
+                    let desk = house.desk.clone();
+                    let renew = move |stale| {
+                        let desk = desk.clone();
+                        async move { desk.renew(stale).await }
+                    };
+                    let api = Api::borrow(stored, house.http.clone(), renew);
+                    let swell = Swell::new(api, house.remote.clone(), house.news.clone());
+                    Self::settle(Stay::In(swell.clone()), cx);
+                    cx.spawn(async move |_| swell.load_library().await).detach();
+                }
+                Told::Say(words) => Self::tell(News::Problem(words), cx),
+                Told::Raise => Self::raise(cx),
+                Told::Links(links) => Self::follow(links, cx),
+                Told::Quit => Self::quit(cx),
+                Told::Renewed(id, tokens) => cx.global::<Self>().desk.renewed(id, tokens),
+                Told::Cleared(id, wrong) => cx.global::<Self>().desk.cleared(id, wrong),
+                Told::Updates(status) => {
+                    cx.update_global(|house: &mut Self, _| house.updates = status);
+                    Self::tell(News::Updates, cx);
+                }
+                Told::Announce => {
+                    let news = cx.global::<Self>().updates.news();
+                    if let Some((words, offer, _)) = news {
+                        Self::tell(News::Done(words, offer), cx);
+                    }
+                }
             });
-        })
-        .detach();
+            if seated && !std::mem::replace(&mut opened, true) {
+                cx.update(Self::raise);
+            }
+        }
+        cx.update(|cx| cx.quit());
     }
 
     pub fn stay(cx: &App) -> Stay {
@@ -219,9 +213,6 @@ impl House {
     async fn listen(mut heard: UnboundedReceiver<News>, cx: &mut gpui::AsyncApp) {
         while let Some(news) = heard.recv().await {
             cx.update(|cx| match news {
-                News::Quit => Self::quit(cx),
-                News::Raise => Self::raise(cx),
-                News::Links(links) => Self::follow(links, cx),
                 News::Expired => Self::leave(
                     Some(tr("Your TIDAL session has expired. Please sign in again.").into()),
                     cx,
@@ -236,21 +227,9 @@ impl House {
         }
     }
 
-    /// Someone has signed in.
-    pub fn enter(api: Arc<Api>, cx: &mut App) {
-        let house = cx.global::<Self>();
-        let swell = Swell::new(
-            api,
-            house.settings.clone(),
-            house.app.clone(),
-            house.news.clone(),
-        );
-        Self::settle(Stay::In(swell.clone()), cx);
-        Updates::announce(cx);
-        if let Some(missing) = crate::playback::plugins::missing_message() {
-            swell.say(&missing);
-        }
-        cx.spawn(async move |_| swell.load_library().await).detach();
+    /// Someone has signed in: the player takes the session, and then tells of it.
+    pub fn enter(api: &Api, cx: &App) {
+        Self::ask(Ask::Enter(api.stored()), cx);
     }
 
     /// Signs out: nothing of this account stays, neither here nor on the disk.
@@ -258,26 +237,16 @@ impl House {
         let Stay::In(swell) = Self::stay(cx) else {
             return;
         };
-        swell.ask(|p| {
-            p.forget_session();
-            p.stop();
-        });
         search_data::forget_all();
         Self::settle(Stay::Opening, cx);
-        let api = swell.api.clone();
         cx.spawn(async move |cx| {
-            let why = match runtime::spawn(async move { api.sign_out().await }).await {
-                Ok(()) => why,
-                Err(err) => {
-                    log::warn!("could not remove the session from the keyring: {err:#}");
-                    Some(tr("Couldn't remove your session from the keyring.").into())
-                }
-            };
-            cx.update(|cx| {
-                Self::settle(Stay::Out(why), cx);
-                // It may have ended with the window closed.
-                Self::raise(cx);
-            });
+            let api = swell.api.clone();
+            let _ = runtime::spawn(async move {
+                api.let_go().await;
+                Ok(())
+            })
+            .await;
+            cx.update(|cx| Self::ask(Ask::Leave(why.map(Into::into)), cx));
         })
         .detach();
     }
@@ -308,15 +277,9 @@ impl House {
         let _ = cx.global::<Self>().news.send(news);
     }
 
-    /// Whether there is a window, with someone signed in, to say things in.
-    pub fn listens(cx: &App) -> bool {
-        let house = cx.global::<Self>();
-        house.window.is_some() && matches!(house.stay, Stay::In(_))
-    }
-
     /// Quits, and opens Swell again.
     pub fn restart(cx: &mut App) {
-        AGAIN.store(true, Ordering::SeqCst);
+        Self::ask(Ask::Quit { again: true }, cx);
         Self::quit_soon(cx);
     }
 
@@ -336,6 +299,7 @@ impl House {
         if let Some(window) = window {
             let _ = window.update(cx, |_, window, cx| Self::measure(window, cx));
         }
+        Self::ask(Ask::Quit { again: false }, cx);
         cx.quit();
     }
 
@@ -359,7 +323,6 @@ impl House {
             s.window_width = size.width.as_f32().round() as i32;
             s.window_height = size.height.as_f32().round() as i32;
         });
-        glue::poke();
     }
 
     /// Brings the window to the front, or opens one.
@@ -375,16 +338,21 @@ impl House {
         if cx.update_global(|house: &mut Self, _| std::mem::replace(&mut house.opening, true)) {
             return;
         }
-        let window = Self::open_window(cx);
+        let cover = Self::cover(cx);
         cx.spawn(async move |cx| {
+            let cover = cover.await;
+            let window = cx.update(|cx| {
+                cx.update_global(|house: &mut Self, _| house.dressed = cover);
+                Self::open_window(cx)
+            });
             let opened = window.await;
             cx.update(|cx| {
                 cx.update_global(|house: &mut Self, _| house.opening = false);
                 match opened {
                     Ok(_) => {
                         cx.activate(true);
+                        Self::ask(Ask::Open, cx);
                         Self::follow(Vec::new(), cx);
-                        Updates::announce(cx);
                     }
                     Err(err) => {
                         eprintln!("Swell could not open its window: {err:#}");
@@ -395,6 +363,32 @@ impl House {
             });
         })
         .detach();
+    }
+
+    /// The cover of the song that plays, unless it takes too long.
+    fn cover(cx: &App) -> Task<Option<(SharedString, Scene)>> {
+        let house = cx.global::<Self>();
+        let song = match &house.stay {
+            Stay::In(swell) => swell.playback.current().map(Song::new),
+            _ => None,
+        };
+        let Some((song, picture)) = song.and_then(|song| Some((song.clone(), song.picture()?)))
+        else {
+            return Task::ready(None);
+        };
+        let size = covers::sun(house.settings.get().window_height as f32);
+        let bytes = runtime::spawn(async move {
+            Ok(tokio::time::timeout(COVER_WAIT, covers::picture(&picture, size)).await??)
+        });
+        cx.background_spawn(async move {
+            let scene = Scene::of(&bytes.await.ok()?)?;
+            Some((song.cover.clone(), scene))
+        })
+    }
+
+    /// The cover got ready for the window that is opening.
+    pub fn dressed(cx: &mut App) -> Option<(SharedString, Scene)> {
+        cx.update_global(|house: &mut Self, _| house.dressed.take())
     }
 
     fn open_window(cx: &mut App) -> Task<Result<WindowHandle<Marea>>> {

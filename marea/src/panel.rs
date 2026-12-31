@@ -291,7 +291,6 @@ impl Panel {
 
     fn set(&mut self, change: impl FnOnce(&mut Settings)) {
         self.settings.update(change);
-        crate::glue::poke();
     }
 
     fn go(topic: Topic) -> Act {

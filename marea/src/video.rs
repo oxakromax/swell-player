@@ -34,6 +34,7 @@ pub struct Film {
 
 impl Film {
     pub fn open(path: &Path) -> Result<Self> {
+        gst::init()?;
         let line = "uridecodebin3 name=source ! videoconvertscale ! appsink name=sink";
         let pipeline = gst::parse::launch(line)?
             .downcast::<gst::Pipeline>()

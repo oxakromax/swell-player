@@ -2,6 +2,7 @@
 //! on it (keeping the keyring in sync, syncing favourites, resolving
 //! streams).
 
+use std::future::Future;
 use std::ops::Deref;
 use std::sync::Arc;
 use std::time::Duration;
@@ -88,6 +89,41 @@ impl Api {
             client,
             cache: tokio::sync::OnceCell::new(),
         })
+    }
+
+    /// A client for a session that another process keeps: `renew` asks it
+    /// for newer tokens.
+    #[allow(dead_code)] // Only Marea has its window in a process of its own.
+    pub fn borrow<F, Fut>(stored: StoredSession, http: reqwest::Client, renew: F) -> Arc<Self>
+    where
+        F: Fn(String) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = Result<Authz>> + Send + 'static,
+    {
+        Arc::new(Self {
+            client: Client::borrowing(http, stored.flow, stored.authz, renew),
+            cache: tokio::sync::OnceCell::new(),
+        })
+    }
+
+    /// The session as it is kept.
+    #[allow(dead_code)] // The same.
+    pub fn stored(&self) -> StoredSession {
+        StoredSession {
+            flow: self.flow,
+            authz: (*self.authz()).clone(),
+        }
+    }
+
+    /// Before another process signs out: nothing this one still has under
+    /// way can write about the user any more.
+    #[allow(dead_code)] // The same.
+    pub async fn let_go(&self) {
+        let _refresh = self.client.begin_sign_out().await;
+        if let Some(Some(cache)) = self.cache.get()
+            && let Err(err) = cache.forget_user(self.user_id()).await
+        {
+            log::warn!("could not clear the library cache: {err:#}");
+        }
     }
 
     /// The library cache, opened on first use (`None` if it cannot be).

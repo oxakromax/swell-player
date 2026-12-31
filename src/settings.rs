@@ -145,8 +145,50 @@ pub fn saved_language() -> String {
         .unwrap_or_else(|| Settings::default().language)
 }
 
+impl Settings {
+    /// What has to change here to become `other`.
+    #[allow(dead_code)] // Only Marea has its window in a process of its own.
+    pub fn changes(&self, other: &Self) -> Changes {
+        let (Ok(old), Ok(new)) = (serde_json::to_value(self), serde_json::to_value(other)) else {
+            return Changes::new();
+        };
+        let (serde_json::Value::Object(old), serde_json::Value::Object(mut new)) = (old, new)
+        else {
+            return Changes::new();
+        };
+        new.retain(|key, value| old.get(key) != Some(value));
+        new
+    }
+
+    /// Makes those changes; the ones that do not fit are left out.
+    #[allow(dead_code)] // The same.
+    pub fn change(&mut self, changes: Changes) {
+        let Ok(serde_json::Value::Object(mut all)) = serde_json::to_value(&*self) else {
+            return;
+        };
+        all.extend(changes);
+        match serde_json::from_value(serde_json::Value::Object(all)) {
+            Ok(changed) => *self = changed,
+            Err(err) => log::warn!("those settings do not fit: {err}"),
+        }
+    }
+}
+
+/// Some settings, by name.
+pub type Changes = serde_json::Map<String, serde_json::Value>;
+
 impl Store {
     pub fn load() -> Rc<Self> {
+        Self::read(std::env::var_os("SWELL_SCREENSHOT").is_none())
+    }
+
+    /// The same settings, for a process that leaves writing them to another.
+    #[allow(dead_code)] // The same.
+    pub fn load_only() -> Rc<Self> {
+        Self::read(false)
+    }
+
+    fn read(persist: bool) -> Rc<Self> {
         let current = std::fs::read(path())
             .ok()
             .map(|data| parse(&data))
@@ -156,7 +198,7 @@ impl Store {
             listeners: RefCell::default(),
             next_id: Cell::new(1),
             save_pending: Cell::new(false),
-            persist: std::env::var_os("SWELL_SCREENSHOT").is_none(),
+            persist,
         })
     }
 
@@ -271,6 +313,28 @@ mod tests {
         assert_eq!(settings.repeat, Repeat::Off);
         assert_eq!(settings.volume, 0.3);
         assert_eq!(parse(b"garbage"), Settings::default());
+    }
+
+    #[test]
+    fn only_what_changed_travels() {
+        let old = Settings::default();
+        let mut new = Settings {
+            volume: 0.4,
+            output_device: Some("Headphones".to_owned()),
+            ..old.clone()
+        };
+        let changes = old.changes(&new);
+        assert_eq!(changes.len(), 2);
+        // What changed on the other side meanwhile stays.
+        let mut there = Settings {
+            shuffle: true,
+            ..old
+        };
+        there.change(changes);
+        new.shuffle = true;
+        assert_eq!(there, new);
+        there.change(Changes::from_iter([("volume".to_owned(), "loud".into())]));
+        assert_eq!(there, new);
     }
 
     #[test]

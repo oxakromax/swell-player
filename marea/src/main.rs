@@ -73,6 +73,7 @@ mod field;
 mod frame;
 mod glue;
 mod house;
+mod link;
 mod lists;
 mod menu;
 mod order;
@@ -80,8 +81,10 @@ mod palette;
 mod panel;
 mod player;
 mod playlists;
+mod remote;
 mod scene;
 mod sea;
+mod service;
 mod side;
 mod song;
 mod songs;
@@ -91,12 +94,12 @@ mod views;
 mod water;
 mod wave;
 
-use anyhow::{Context, Result};
+use anyhow::Result;
 use app::{Mode, Start};
 use gio::prelude::*;
 use gpui::{App, QuitMode};
 use house::House;
-use std::borrow::Cow;
+use std::{borrow::Cow, process::ExitCode};
 
 const HELP: &str = "\
 Usage: swell-player [LINK...]
@@ -107,7 +110,7 @@ that is already there, if there is one.
   -h, --help       Show this help
   -V, --version    Show the version";
 
-fn main() -> Result<()> {
+fn main() -> Result<ExitCode> {
     // First: before anything reads the environment or starts a thread.
     #[cfg(any(windows, target_os = "macos"))]
     bundle::setup();
@@ -115,11 +118,11 @@ fn main() -> Result<()> {
     let asks = |long: &str, short: &str| words.iter().any(|word| word == long || word == short);
     if asks("--help", "-h") {
         println!("{HELP}");
-        return Ok(());
+        return Ok(ExitCode::SUCCESS);
     }
     if asks("--version", "-V") {
         println!("Swell {}", update::CURRENT);
-        return Ok(());
+        return Ok(ExitCode::SUCCESS);
     }
     #[cfg(windows)]
     launch::set_app_user_model_id();
@@ -130,7 +133,10 @@ fn main() -> Result<()> {
     #[cfg(windows)]
     launch::hold_running_mutex();
     i18n::init(&settings::saved_language());
-    gst::init().context("could not start GStreamer")?;
+    if asks(link::WINDOW, link::WINDOW) {
+        window_alone();
+        return Ok(ExitCode::SUCCESS);
+    }
 
     // One session, one queue and one set of media keys are for one Swell at a time: a second one
     // hands its links to the first.
@@ -154,9 +160,50 @@ fn main() -> Result<()> {
         if let Some(bus) = app.dbus_connection() {
             bus.flush_sync(gio::Cancellable::NONE)?;
         }
-        return Ok(());
+        return Ok(ExitCode::SUCCESS);
     }
+    let links = service::links(&files);
+    let well = if together() {
+        let (service, link) = service::join(app, links)?;
+        window(link, Some(service));
+        true
+    } else {
+        service::run(app, links)?
+    };
+    // On macOS nothing runs after the application ends: see `House::open`.
+    service::depart();
+    Ok(if well {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    })
+}
 
+/// Whether the window lives in the process of the player. On macOS the Dock's icon, the links
+/// and the menu bar all belong to one application, which is the one with the window.
+fn together() -> bool {
+    cfg!(target_os = "macos") || std::env::var_os("SWELL_TOGETHER").is_some()
+}
+
+/// The process of a window, for the player that started it.
+fn window_alone() {
+    #[cfg(target_os = "linux")]
+    let _ = std::fs::write("/proc/self/comm", "swell-window");
+    // The player hears of these too, and says when to quit.
+    #[cfg(unix)]
+    for signal in launch::QUIT_SIGNALS {
+        glib_unix::unix_signal_add_local(signal, || gtk::glib::ControlFlow::Continue);
+    }
+    let (link, writing) = link::inherited();
+    let asks = link.asks.clone();
+    window(link, None);
+    // Everything it said, such as how large it was, has to arrive.
+    let _ = asks.send(link::Ask::Bye);
+    let _ = writing.join();
+}
+
+/// Runs the window until it is closed, or until Swell quits if the player is here too.
+fn window(link: link::Link, service: Option<std::rc::Rc<service::Service>>) {
     let var = |name: &str| std::env::var(format!("MAREA_{name}")).ok();
     let number = |name: &str| var(name).and_then(|v| v.parse::<f32>().ok());
     let start = Start {
@@ -177,13 +224,8 @@ fn main() -> Result<()> {
     gpui.run(move |cx| {
         glue::start(cx);
         add_fonts(cx);
-        House::open(app, start, across, handed, cx);
-        House::follow(house::links(&files), cx);
+        House::open(link, service, start, across, handed, cx);
     });
-    // Not on macOS, where nothing runs after the application ends: see `House::depart`.
-    #[cfg(not(target_os = "macos"))]
-    house::depart();
-    Ok(())
 }
 
 static DISPLAY_FONT: &[u8] = include_bytes!("../assets/fonts/DelaGothicOne-Regular.ttf");

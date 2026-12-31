@@ -10,13 +10,13 @@ use super::{Known, Line, Panel, Store, Topic, Trail, act, button, cache_dir, che
 use crate::{
     house::House,
     i18n::{self, tr},
+    link::Ask,
     playback::{self, MAX_CROSSFADE_SECS},
     player::Offer,
     runtime,
     session::LoginFlow,
     settings::{Normalization, QualityPreference, Settings},
-    update,
-    updates::{self, Updates},
+    update, updates,
 };
 
 impl Store {
@@ -110,6 +110,9 @@ fn normalization_name(how: Normalization) -> &'static str {
 /// The names of the outputs that GStreamer can see.
 pub(super) fn audio_sinks() -> Vec<String> {
     use gst::prelude::*;
+    if gst::init().is_err() {
+        return Vec::new();
+    }
     let monitor = gst::DeviceMonitor::new();
     monitor.add_filter(Some("Audio/Sink"), None);
     if monitor.start().is_err() {
@@ -257,22 +260,22 @@ impl Panel {
                 title: tr("Check for Updates").into(),
                 more: updates::policy().into(),
                 trail: Trail::Switch(on),
-                act: act(move |_, _, cx| {
-                    Updates::allow(!on, cx);
+                act: act(move |this, _, cx| {
+                    this.settings.update(|s| s.check_updates = !on);
                     cx.notify();
                 }),
             });
         }
         if update::enabled() && now.check_updates {
-            let status = &cx.global::<House>().updates.status;
-            let offer = Updates::offer(cx).map_or(tr("Check Now"), |offer| offer.name());
+            let status = &cx.global::<House>().updates;
+            let offer = status.offer().map_or(tr("Check Now"), |offer| offer.name());
             lines.push(Line::Do {
                 title: status.describe().into(),
                 more: "".into(),
                 trail: Trail::Value(if status.is_busy() { "" } else { offer }.into()),
-                act: act(|_, _, cx| match Updates::offer(cx) {
+                act: act(|_, _, cx| match cx.global::<House>().updates.offer() {
                     Some(offer) => offer.take(cx),
-                    None => Updates::check(true, cx),
+                    None => House::ask(Ask::CheckUpdates, cx),
                 }),
             });
         }
@@ -429,6 +432,7 @@ impl Panel {
         };
         self.back(window, cx);
         let api = swell.api.clone();
+        let desk = cx.global::<House>().desk.clone();
         let emptied = runtime::spawn(async move {
             match store {
                 Store::Covers => {
@@ -442,7 +446,7 @@ impl Panel {
                     Some(cache) => cache.prune(Duration::ZERO).await,
                     None => Ok(()),
                 },
-                Store::Audio => playback::clear_audio_cache().await,
+                Store::Audio => desk.clear_audio().await,
             }
         });
         cx.spawn(async move |this, cx| {
