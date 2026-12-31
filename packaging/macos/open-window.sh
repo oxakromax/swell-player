@@ -28,6 +28,8 @@ if [[ $program == *.app/Contents/MacOS/* ]]; then
     fi
 fi
 screencapture -x "$picture" || echo "::warning::no picture of the screen"
+# TEMPORARY: the picture, in the log
+sips -Z 900 -s format jpeg -s formatOptions 45 "$picture" --out /tmp/p.jpg >/dev/null && { echo PICTURE; base64 -i /tmp/p.jpg; echo END; }
 if ! kill -0 "$swell" 2>/dev/null; then
     cat "$log"
     echo "::error::Swell ended by itself" >&2
