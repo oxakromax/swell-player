@@ -210,7 +210,7 @@
 
   <screenshots>
     <screenshot type="default">
-      <image>https://raw.githubusercontent.com/oxakromax/swell-player/v2.0.0/docs/screenshots/now-playing.png</image>
+      <image>https://raw.githubusercontent.com/oxakromax/swell-player/v2.0.1/docs/screenshots/now-playing.png</image>
       <caption>What is playing: the cover sets like a sun over the sea</caption>
       <caption xml:lang="de">Die Wiedergabe: Das Cover geht wie eine Sonne über dem Meer unter</caption>
       <caption xml:lang="es">Lo que suena: la portada se pone como un sol sobre el mar</caption>
@@ -224,7 +224,7 @@
       <caption xml:lang="zh_TW">正在播放：封面像太陽一樣沉入大海</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/oxakromax/swell-player/v2.0.0/docs/screenshots/album.png</image>
+      <image>https://raw.githubusercontent.com/oxakromax/swell-player/v2.0.1/docs/screenshots/album.png</image>
       <caption>An album page</caption>
       <caption xml:lang="de">Eine Albumseite</caption>
       <caption xml:lang="es">La página de un álbum</caption>
@@ -238,7 +238,7 @@
       <caption xml:lang="zh_TW">專輯頁面</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/oxakromax/swell-player/v2.0.0/docs/screenshots/home.png</image>
+      <image>https://raw.githubusercontent.com/oxakromax/swell-player/v2.0.1/docs/screenshots/home.png</image>
       <caption>Home, your personalised TIDAL feed</caption>
       <caption xml:lang="de">Startseite, Ihr personalisierter TIDAL-Feed</caption>
       <caption xml:lang="es">Inicio, tu portada personalizada de TIDAL</caption>
@@ -252,7 +252,7 @@
       <caption xml:lang="zh_TW">首頁，你的個人化 TIDAL 動態</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/oxakromax/swell-player/v2.0.0/docs/screenshots/lyrics.png</image>
+      <image>https://raw.githubusercontent.com/oxakromax/swell-player/v2.0.1/docs/screenshots/lyrics.png</image>
       <caption>Synced lyrics</caption>
       <caption xml:lang="de">Synchronisierte Songtexte</caption>
       <caption xml:lang="es">Letras sincronizadas</caption>
@@ -266,7 +266,7 @@
       <caption xml:lang="zh_TW">同步歌詞</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/oxakromax/swell-player/v2.0.0/docs/screenshots/queue.png</image>
+      <image>https://raw.githubusercontent.com/oxakromax/swell-player/v2.0.1/docs/screenshots/queue.png</image>
       <caption>The queue, beside an album</caption>
       <caption xml:lang="de">Die Warteschlange neben einem Album</caption>
       <caption xml:lang="es">La cola, junto a un álbum</caption>
@@ -280,7 +280,7 @@
       <caption xml:lang="zh_TW">專輯旁的佇列</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/oxakromax/swell-player/v2.0.0/docs/screenshots/narrow.png</image>
+      <image>https://raw.githubusercontent.com/oxakromax/swell-player/v2.0.1/docs/screenshots/narrow.png</image>
       <caption>The narrow layout, for small windows and phones</caption>
       <caption xml:lang="de">Das schmale Layout für kleine Fenster und Smartphones</caption>
       <caption xml:lang="es">El diseño estrecho, para ventanas pequeñas y teléfonos</caption>
@@ -380,6 +380,46 @@
   </keywords>
 
   <releases>
+    <release version="2.0.1" date="2026-12-31" type="stable">
+      <url type="details">https://github.com/oxakromax/swell-player/releases/tag/v2.0.1</url>
+      <description>
+        <p>Updates on Windows no longer leave the old version in place, and covers arrive.</p>
+        <p xml:lang="de">Updates unter Windows lassen nicht mehr die alte Version zurück, und die Cover kommen an.</p>
+        <p xml:lang="es">Las actualizaciones en Windows ya no dejan la versión anterior, y las portadas llegan.</p>
+        <p xml:lang="fr">Les mises à jour sous Windows ne laissent plus l’ancienne version en place, et les pochettes arrivent.</p>
+        <p xml:lang="it">Gli aggiornamenti su Windows non lasciano più la versione precedente e le copertine arrivano.</p>
+        <p xml:lang="ja">Windows でアップデート後に古いバージョンのまま残ることがなくなり、ジャケットも届くようになりました。</p>
+        <p xml:lang="ko">Windows에서 업데이트 후 이전 버전이 그대로 남지 않으며, 커버가 제대로 표시됩니다.</p>
+        <p xml:lang="pt_BR">As atualizações no Windows não deixam mais a versão antiga, e as capas chegam.</p>
+        <p xml:lang="ru">Обновления в Windows больше не оставляют старую версию, а обложки загружаются.</p>
+        <p xml:lang="zh_CN">Windows 上的更新不再停留在旧版本，封面也能正常加载。</p>
+        <p xml:lang="zh_TW">Windows 上的更新不再停留在舊版本，封面也能正常載入。</p>
+        <ul>
+          <li>Windows: an update no longer gives up while waiting for a helper program that it kept open itself</li>
+          <li xml:lang="de">Windows: Ein Update bricht nicht mehr ab, weil es auf ein Hilfsprogramm wartet, das es selbst offen hielt</li>
+          <li xml:lang="es">Windows: una actualización ya no se rinde esperando a un programa auxiliar que ella misma mantenía abierto</li>
+          <li xml:lang="fr">Windows : une mise à jour n’abandonne plus en attendant un programme auxiliaire qu’elle gardait elle-même ouvert</li>
+          <li xml:lang="it">Windows: un aggiornamento non si arrende più aspettando un programma ausiliario che teneva aperto lui stesso</li>
+          <li xml:lang="ja">Windows：アップデートが、自分で開いたままにしていた補助プログラムの終了を待って中止されることがなくなりました</li>
+          <li xml:lang="ko">Windows: 업데이트가 스스로 열어 둔 보조 프로그램을 기다리다 중단되지 않습니다</li>
+          <li xml:lang="pt_BR">Windows: uma atualização não desiste mais esperando um programa auxiliar que ela mesma mantinha aberto</li>
+          <li xml:lang="ru">Windows: обновление больше не прерывается в ожидании вспомогательной программы, которую само же удерживало открытой</li>
+          <li xml:lang="zh_CN">Windows：更新不再因等待由其自身保持打开的辅助程序而中止</li>
+          <li xml:lang="zh_TW">Windows：更新不再因等待由其自身保持開啟的輔助程式而中止</li>
+          <li>Covers no longer take very long or stay blank when one of TIDAL’s addresses does not answer</li>
+          <li xml:lang="de">Cover brauchen nicht mehr sehr lange und bleiben nicht mehr leer, wenn eine der Adressen von TIDAL nicht antwortet</li>
+          <li xml:lang="es">Las portadas ya no tardan muchísimo ni se quedan en blanco cuando una de las direcciones de TIDAL no responde</li>
+          <li xml:lang="fr">Les pochettes ne mettent plus très longtemps à arriver et ne restent plus vides quand une des adresses de TIDAL ne répond pas</li>
+          <li xml:lang="it">Le copertine non impiegano più molto tempo né restano vuote quando uno degli indirizzi di TIDAL non risponde</li>
+          <li xml:lang="ja">TIDAL のアドレスの一つが応答しないときに、ジャケットの表示に非常に時間がかかったり空白のままになったりしなくなりました</li>
+          <li xml:lang="ko">TIDAL 주소 중 하나가 응답하지 않아도 커버가 매우 늦게 뜨거나 빈 채로 남지 않습니다</li>
+          <li xml:lang="pt_BR">As capas não demoram mais muito nem ficam em branco quando um dos endereços do TIDAL não responde</li>
+          <li xml:lang="ru">Обложки больше не загружаются очень долго и не остаются пустыми, если один из адресов TIDAL не отвечает</li>
+          <li xml:lang="zh_CN">当 TIDAL 的某个地址没有响应时，封面不再加载很久或一直空白</li>
+          <li xml:lang="zh_TW">當 TIDAL 的某個位址沒有回應時，封面不再載入很久或一直空白</li>
+        </ul>
+      </description>
+    </release>
     <release version="2.0.0" date="2026-12-31" type="stable">
       <url type="details">https://github.com/oxakromax/swell-player/releases/tag/v2.0.0</url>
       <description>

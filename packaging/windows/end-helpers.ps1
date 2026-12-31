@@ -40,6 +40,9 @@ foreach ($process in @(Get-CimInstance Win32_Process)) {
     } elseif ($name -eq 'gdbus.exe') {
         # The bus listens on localhost (nonce-tcp). Any other program of the
         # session may have connected to it: ending it would end them too.
+        # Swell up to 2.0.0 let this very installer inherit its connection,
+        # which Windows still lists under the Swell that quit: one whose
+        # process is gone (or is that Swell) is nobody's.
         $ports = @(Get-NetTCPConnection -OwningProcess $id -State Listen -ErrorAction SilentlyContinue |
             ForEach-Object { $_.LocalPort })
         if ($ports.Count -eq 0) {
@@ -49,7 +52,9 @@ foreach ($process in @(Get-CimInstance Win32_Process)) {
         $clients = @(Get-NetTCPConnection -State Established -ErrorAction SilentlyContinue |
             Where-Object {
                 $ports -contains $_.RemotePort -and $_.OwningProcess -ne $id -and
-                @('127.0.0.1', '::1') -contains $_.RemoteAddress
+                @('127.0.0.1', '::1') -contains $_.RemoteAddress -and
+                $_.OwningProcess -ne $SwellPid -and
+                (Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue)
             })
         if ($clients.Count -gt 0) {
             $names = @($clients | ForEach-Object {

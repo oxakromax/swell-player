@@ -359,15 +359,9 @@ fn run(update: &Staged, restart: bool) -> Result<()> {
 /// its progress, waits for this process (`/swellpid`) and never reboots,
 /// and starts Swell again only for a restart (`/relaunch=1`, see
 /// swell.iss); Inno Setup's own restarting of the applications it closed
-/// would also start it after a plain quit. Not a child of this process's
-/// console or Ctrl+C group, so it outlives it.
+/// would also start it after a plain quit.
 #[cfg(windows)]
 fn run_installer(setup: &Path, restart: bool) -> Result<()> {
-    use std::os::windows::process::CommandExt;
-    use std::process::Stdio;
-    const DETACHED_PROCESS: u32 = 0x0000_0008;
-    const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
-
     let mut log = std::ffi::OsString::from("/LOG=");
     log.push(dir().join("install.log"));
     let mut command = std::process::Command::new(setup);
@@ -385,13 +379,127 @@ fn run_installer(setup: &Path, restart: bool) -> Result<()> {
             "/relaunch=0"
         })
         .arg(format!("/swellpid={}", std::process::id()))
-        .arg(log)
-        .creation_flags(DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null());
+        .arg(log);
     crate::i18n::restore_environment(&mut command);
-    command.spawn()?;
+    spawn_alone(&command)?;
+    Ok(())
+}
+
+/// Starts `command` with none of this process's handles, outside its console
+/// and its Ctrl+C group. `Command::spawn` passes on every inheritable handle,
+/// and GLib's connection to the session bus is one: the installer would keep
+/// it open while it waits for that bus (`gdbus.exe`) to end, which only
+/// happens once nobody is connected.
+#[cfg(windows)]
+fn spawn_alone(command: &std::process::Command) -> std::io::Result<()> {
+    use std::collections::BTreeMap;
+    use std::ffi::{OsStr, OsString, c_void};
+    use std::os::windows::ffi::OsStrExt;
+    use std::ptr::{null, null_mut};
+
+    const DETACHED_PROCESS: u32 = 0x0000_0008;
+    const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
+    const CREATE_UNICODE_ENVIRONMENT: u32 = 0x0000_0400;
+
+    /// STARTUPINFOW, of which only the size is given.
+    #[repr(C)]
+    struct Startup {
+        size: u32,
+        texts: [*mut u16; 3],
+        numbers: [u32; 8],
+        show: u16,
+        reserved: u16,
+        more: *mut u8,
+        streams: [*mut c_void; 3],
+    }
+    #[repr(C)]
+    struct Started {
+        process: *mut c_void,
+        thread: *mut c_void,
+        ids: [u32; 2],
+    }
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn CreateProcessW(
+            program: *const u16,
+            line: *mut u16,
+            process_attributes: *const c_void,
+            thread_attributes: *const c_void,
+            inherit: i32,
+            flags: u32,
+            environment: *const c_void,
+            directory: *const u16,
+            startup: *const Startup,
+            started: *mut Started,
+        ) -> i32;
+        fn CloseHandle(handle: *mut c_void) -> i32;
+    }
+
+    let program: Vec<u16> = command.get_program().encode_wide().chain([0]).collect();
+    let mut line = Vec::new();
+    for word in std::iter::once(command.get_program()).chain(command.get_args()) {
+        // Paths have no quotes, and none of these words ends in a backslash.
+        line.push(u16::from(b'"'));
+        line.extend(word.encode_wide());
+        line.extend("\" ".encode_utf16());
+    }
+    line.push(0);
+
+    // Windows wants the names sorted, whatever their case.
+    let key = |name: &OsStr| name.to_ascii_uppercase();
+    let mut variables: BTreeMap<OsString, (OsString, OsString)> = std::env::vars_os()
+        .map(|(name, value)| (key(&name), (name, value)))
+        .collect();
+    for (name, value) in command.get_envs() {
+        match value {
+            Some(value) => variables.insert(key(name), (name.into(), value.into())),
+            None => variables.remove(&key(name)),
+        };
+    }
+    let mut environment = Vec::new();
+    for (name, value) in variables.values() {
+        environment.extend(name.encode_wide());
+        environment.push(u16::from(b'='));
+        environment.extend(value.encode_wide());
+        environment.push(0);
+    }
+    environment.push(0);
+
+    let startup = Startup {
+        size: size_of::<Startup>() as u32,
+        texts: [null_mut(); 3],
+        numbers: [0; 8],
+        show: 0,
+        reserved: 0,
+        more: null_mut(),
+        streams: [null_mut(); 3],
+    };
+    let mut started = Started {
+        process: null_mut(),
+        thread: null_mut(),
+        ids: [0; 2],
+    };
+    // Safety: the texts end in NUL (the environment in two) and, like the
+    // structures, outlive the call; the two handles are closed once.
+    unsafe {
+        if CreateProcessW(
+            program.as_ptr(),
+            line.as_mut_ptr(),
+            null(),
+            null(),
+            0,
+            DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP | CREATE_UNICODE_ENVIRONMENT,
+            environment.as_ptr().cast(),
+            null(),
+            &startup,
+            &mut started,
+        ) == 0
+        {
+            return Err(std::io::Error::last_os_error());
+        }
+        CloseHandle(started.thread);
+        CloseHandle(started.process);
+    }
     Ok(())
 }
 

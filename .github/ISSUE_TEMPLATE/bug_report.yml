@@ -39,7 +39,7 @@ body:
     attributes:
       label: Swell version
       description: Shown in the About dialog (main menu → About Swell).
-      placeholder: "2.0.0"
+      placeholder: "2.0.1"
     validations:
       required: true
 
