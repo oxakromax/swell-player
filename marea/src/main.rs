@@ -1,16 +1,26 @@
-//! Marea: Swell with its cover as a sun that sets as the song goes by.
+//! Swell: a native TIDAL client, with the cover as a sun that sets as the song goes by.
+//! SPDX-License-Identifier: GPL-3.0-or-later
 //!
-//! Everything below the interface is Swell's own code, the very files of the app: the session,
-//! TIDAL, the cache, the library and the playback engine. `toolkit` stands in for the few things
-//! they ask of GTK.
+//! This is its interface, Marea. Everything below it is in ../src: the session, TIDAL, the cache,
+//! the library and the playback engine. The GTK interface in ../gtk uses the same files, and
+//! `toolkit` stands in here for the few things they ask of GTK.
+
+// No console window behind the app in Windows release builds.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 // The stand-in for GTK also answers for libadwaita.
 extern crate gtk as adw;
+#[cfg(windows)]
+extern crate gtk as gdk_win32;
 use gtk::gio;
 
 #[path = "../../src/api.rs"]
 #[allow(dead_code)]
 mod api;
+#[cfg(any(windows, target_os = "macos"))]
+#[path = "../../src/bundle.rs"]
+#[allow(dead_code)]
+mod bundle;
 #[path = "../../src/cache.rs"]
 #[allow(dead_code)]
 mod cache;
@@ -20,6 +30,8 @@ mod config;
 #[path = "../../src/i18n.rs"]
 #[allow(dead_code)]
 mod i18n;
+#[path = "../../src/launch.rs"]
+mod launch;
 #[path = "../../src/library.rs"]
 #[allow(dead_code)]
 mod library;
@@ -50,6 +62,9 @@ mod settings;
 #[path = "../../src/tidal/mod.rs"]
 #[allow(dead_code)]
 mod tidal;
+#[path = "../../src/update/mod.rs"]
+#[allow(dead_code)]
+mod update;
 
 mod app;
 mod covers;
@@ -69,6 +84,7 @@ mod sea;
 mod side;
 mod song;
 mod songs;
+mod updates;
 mod video;
 mod views;
 mod water;
@@ -81,25 +97,62 @@ use gpui::{App, QuitMode};
 use house::House;
 use std::borrow::Cow;
 
+const HELP: &str = "\
+Usage: swell-player [LINK...]
+
+Plays TIDAL. The links (tidal://… or https://tidal.com/…) open in the window
+that is already there, if there is one.
+
+  -h, --help       Show this help
+  -V, --version    Show the version";
+
 fn main() -> Result<()> {
-    // As Swell does, while no other thread exists: see its own `main`.
+    // First: before anything reads the environment or starts a thread.
+    #[cfg(any(windows, target_os = "macos"))]
+    bundle::setup();
+    let words: Vec<_> = std::env::args_os().skip(1).collect();
+    let asks = |long: &str, short: &str| words.iter().any(|word| word == long || word == short);
+    if asks("--help", "-h") {
+        println!("{HELP}");
+        return Ok(());
+    }
+    if asks("--version", "-V") {
+        println!("Swell {}", update::CURRENT);
+        return Ok(());
+    }
+    #[cfg(windows)]
+    launch::set_app_user_model_id();
+    // While no other thread exists: see mem.rs.
     mem::configure();
     playback::exempt_loopback_from_proxies();
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("warn")).init();
+    #[cfg(windows)]
+    launch::hold_running_mutex();
     i18n::init(&settings::saved_language());
     gst::init().context("could not start GStreamer")?;
 
-    // The same name on the bus as Swell: one session, one queue and one set of media keys are
-    // for one window at a time.
-    let app = gio::Application::new(Some(config::APP_ID), gio::ApplicationFlags::empty());
-    app.register(gio::Cancellable::NONE)
-        .context("could not reach the session bus")?;
-    if app.is_remote() {
-        app.activate();
+    // One session, one queue and one set of media keys are for one Swell at a time: a second one
+    // hands its links to the first.
+    let app = gio::Application::new(Some(config::APP_ID), gio::ApplicationFlags::HANDLES_OPEN);
+    if let Err(err) = app.register(gio::Cancellable::NONE) {
+        // Without a session bus there is nobody to share with, nor media keys on Linux.
+        log::warn!("could not reach the session bus: {err}");
+    }
+    let files = words
+        .iter()
+        // Older macOS passes one of these to what is opened from the Finder.
+        .filter(|word| !word.to_string_lossy().starts_with('-'))
+        .map(gio::File::for_commandline_arg)
+        .collect::<Vec<_>>();
+    if app.is_registered() && app.is_remote() {
+        if files.is_empty() {
+            app.activate();
+        } else {
+            app.open(&files, "");
+        }
         if let Some(bus) = app.dbus_connection() {
             bus.flush_sync(gio::Cancellable::NONE)?;
         }
-        eprintln!("Swell is already open: close it to open Marea.");
         return Ok(());
     }
 
@@ -115,13 +168,20 @@ fn main() -> Result<()> {
         meter: var("METER").is_some(),
     };
     let across = number("W").zip(number("H"));
-    gpui_platform::application()
-        .with_quit_mode(QuitMode::Explicit)
-        .run(move |cx| {
-            glue::start(cx);
-            add_fonts(cx);
-            House::open(app, start, across, cx);
-        });
+    let gpui = gpui_platform::application().with_quit_mode(QuitMode::Explicit);
+    // macOS hands over the links, and the clicks on the Dock's icon, in its own way.
+    let (links, handed) = tokio::sync::mpsc::unbounded_channel();
+    gpui.on_open_urls(move |urls| drop(links.send(urls)));
+    gpui.on_reopen(House::raise);
+    gpui.run(move |cx| {
+        glue::start(cx);
+        add_fonts(cx);
+        House::open(app, start, across, handed, cx);
+        House::follow(house::links(&files), cx);
+    });
+    // Not on macOS, where nothing runs after the application ends: see `House::depart`.
+    #[cfg(not(target_os = "macos"))]
+    house::depart();
     Ok(())
 }
 

@@ -386,7 +386,7 @@ impl Panel {
             Topic::Main => self.main(),
             Topic::Sort => self.sorts(cx),
             Topic::Sleep => self.sleep(),
-            Topic::Preferences => self.preferences(),
+            Topic::Preferences => self.preferences(cx),
             Topic::Quality => self.qualities(),
             Topic::Normalization => self.normalizations(),
             Topic::Crossfade => self.crossfades(),

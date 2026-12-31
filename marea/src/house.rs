@@ -7,18 +7,30 @@ use gpui::{
     TitlebarOptions, Window, WindowBounds, WindowHandle, WindowOptions, px, size,
 };
 use gtk::{gio, prelude::*};
-use std::{rc::Rc, sync::Arc};
+use std::{
+    rc::Rc,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
 use crate::{
     api::{self, Api},
     app::{Marea, Start},
-    glue,
+    config, glue,
     i18n::tr,
-    mem,
+    launch, lists, mem,
     player::{News, Swell},
     runtime, search_data, session, settings,
+    tidal::pages::Target,
+    update,
+    updates::Updates,
 };
+
+const DRIVERS: &str = "It is drawn by the graphics card: on Linux it needs a Vulkan or OpenGL ES \
+driver (Mesa's, or that of the card's maker).";
 
 /// Whether there is a session.
 #[derive(Clone)]
@@ -40,13 +52,73 @@ pub struct House {
     across: Option<(f32, f32)>,
     window: Option<WindowHandle<Marea>>,
     opening: bool,
+    /// Links that came before there was where to open them.
+    links: Vec<Target>,
+    pub updates: Updates,
 }
 
 impl Global for House {}
 
+/// Whether Swell opens again once it has quit.
+static AGAIN: AtomicBool = AtomicBool::new(false);
+
+/// The links to TIDAL among what Swell was asked to open.
+pub fn links(files: &[gio::File]) -> Vec<Target> {
+    let uris = files.iter().map(|file| file.uri().into());
+    targets(uris)
+}
+
+fn targets(uris: impl Iterator<Item = String>) -> Vec<Target> {
+    uris.filter_map(|uri| {
+        let target = Target::from_url(&uri);
+        if target.is_none() {
+            log::warn!("not a TIDAL link: {uri}");
+        }
+        target
+    })
+    .collect()
+}
+
+/// The last thing Swell does, with everything saved: puts in place the version that was
+/// downloaded, and opens again if that was asked for.
+pub fn depart() {
+    let again = AGAIN.load(Ordering::SeqCst);
+    if !update::install::install_staged(again) && again {
+        give_name_back();
+        launch::relaunch();
+    }
+}
+
+/// The next Swell must not find this one on the bus and hand over to it.
+fn give_name_back() {
+    let Ok(bus) = gio::bus_get_sync(gio::BusType::Session, gio::Cancellable::NONE) else {
+        return;
+    };
+    let released = bus.call_sync(
+        Some("org.freedesktop.DBus"),
+        "/org/freedesktop/DBus",
+        "org.freedesktop.DBus",
+        "ReleaseName",
+        Some(&(config::APP_ID,).to_variant()),
+        None,
+        gio::DBusCallFlags::NONE,
+        1000,
+        gio::Cancellable::NONE,
+    );
+    if let Err(err) = released {
+        log::debug!("could not give the name back: {err}");
+    }
+}
+
 impl House {
     /// Opens the window at once, and the session that Swell saved as soon as it is read.
-    pub fn open(app: gio::Application, start: Start, across: Option<(f32, f32)>, cx: &mut App) {
+    pub fn open(
+        app: gio::Application,
+        start: Start,
+        across: Option<(f32, f32)>,
+        mut handed: UnboundedReceiver<Vec<String>>,
+        cx: &mut App,
+    ) {
         let settings = settings::Store::load();
         let http = api::http_client();
         api::preconnect(&http);
@@ -54,6 +126,19 @@ impl House {
         let raise = news.clone();
         gtk::on_present(move || drop(raise.send(News::Raise)));
         app.connect_activate(|_| gtk::Window.present());
+        let to = news.clone();
+        app.connect_open(move |_, files, _| {
+            let _ = to.send(News::Raise);
+            let _ = to.send(News::Links(links(files)));
+        });
+        #[cfg(unix)]
+        for signal in launch::QUIT_SIGNALS {
+            let to = news.clone();
+            glib_unix::unix_signal_add_local(signal, move || {
+                let _ = to.send(News::Quit);
+                gtk::glib::ControlFlow::Break
+            });
+        }
         cx.set_global(Self {
             app,
             settings,
@@ -64,6 +149,8 @@ impl House {
             across,
             window: None,
             opening: false,
+            links: Vec::new(),
+            updates: Updates::default(),
         });
         cx.on_window_closed(|cx, _| {
             if !cx.windows().is_empty() {
@@ -88,12 +175,24 @@ impl House {
                 swell.close();
             }
             house.settings.save_now();
+            #[cfg(target_os = "macos")]
+            depart();
             async {}
         })
         .detach();
         Self::raise(cx);
         cx.spawn(async move |cx| Self::listen(heard, cx).await)
             .detach();
+        cx.spawn(async move |cx| {
+            while let Some(urls) = handed.recv().await {
+                cx.update(|cx| {
+                    Self::raise(cx);
+                    Self::follow(targets(urls.into_iter()), cx);
+                });
+            }
+        })
+        .detach();
+        Updates::start(cx);
         cx.spawn(async move |cx| {
             let stay = match runtime::spawn(session::load()).await {
                 Ok(Some(stored)) => Ok(Api::restore(stored, http)),
@@ -120,6 +219,7 @@ impl House {
             cx.update(|cx| match news {
                 News::Quit => Self::quit(cx),
                 News::Raise => Self::raise(cx),
+                News::Links(links) => Self::follow(links, cx),
                 News::Expired => Self::leave(
                     Some(tr("Your TIDAL session has expired. Please sign in again.").into()),
                     cx,
@@ -144,6 +244,7 @@ impl House {
             house.news.clone(),
         );
         Self::settle(Stay::In(swell.clone()), cx);
+        Updates::announce(cx);
         if let Some(missing) = crate::playback::plugins::missing_message() {
             swell.say(&missing);
         }
@@ -179,6 +280,44 @@ impl House {
         .detach();
     }
 
+    /// Opens links to TIDAL, once there is a session and a window for them.
+    pub fn follow(links: Vec<Target>, cx: &mut App) {
+        let (stay, window, links) = cx.update_global(|house: &mut Self, _| {
+            house.links.extend(links);
+            let ready = matches!(house.stay, Stay::In(_)) && house.window.is_some();
+            let links = ready.then(|| std::mem::take(&mut house.links));
+            (house.stay.clone(), house.window, links)
+        });
+        let (Stay::In(swell), Some(window), Some(links)) = (stay, window, links) else {
+            return;
+        };
+        for target in links {
+            if let Target::Track(id) = target {
+                let swell = swell.clone();
+                cx.spawn(async move |_| swell.play_link(id).await).detach();
+            } else if let Some(door) = lists::door(target) {
+                let _ = window.update(cx, |marea, window, cx| marea.open(door, window, cx));
+            }
+        }
+    }
+
+    /// Tells the window, or whoever looks at it later.
+    pub fn tell(news: News, cx: &App) {
+        let _ = cx.global::<Self>().news.send(news);
+    }
+
+    /// Whether there is a window, with someone signed in, to say things in.
+    pub fn listens(cx: &App) -> bool {
+        let house = cx.global::<Self>();
+        house.window.is_some() && matches!(house.stay, Stay::In(_))
+    }
+
+    /// Quits, and opens Swell again.
+    pub fn restart(cx: &mut App) {
+        AGAIN.store(true, Ordering::SeqCst);
+        Self::quit_soon(cx);
+    }
+
     fn settle(stay: Stay, cx: &mut App) {
         let window = cx.update_global(|house: &mut Self, _| {
             house.stay = stay;
@@ -187,6 +326,7 @@ impl House {
         if let Some(window) = window {
             let _ = window.update(cx, |marea, window, cx| marea.settle(window, cx));
         }
+        Self::follow(Vec::new(), cx);
     }
 
     pub fn quit(cx: &mut App) {
@@ -239,8 +379,16 @@ impl House {
             cx.update(|cx| {
                 cx.update_global(|house: &mut Self, _| house.opening = false);
                 match opened {
-                    Ok(_) => cx.activate(true),
-                    Err(err) => log::error!("no window: {err:#}"),
+                    Ok(_) => {
+                        cx.activate(true);
+                        Self::follow(Vec::new(), cx);
+                        Updates::announce(cx);
+                    }
+                    Err(err) => {
+                        eprintln!("Swell could not open its window: {err:#}");
+                        eprintln!("{DRIVERS}");
+                        cx.quit();
+                    }
                 }
             });
         })
@@ -255,7 +403,7 @@ impl House {
             .unwrap_or((last.window_width as f32, last.window_height as f32));
         let across = size(px(across.0.max(560.0)), px(across.1.max(560.0)));
         let bounds = Bounds::centered(None, across, cx);
-        let icon = image::load_from_memory(include_bytes!("../data/swell-marea.png"));
+        let icon = image::load_from_memory(include_bytes!("../data/swell.png"));
         cx.open_window(
             WindowOptions {
                 window_bounds: Some(if last.window_maximized {
@@ -265,11 +413,11 @@ impl House {
                 }),
                 window_min_size: Some(size(px(560.0), px(560.0))),
                 titlebar: Some(TitlebarOptions {
-                    title: Some("Swell: Marea".into()),
+                    title: Some(config::APP_NAME.into()),
                     ..Default::default()
                 }),
                 // On Wayland the icon is that of the desktop entry with this name.
-                app_id: Some("swell-marea".into()),
+                app_id: Some(config::APP_ID.into()),
                 icon: icon.ok().map(|icon| Arc::new(icon.into_rgba8())),
                 ..Default::default()
             },

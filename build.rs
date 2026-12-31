@@ -1,9 +1,6 @@
-//! Compiles `data/resources.gresource.xml` (icons) into `$OUT_DIR`, so the
-//! binary carries them and runs from anywhere without being installed.
-//!
-//! For Windows (the GNU target, as built in MSYS2) it also links a resource
-//! with the version information Explorer and Task Manager show, and the
-//! window/Explorer icon from `packaging/windows/swell.ico` when that file
+//! For Windows (the GNU target, as built in MSYS2) links a resource with the
+//! version information Explorer and Task Manager show, and the window/Explorer
+//! icon from `packaging/windows/swell.ico` when that file
 //! exists (`packaging/windows/make-ico.sh` makes it; the release workflow runs
 //! it before building). The resource is compiled with binutils' `windres`
 //! (`$WINDRES`, else `<arch>-w64-mingw32-windres`, else `windres`), so no
@@ -13,21 +10,10 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn main() {
-    println!("cargo::rerun-if-changed=data/resources.gresource.xml");
-    println!("cargo::rerun-if-changed=data/icons");
-    let out_dir = std::env::var("OUT_DIR").expect("OUT_DIR is set by Cargo");
-    let status = Command::new("glib-compile-resources")
-        .arg("--sourcedir=data")
-        .arg(format!("--target={out_dir}/swell.gresource"))
-        .arg("data/resources.gresource.xml")
-        .status()
-        .expect(
-            "glib-compile-resources (part of GLib's development tools) is needed to build Swell",
-        );
-    assert!(status.success(), "glib-compile-resources failed");
-
+    println!("cargo::rerun-if-changed=build.rs");
     // The target's cfg, not the build script's own (that is the host's).
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
+        let out_dir = std::env::var("OUT_DIR").expect("OUT_DIR is set by Cargo");
         windows_resource(Path::new(&out_dir));
     }
 }

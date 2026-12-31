@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Regenerates po/swell.pot, the translation template, from the sources.
 
-Scans src/**/*.rs for the literals passed to tr("…"), trn("…", "…") and
+Scans src/**/*.rs and marea/src/**/*.rs for the literals passed to tr("…"), trn("…", "…") and
 n_("…"), with the same rules as the `every_string_is_translated` test in
 src/i18n.rs: the literal may start on the line after the parenthesis,
 identifiers that merely end in the marker (`from_str(`) are skipped, and
@@ -29,7 +29,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SOURCES = ROOT / "src"
+SOURCES = (ROOT / "src", ROOT / "marea" / "src")
 OUTPUT = ROOT / "po" / "swell.pot"
 MARKERS = ("tr(", "trn(", "n_(")
 # Helpers whose second and third arguments are a singular and a plural msgid.
@@ -205,7 +205,7 @@ def quote(text):
 
 def generate():
     entries = {}
-    for path in sorted(SOURCES.rglob("*.rs")):
+    for path in sorted(path for source in SOURCES for path in source.rglob("*.rs")):
         if path.name != "i18n.rs":
             scan(path, path.relative_to(ROOT).as_posix(), entries)
     clashes = sorted(

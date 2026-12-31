@@ -14,9 +14,6 @@ use crate::{
     tidal::{Quality, pages::strip_links},
 };
 
-/// Swell's own version, whose engine this is.
-const SWELL: &str = include_str!("../../../Cargo.toml");
-
 impl Panel {
     pub(super) fn read(&mut self, topic: Topic, api: Arc<Api>, cx: &mut Context<Self>) {
         let failed = tr("Couldn't load the credits");
@@ -209,19 +206,15 @@ fn alterations(details: &FormatDetails, volume: f64, muted: bool) -> Vec<String>
     reasons
 }
 
-fn swell_version() -> &'static str {
-    let version = |line: &'static str| line.strip_prefix("version = \"")?.strip_suffix('"');
-    SWELL.lines().find_map(version).unwrap_or_default()
-}
-
 pub(super) fn about() -> Vec<Line> {
     let words = tr("A native TIDAL client for Linux.\n\nNot affiliated with TIDAL.");
-    let mut lines = vec![Line::Big(format!("Swell {}", swell_version()).into())];
+    let mut lines = vec![Line::Big(
+        format!("Swell {}", crate::update::CURRENT).into(),
+    )];
     let parts = words.split('\n').filter(|part| !part.is_empty());
     lines.extend(parts.map(|part| Line::Words(part.to_owned().into())));
     lines.extend([
         Line::Words(tr("Swell contributors").into()),
-        Line::Pair("Marea".into(), env!("CARGO_PKG_VERSION").into()),
         Line::Pair("GStreamer".into(), gst::version_string().to_string().into()),
         super::entry(
             "github.com/oxakromax/swell-player",

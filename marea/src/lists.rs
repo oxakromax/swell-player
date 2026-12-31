@@ -874,7 +874,12 @@ pub async fn search(api: Arc<Api>, query: String) -> Result<Vec<Row>> {
 
 /// The page a pasted link leads to.
 pub fn link(query: &str) -> Option<Door> {
-    Some(match Target::from_url(query)? {
+    door(Target::from_url(query)?)
+}
+
+/// The page of something in TIDAL; a song has none.
+pub fn door(target: Target) -> Option<Door> {
+    Some(match target {
         Target::Album(id) => Door::new(List::Album(id), tr("Open Album")),
         Target::Artist(id) => Door::new(List::Artist(id), tr("Open Artist")),
         Target::Playlist(id) => Door::new(List::Playlist(id), tr("Open Playlist")),

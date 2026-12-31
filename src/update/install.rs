@@ -546,7 +546,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn macos_helper_is_valid_sh() {
-        let script = concat!(env!("CARGO_MANIFEST_DIR"), "/src/update/install-macos.sh");
+        let script = crate::config::source("src/update/install-macos.sh");
         let status = std::process::Command::new("sh")
             .arg("-n")
             .arg(script)

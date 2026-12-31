@@ -1,19 +1,20 @@
-//! Swell itself, without its GTK interface: the session, the library and the playback engine.
+//! Swell itself, without its interface: the session, the library and the playback engine.
 
-use gpui::Context;
+use gpui::{App, Context};
 use gtk::{gio, prelude::*};
-use std::{rc::Rc, sync::Arc};
+use std::{path::PathBuf, rc::Rc, sync::Arc};
 use tokio::sync::mpsc::UnboundedSender;
 
 use crate::{
     api::Api,
     glue,
+    house::House,
     i18n::tr,
     library::{Item, Library},
     lists::Door,
     model::TrackInfo,
     playback::{Event, Playback, Source},
-    settings,
+    runtime, settings,
     songs::Songs,
     tidal::{self, pages::Target},
 };
@@ -29,6 +30,10 @@ pub enum News {
     Done(String, Offer),
     /// Something outside asks for the window: the tray, a notification, another Swell.
     Raise,
+    /// The checks for newer versions have something else to say.
+    Updates,
+    /// Links to TIDAL, from outside.
+    Links(Vec<Target>),
     Quit,
     /// TIDAL no longer takes the session.
     Expired,
@@ -39,6 +44,39 @@ pub type Undo = Box<dyn FnOnce(&mut Songs, &mut Context<Songs>)>;
 pub enum Offer {
     Undo(Undo),
     Open(Door),
+    /// A page for the browser.
+    Page(String),
+    /// A file for whatever opens it.
+    File(PathBuf),
+    /// Swell again, from the start.
+    Restart,
+}
+
+impl Offer {
+    /// What its button says.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Undo(_) => tr("Undo"),
+            Self::Open(_) | Self::File(_) => tr("Open"),
+            Self::Page(_) => tr("Details"),
+            Self::Restart => tr("Restart"),
+        }
+    }
+
+    /// Does it, if it takes nothing from the window.
+    pub fn take(self, cx: &mut App) {
+        match self {
+            Self::Page(page) => cx.open_url(&page),
+            Self::File(path) => cx.open_with_system(&path),
+            Self::Restart => House::restart(cx),
+            Self::Undo(_) | Self::Open(_) => {}
+        }
+    }
+
+    /// Whether it waits to be seen: nothing says it again.
+    pub fn stays(&self) -> bool {
+        matches!(self, Self::Page(_) | Self::File(_) | Self::Restart)
+    }
 }
 
 pub struct Swell {
@@ -111,6 +149,23 @@ impl Swell {
 
     pub fn play(&self, songs: Vec<TrackInfo>, from: usize, title: String, target: Option<Target>) {
         self.ask(|p| p.play_tracks(songs, from, Source { title, target }));
+    }
+
+    /// Plays the song of a link.
+    pub async fn play_link(self: Rc<Self>, id: u64) {
+        let api = self.api.clone();
+        match runtime::spawn(async move { api.track(id).await }).await {
+            Ok(song) => {
+                let song = TrackInfo::from(song);
+                if !song.available {
+                    let words = tr("“{title}” isn't available in your region");
+                    return self.say(&words.replace("{title}", &song.title));
+                }
+                let title = song.title.clone();
+                self.play(vec![song], 0, title, Some(Target::Track(id)));
+            }
+            Err(err) => self.problem(tr("Couldn't play this track"), &err),
+        }
     }
 
     /// Plays the songs from one of them, whichever, and goes on without order.

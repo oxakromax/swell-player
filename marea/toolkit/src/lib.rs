@@ -16,6 +16,14 @@ pub mod prelude {
     pub use gio::prelude::*;
 }
 
+#[cfg_attr(target_os = "macos", path = "awake_macos.rs")]
+#[cfg_attr(target_os = "linux", path = "awake_linux.rs")]
+mod awake;
+#[cfg(windows)]
+mod surface;
+#[cfg(windows)]
+pub use surface::Win32Surface;
+
 thread_local! {
     static FOCUSED: Cell<bool> = const { Cell::new(false) };
     static PRESENT: RefCell<Option<Box<dyn Fn()>>> = const { RefCell::new(None) };
@@ -57,12 +65,19 @@ impl ApplicationInhibitFlags {
 pub trait GtkApplicationExt {
     fn active_window(&self) -> Option<Window>;
 
-    /// 0 means refused. The player also holds a logind lock, which does the work here.
-    fn inhibit(&self, _: Option<&Window>, _: ApplicationInhibitFlags, _: Option<&str>) -> u32 {
-        0
+    /// Keeps the system awake; 0 means refused. Only macOS needs it: on Linux the player holds
+    /// a logind lock or asks the portal, and on Windows it asks the system itself.
+    fn inhibit(&self, _: Option<&Window>, _: ApplicationInhibitFlags, why: Option<&str>) -> u32 {
+        awake::hold(why.unwrap_or_default())
     }
 
-    fn uninhibit(&self, _cookie: u32) {}
+    fn uninhibit(&self, cookie: u32) {
+        awake::release(cookie);
+    }
+
+    fn windows(&self) -> Vec<Window> {
+        vec![Window]
+    }
 }
 
 impl GtkApplicationExt for gio::Application {

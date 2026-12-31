@@ -62,6 +62,8 @@ const UNKNOWN_WAVE: f32 = 0.1;
 const TOAST: Duration = Duration::from_secs(4);
 /// The same when there is something to press.
 const OFFER: Duration = Duration::from_secs(8);
+/// And when it has to be seen, by someone who may be away.
+const NOTICE: Duration = Duration::from_secs(10 * 60);
 /// What albums wear changes rarely.
 const ALBUM_FRESH: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 
@@ -518,7 +520,7 @@ impl Marea {
                 self.look_ahead(window, cx);
             }
             News::Player(Event::Options | Event::Format(_)) => self.options(cx),
-            News::Player(Event::SleepTimer) => {
+            News::Player(Event::SleepTimer) | News::Updates => {
                 if let Some(panel) = &self.panel {
                     panel.update(cx, |_, cx| cx.notify());
                 }
@@ -532,7 +534,7 @@ impl Marea {
                 self.options(cx);
             }
             // The house takes care of these.
-            News::Raise | News::Quit | News::Expired => {}
+            News::Raise | News::Quit | News::Expired | News::Links(_) => {}
         }
         self.tell_side(cx);
         self.wake(window, cx);
@@ -624,7 +626,11 @@ impl Marea {
         offer: Option<Offer>,
         cx: &mut Context<Self>,
     ) {
-        let long = if offer.is_some() { OFFER } else { TOAST };
+        let long = match &offer {
+            Some(offer) if offer.stays() => NOTICE,
+            Some(_) => OFFER,
+            None => TOAST,
+        };
         let silence = cx.spawn(async move |this, cx| {
             cx.background_executor().timer(long).await;
             let _ = this.update(cx, |this, cx| {
@@ -645,6 +651,7 @@ impl Marea {
         match self.toast.take().and_then(|toast| toast.offer) {
             Some(Offer::Undo(undo)) => self.songs_view.update(cx, undo),
             Some(Offer::Open(door)) => self.open(door, window, cx),
+            Some(offer) => offer.take(cx),
             None => {}
         }
         cx.notify();
@@ -1902,10 +1909,7 @@ impl Render for Marea {
             .children(self.menu.clone())
             .children(self.panel.clone());
         if let Some(toast) = &self.toast {
-            let offer = toast.offer.as_ref().map(|offer| match offer {
-                Offer::Undo(_) => tr("Undo"),
-                Offer::Open(_) => tr("Open"),
-            });
+            let offer = toast.offer.as_ref().map(Offer::name);
             let (ink, ground) = (inks.foam.color(), inks.front.color());
             root = root.child(
                 at(0.0, base - 62.0).w_full().flex().justify_center().child(

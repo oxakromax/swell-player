@@ -30,3 +30,14 @@ pub const DEVICE_CLIENT: OAuthClient = OAuthClient {
 /// Where TIDAL's login page sends the browser after a PKCE sign-in. Nothing is
 /// served there for us: the user copies that address back into Swell.
 pub const PKCE_REDIRECT_URI: &str = "https://tidal.com/android/login/auth";
+
+/// A file or folder of the repository, for the tests that read the sources
+/// (which run for Swell and, one folder below, for its GTK interface).
+#[cfg(test)]
+pub fn source(path: &str) -> std::path::PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .ancestors()
+        .find(|dir| dir.join("po").is_dir())
+        .expect("the tests run from the repository")
+        .join(path)
+}

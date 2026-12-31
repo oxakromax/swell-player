@@ -15,6 +15,8 @@ use crate::{
     runtime,
     session::LoginFlow,
     settings::{Normalization, QualityPreference, Settings},
+    update,
+    updates::{self, Updates},
 };
 
 impl Store {
@@ -159,7 +161,7 @@ impl Panel {
         *found.unwrap_or(&names[0])
     }
 
-    pub(super) fn preferences(&self) -> Vec<Line> {
+    pub(super) fn preferences(&self, cx: &gpui::App) -> Vec<Line> {
         let now = self.settings.get();
         let switch =
             |title: &'static str, more: &'static str, on, set: fn(&mut Settings, bool)| Line::Do {
@@ -247,8 +249,34 @@ impl Panel {
                 language_name(&now.language).into(),
                 Topic::Language,
             ),
-            Line::Head(tr("Storage").into()),
         ];
+        if update::enabled() {
+            let on = now.check_updates;
+            lines.push(Line::Head(tr("Updates").into()));
+            lines.push(Line::Do {
+                title: tr("Check for Updates").into(),
+                more: updates::policy().into(),
+                trail: Trail::Switch(on),
+                act: act(move |_, _, cx| {
+                    Updates::allow(!on, cx);
+                    cx.notify();
+                }),
+            });
+        }
+        if update::enabled() && now.check_updates {
+            let status = &cx.global::<House>().updates.status;
+            let offer = Updates::offer(cx).map_or(tr("Check Now"), |offer| offer.name());
+            lines.push(Line::Do {
+                title: status.describe().into(),
+                more: "".into(),
+                trail: Trail::Value(if status.is_busy() { "" } else { offer }.into()),
+                act: act(|_, _, cx| match Updates::offer(cx) {
+                    Some(offer) => offer.take(cx),
+                    None => Updates::check(true, cx),
+                }),
+            });
+        }
+        lines.push(Line::Head(tr("Storage").into()));
         lines.extend(Store::ALL.iter().enumerate().map(|(i, store)| {
             let size = sizes.map(|sizes| gtk::glib::format_size(sizes[i]).to_string());
             let size = size.unwrap_or_else(|| tr("Calculating…").to_owned());
@@ -370,7 +398,8 @@ impl Panel {
                 if code != i18n::preference()
                     && let Some(swell) = &this.swell
                 {
-                    swell.say(tr("Restart Swell to change the language"));
+                    let words = tr("Restart Swell to change the language");
+                    swell.offer(words.to_owned(), Offer::Restart);
                 }
                 this.back(window, cx);
             });
