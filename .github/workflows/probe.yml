@@ -54,7 +54,22 @@ jobs:
           $env:MAREA_PROBE = '1'
           $env:RUST_LOG = 'info,reqwest=debug,hickory_resolver=debug,rustls_platform_verifier=debug'
           $env:RUST_BACKTRACE = '1'
-          $p = Start-Process -FilePath target/${{ matrix.profile }}/swell-player.exe -PassThru -RedirectStandardError probe.log
-          Start-Sleep -Seconds 60
-          Get-Content probe.log
-          Get-Process swell-player -ErrorAction SilentlyContinue | Stop-Process -Force
+          function Probe($name) {
+            Remove-Item -Recurse -Force "$env:LOCALAPPDATA/swell-player/covers", "$env:LOCALAPPDATA/Microsoft/Windows/INetCache/swell-player/covers" -ErrorAction SilentlyContinue
+            ipconfig /flushdns | Out-Null
+            Start-Process -FilePath target/${{ matrix.profile }}/swell-player.exe -RedirectStandardError "$name.log"
+            Start-Sleep -Seconds 60
+            Write-Output "===== $name"
+            Select-String -Path "$name.log" -Pattern 'PROBE|panicked|ERROR|WARN' | ForEach-Object Line
+            Get-Process swell-player -ErrorAction SilentlyContinue | Stop-Process -Force
+            Start-Sleep -Seconds 2
+          }
+          Get-DnsClientServerAddress | Format-Table -AutoSize
+          Probe 'as-is'
+          $adapter = Get-NetRoute -DestinationPrefix 0.0.0.0/0 | Select-Object -First 1
+          $good = (Get-DnsClientServerAddress -InterfaceIndex $adapter.InterfaceIndex -AddressFamily IPv4).ServerAddresses
+          Set-DnsClientServerAddress -InterfaceIndex $adapter.InterfaceIndex -ServerAddresses (@($good) + '10.255.255.1' + '10.255.255.2')
+          Get-DnsClientServerAddress | Format-Table -AutoSize
+          Probe 'dead-servers-last'
+          Set-DnsClientServerAddress -InterfaceIndex $adapter.InterfaceIndex -ServerAddresses (@('10.255.255.1','10.255.255.2') + $good)
+          Probe 'dead-servers-first'

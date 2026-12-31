@@ -245,36 +245,58 @@ fn add_fonts(cx: &App) {
 }
 
 fn probe(cx: &App) {
+    use std::time::Instant;
     cx.spawn(async move |cx| {
-        for url in ["https://api.tidal.com/", "https://resources.tidal.com/"] {
-            let got = runtime::spawn(async move {
-                Ok(api::http_client().get(url).send().await?.status().to_string())
-            })
-            .await;
-            eprintln!("PROBE {url} {got:?}");
-        }
+        let at = Instant::now();
         let id = "30d83a8c-1db6-439d-84b4-dbfb6f03c44c";
-        for size in [160, 640, 1280] {
-            let got = runtime::spawn(async move {
-                covers::picture(&covers::Picture::Cover(id.into()), size).await
-            })
-            .await;
-            let bytes = match got {
-                Ok(bytes) => bytes,
-                Err(err) => {
-                    eprintln!("PROBE {size} failed: {err:?}");
-                    include_bytes!("../data/swell.png").to_vec()
-                }
-            };
-            eprintln!("PROBE {size}: {} bytes", bytes.len());
-            let ready = cx
-                .background_spawn(async move {
-                    (scene::Scene::of(&bytes).is_some(), scene::thumbnail(&bytes).is_some())
+        for (name, http) in [
+            ("hickory", api::http_client()),
+            (
+                "system",
+                reqwest::Client::builder().no_hickory_dns().build().unwrap(),
+            ),
+        ] {
+            for url in ["https://api.tidal.com/", "https://resources.tidal.com/"] {
+                let (http, now) = (http.clone(), Instant::now());
+                let got =
+                    runtime::spawn(
+                        async move { Ok(http.get(url).send().await?.status().to_string()) },
+                    )
+                    .await;
+                eprintln!("PROBE {name} {url} {:?} {got:?}", now.elapsed());
+            }
+        }
+        let mut all = Vec::new();
+        for n in 0..24 {
+            all.push(cx.spawn(async move |cx| {
+                let size = [160, 320, 640, 1280][n % 4];
+                let got = runtime::spawn(async move {
+                    covers::picture(&covers::Picture::Cover(id.into()), size).await
                 })
                 .await;
-            eprintln!("PROBE {size}: scene and thumbnail {ready:?}");
+                let came = at.elapsed();
+                let bytes = match got {
+                    Ok(bytes) => bytes,
+                    Err(err) => return eprintln!("PROBE {n} {size} {came:?} failed: {err:?}"),
+                };
+                let len = bytes.len();
+                let ready = cx
+                    .background_spawn(async move {
+                        let begun = at.elapsed();
+                        let fine = scene::thumbnail(&bytes).is_some();
+                        (begun, at.elapsed(), fine)
+                    })
+                    .await;
+                eprintln!(
+                    "PROBE {n} {size} {len} bytes {came:?} {ready:?} {:?}",
+                    at.elapsed()
+                );
+            }));
         }
-        eprintln!("PROBE done");
+        for one in all {
+            one.await;
+        }
+        eprintln!("PROBE done {:?}", at.elapsed());
     })
     .detach();
 }
