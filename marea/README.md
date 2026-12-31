@@ -1,23 +1,22 @@
 # Marea
 
-A second interface for Swell, drawn with [GPUI](https://gpui.rs): the cover is
-a sun that sets as the song goes by. The GTK app stays as it is and remains
-the one that is packaged, until Marea can do everything it does.
+Swell's interface, drawn with [GPUI](https://gpui.rs): the cover is a sun that
+sets as the song goes by. This is what the `swell-player` program builds and
+what every package ships. The previous interface, in GTK, stays in the
+repository as another crate, [`gtk/`](../gtk), and is not packaged.
 
-## What it shares with Swell
+## What it is built on
 
-Everything below the interface. `src/main.rs` includes the app's own files
-(`../src/api.rs`, `playback/`, `tidal/`, `library.rs`…) by path, unmodified, so
-the session, the cache, the settings, the queue, the media keys, the tray and
-the playback engine are the same, and a fix in one is a fix in both.
+Everything below the interface is in the repository's `src/`. `marea/src/main.rs`
+includes those files (`../src/api.rs`, `playback/`, `tidal/`, `library.rs`…) by
+path, and so does the GTK interface: the session, the cache, the settings, the
+queue, the media keys, the tray and the playback engine are the same, and a fix
+in one is a fix in both.
 
 Those files name a few things of GTK: GLib, GIO and the application.
 `toolkit/` gives them the real GLib and GIO, and a stand-in for the rest.
 GPUI runs the window's thread, so `src/glue.rs` gives GLib its turn when it has
 something to do; nothing polls.
-
-It is a separate crate with its own lock file: Swell's build does not know
-about GPUI.
 
 ## The idea
 
@@ -41,17 +40,16 @@ about GPUI.
 ## Running it
 
 ```sh
-cd marea && cargo run --release
+cargo run --release
 ```
 
-On Arch it needs `libxkbcommon`, `wayland`, a Vulkan driver and the GStreamer
-plugins that Swell already uses, plus an H.264 decoder for animated covers
-(`gst-libav` or a hardware one).
+It runs on Linux (Wayland and X11), Windows and macOS. The README's
+[From source](../README.md#from-source) section lists what the build needs;
+animated covers also need an H.264 decoder in GStreamer (`gst-libav` or a
+hardware one). Without one, the still cover shows.
 
-`marea/install.sh` puts the program, its menu entry and its icon in `~/.local`.
-
-It opens the session saved by Swell, or signs in by itself. Only one of the two
-can be open at a time: they share the queue and the media keys.
+It and the GTK interface cannot be open at the same time: they share the
+session, the queue and the media keys.
 
 | Key | |
 | --- | --- |
@@ -93,10 +91,9 @@ The wheel moves the lyrics, and changes the volume over the controls.
 `MAREA_MODE` (`list`, `playing`, `lyrics`), `MAREA_METER`, `MAREA_W` and
 `MAREA_H` choose how it starts. Swell's own `SWELL_PLAY` works too.
 
-## Still only in the GTK app
+## What the GTK interface did and this one does not
 
-Small things: looking for updates (which is about the packaged app), telling your
-own playlists from the ones you follow, how long ago each recent song was played
+Small things: telling your own playlists from the ones you follow, how long ago each recent song was played
 and who provides the lyrics. In a narrow window the buttons to filter and sort a
 list have no room.
 
@@ -126,12 +123,10 @@ selection, clipboard and input methods.
 ## Tests
 
 ```sh
-cargo test -- --skip every_string_is_translated
+cargo test
 ```
 
-The tests of the shared files run here too. The one skipped reads the sources
-of the app to look for untranslated text, so it only makes sense there. Marea
-uses texts that the app already has, so it needs no translations of its own.
+The tests of the files shared through `src/` run here too.
 
 ## How it draws
 

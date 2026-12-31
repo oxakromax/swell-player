@@ -39,7 +39,7 @@ body:
     attributes:
       label: Swell version
       description: Shown in the About dialog (main menu → About Swell).
-      placeholder: "1.3.4"
+      placeholder: "2.0.0"
     validations:
       required: true
 
@@ -73,8 +73,8 @@ body:
     attributes:
       label: Debugging information
       description: |
-        About dialog → Troubleshooting → Debugging Information → copy. It
-        lists the GTK, libadwaita and GStreamer versions.
+        Main menu → About Swell lists the versions of Swell and GStreamer.
+        Your graphics card and driver help too if it is about drawing.
       render: text
 
   - type: textarea

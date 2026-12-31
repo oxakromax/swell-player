@@ -24,64 +24,57 @@
 
   <description>
     <p>
-      Swell is a fast, lightweight TIDAL client built with GTK and
-      libadwaita. It plays up to Hi-Res Lossless, bit-perfect, keeps your
-      collection, playlists and mixes one click away, and follows your
-      desktop’s light or dark style and accent colour.
+      Swell is a fast, native TIDAL client. It plays up to Hi-Res Lossless, bit-perfect, keeps your collection, playlists and mixes one click away, and colours its window with the cover of what is playing.
     </p>
     <p xml:lang="de">
-      Swell ist ein schneller, schlanker TIDAL-Client, entwickelt mit GTK und
-      libadwaita. Er spielt bis zu Hi-Res Lossless ab, bit-perfect, hält Ihre
-      Sammlung, Playlists und Mixe einen Klick entfernt und folgt dem hellen
-      oder dunklen Stil und der Akzentfarbe Ihres Desktops.
+      Swell ist ein schneller, nativer TIDAL-Client. Er spielt bis zu Hi-Res
+      Lossless ab, bit-perfect, hält Ihre Sammlung, Playlists und Mixe einen
+      Klick entfernt bereit und färbt sein Fenster mit dem Cover der laufenden
+      Wiedergabe.
     </p>
     <p xml:lang="es">
-      Swell es un cliente de TIDAL rápido y ligero, hecho con GTK y
-      libadwaita. Reproduce hasta Hi-Res Lossless sin alterar el audio, deja
-      tu colección, playlists y mixes a un clic, y sigue el estilo claro u
-      oscuro y el color de acento de tu escritorio.
+      Swell es un cliente de TIDAL rápido y nativo. Reproduce hasta Hi-Res
+      Lossless sin alterar el audio, deja tu colección, tus playlists y tus
+      mixes a un clic, y tiñe su ventana con la portada de lo que suena.
     </p>
     <p xml:lang="fr">
-      Swell est un client TIDAL rapide et léger, conçu avec GTK et libadwaita.
-      Il lit jusqu’au Hi-Res Lossless, en bit-perfect, garde votre collection,
-      vos playlists et vos mix à portée de clic, et suit le style clair ou
-      sombre et la couleur d’accentuation de votre bureau.
+      Swell est un client TIDAL rapide et natif. Il lit jusqu’au Hi-Res
+      Lossless, en bit-perfect, garde votre collection, vos playlists et vos
+      mix à portée de clic, et colore sa fenêtre avec la pochette du titre en
+      cours.
     </p>
     <p xml:lang="it">
-      Swell è un client TIDAL veloce e leggero, creato con GTK e libadwaita.
-      Riproduce fino a Hi-Res Lossless, bit-perfect, tiene la tua collezione,
-      le playlist e i mix a portata di clic e segue lo stile chiaro o scuro e
-      il colore d’accento del tuo desktop.
+      Swell è un client TIDAL veloce e nativo. Riproduce fino a Hi-Res
+      Lossless, bit-perfect, tiene la tua collezione, le playlist e i mix a
+      portata di clic e colora la finestra con la copertina di ciò che
+      ascolti.
     </p>
     <p xml:lang="ja">
-      Swell は、GTK と libadwaita で作られた、高速で軽量な TIDAL クライアントです。Hi-Res Lossless
-      までビットパーフェクトで再生でき、コレクション、プレイリスト、ミックスにワンクリックでアクセスできます。デスクトップのライトスタイル／ダークスタイルとアクセントカラーにも従います。
+      Swell は高速なネイティブ TIDAL クライアントです。Hi-Res Lossless
+      までビットパーフェクトで再生し、コレクション、プレイリスト、ミックスをワンクリックで開け、再生中の曲のジャケットの色にウィンドウを染めます。
     </p>
     <p xml:lang="ko">
-      Swell은 GTK와 libadwaita로 만든 빠르고 가벼운 TIDAL 클라이언트입니다. Hi-Res Lossless까지
-      비트퍼펙트로 재생하고, 컬렉션과 재생 목록, 믹스를 한 번의 클릭으로 열 수 있으며, 데스크톱의 밝은 스타일 또는 어두운 스타일과
-      강조 색상을 따릅니다.
+      Swell은 빠른 네이티브 TIDAL 클라이언트입니다. Hi-Res Lossless까지 비트퍼펙트로 재생하고, 컬렉션과 재생
+      목록, 믹스를 클릭 한 번으로 열 수 있으며, 재생 중인 곡의 커버로 창을 물들입니다.
     </p>
     <p xml:lang="pt_BR">
-      O Swell é um cliente do TIDAL rápido e leve, feito com GTK e libadwaita.
-      Ele reproduz até Hi-Res Lossless, em bit-perfect, mantém sua coleção,
-      playlists e mixes a um clique de distância e segue o estilo claro ou
-      escuro e a cor de destaque da sua área de trabalho.
+      O Swell é um cliente do TIDAL rápido e nativo. Ele reproduz até Hi-Res
+      Lossless, bit-perfect, deixa sua coleção, playlists e mixes a um clique
+      e colore a janela com a capa do que está tocando.
     </p>
     <p xml:lang="ru">
-      Swell — быстрый и лёгкий клиент TIDAL, созданный с помощью GTK и
-      libadwaita. Он воспроизводит вплоть до Hi-Res Lossless без изменения
-      звука (bit-perfect), держит вашу коллекцию, плейлисты и миксы на
-      расстоянии одного щелчка и следует светлому или тёмному стилю и
-      акцентному цвету вашего рабочего стола.
+      Swell — быстрый нативный клиент TIDAL. Он воспроизводит вплоть до Hi-Res
+      Lossless без изменения звука, держит вашу коллекцию, плейлисты и миксы
+      на расстоянии одного клика и окрашивает окно в цвета обложки того, что
+      играет.
     </p>
     <p xml:lang="zh_CN">
-      Swell 是一款使用 GTK 和 libadwaita 构建的快速、轻量的 TIDAL 客户端。它最高支持 Hi-Res Lossless 的
-      bit-perfect 播放，让你的收藏、播放列表和 Mix 触手可及，并跟随桌面的浅色或深色样式和强调色。
+      Swell 是一款快速的原生 TIDAL 客户端。它最高支持 Hi-Res Lossless 的 bit-perfect
+      播放，让你的收藏、播放列表和 Mix 一键可达，并用正在播放的封面为窗口着色。
     </p>
     <p xml:lang="zh_TW">
-      Swell 是一款使用 GTK 與 libadwaita 建構的快速、輕量的 TIDAL 用戶端。它最高支援 Hi-Res Lossless 的
-      bit-perfect 播放，讓你的收藏、播放清單與 Mix 觸手可及，並跟隨桌面的淺色或深色樣式與強調色。
+      Swell 是一款快速的原生 TIDAL 用戶端。它最高支援 Hi-Res Lossless 的 bit-perfect
+      播放，讓你的收藏、播放清單與 Mix 一鍵可達，並用正在播放的封面為視窗染色。
     </p>
     <ul>
       <li>Home, Explore and search as you type, with album, artist, playlist and mix pages</li>
@@ -217,21 +210,21 @@
 
   <screenshots>
     <screenshot type="default">
-      <image>https://raw.githubusercontent.com/oxakromax/swell-player/v1.3.4/docs/screenshots/home.png</image>
-      <caption>Home, your personalised TIDAL feed</caption>
-      <caption xml:lang="de">Startseite, Ihr personalisierter TIDAL-Feed</caption>
-      <caption xml:lang="es">Inicio, tu portada personalizada de TIDAL</caption>
-      <caption xml:lang="fr">Accueil, votre fil TIDAL personnalisé</caption>
-      <caption xml:lang="it">Home, il tuo feed TIDAL personalizzato</caption>
-      <caption xml:lang="ja">ホーム：パーソナライズされた TIDAL フィード</caption>
-      <caption xml:lang="ko">홈, 맞춤형 TIDAL 피드</caption>
-      <caption xml:lang="pt_BR">Início, seu feed personalizado do TIDAL</caption>
-      <caption xml:lang="ru">Главная — ваша персональная лента TIDAL</caption>
-      <caption xml:lang="zh_CN">主页，你的个性化 TIDAL 信息流</caption>
-      <caption xml:lang="zh_TW">首頁，你的個人化 TIDAL 動態</caption>
+      <image>https://raw.githubusercontent.com/oxakromax/swell-player/v2.0.0/docs/screenshots/now-playing.png</image>
+      <caption>What is playing: the cover sets like a sun over the sea</caption>
+      <caption xml:lang="de">Die Wiedergabe: Das Cover geht wie eine Sonne über dem Meer unter</caption>
+      <caption xml:lang="es">Lo que suena: la portada se pone como un sol sobre el mar</caption>
+      <caption xml:lang="fr">Le titre en cours : la pochette se couche comme un soleil sur la mer</caption>
+      <caption xml:lang="it">In riproduzione: la copertina tramonta come un sole sul mare</caption>
+      <caption xml:lang="ja">再生中の画面：ジャケットが海に沈む太陽になります</caption>
+      <caption xml:lang="ko">재생 중인 곡: 커버가 바다 위의 해처럼 집니다</caption>
+      <caption xml:lang="pt_BR">O que está tocando: a capa se põe como um sol sobre o mar</caption>
+      <caption xml:lang="ru">Сейчас играет: обложка садится, как солнце, над морем</caption>
+      <caption xml:lang="zh_CN">正在播放：封面像太阳一样沉入大海</caption>
+      <caption xml:lang="zh_TW">正在播放：封面像太陽一樣沉入大海</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/oxakromax/swell-player/v1.3.4/docs/screenshots/album.png</image>
+      <image>https://raw.githubusercontent.com/oxakromax/swell-player/v2.0.0/docs/screenshots/album.png</image>
       <caption>An album page</caption>
       <caption xml:lang="de">Eine Albumseite</caption>
       <caption xml:lang="es">La página de un álbum</caption>
@@ -245,21 +238,49 @@
       <caption xml:lang="zh_TW">專輯頁面</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/oxakromax/swell-player/v1.3.4/docs/screenshots/now-playing.png</image>
-      <caption>Now playing, with the queue</caption>
-      <caption xml:lang="de">Aktuelle Wiedergabe, mit der Warteschlange</caption>
-      <caption xml:lang="es">Sonando ahora, con la cola</caption>
-      <caption xml:lang="fr">En cours de lecture, avec la file d’attente</caption>
-      <caption xml:lang="it">In riproduzione, con la coda</caption>
-      <caption xml:lang="ja">再生中の画面とキュー</caption>
-      <caption xml:lang="ko">대기열과 함께 보는 지금 재생 중 화면</caption>
-      <caption xml:lang="pt_BR">Tocando agora, com a fila</caption>
-      <caption xml:lang="ru">Сейчас играет, с очередью</caption>
-      <caption xml:lang="zh_CN">正在播放，附带队列</caption>
-      <caption xml:lang="zh_TW">正在播放，附帶佇列</caption>
+      <image>https://raw.githubusercontent.com/oxakromax/swell-player/v2.0.0/docs/screenshots/home.png</image>
+      <caption>Home, your personalised TIDAL feed</caption>
+      <caption xml:lang="de">Startseite, Ihr personalisierter TIDAL-Feed</caption>
+      <caption xml:lang="es">Inicio, tu portada personalizada de TIDAL</caption>
+      <caption xml:lang="fr">Accueil, votre fil TIDAL personnalisé</caption>
+      <caption xml:lang="it">Home, il tuo feed TIDAL personalizzato</caption>
+      <caption xml:lang="ja">ホーム：パーソナライズされた TIDAL フィード</caption>
+      <caption xml:lang="ko">홈, 맞춤형 TIDAL 피드</caption>
+      <caption xml:lang="pt_BR">Início, seu feed personalizado do TIDAL</caption>
+      <caption xml:lang="ru">Главная — ваша персональная лента TIDAL</caption>
+      <caption xml:lang="zh_CN">主页，你的个性化 TIDAL 信息流</caption>
+      <caption xml:lang="zh_TW">首頁，你的個人化 TIDAL 動態</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/oxakromax/swell-player/v1.3.4/docs/screenshots/narrow.png</image>
+      <image>https://raw.githubusercontent.com/oxakromax/swell-player/v2.0.0/docs/screenshots/lyrics.png</image>
+      <caption>Synced lyrics</caption>
+      <caption xml:lang="de">Synchronisierte Songtexte</caption>
+      <caption xml:lang="es">Letras sincronizadas</caption>
+      <caption xml:lang="fr">Paroles synchronisées</caption>
+      <caption xml:lang="it">Testi sincronizzati</caption>
+      <caption xml:lang="ja">同期歌詞</caption>
+      <caption xml:lang="ko">동기화 가사</caption>
+      <caption xml:lang="pt_BR">Letras sincronizadas</caption>
+      <caption xml:lang="ru">Синхронизированные тексты</caption>
+      <caption xml:lang="zh_CN">同步歌词</caption>
+      <caption xml:lang="zh_TW">同步歌詞</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/oxakromax/swell-player/v2.0.0/docs/screenshots/queue.png</image>
+      <caption>The queue, beside an album</caption>
+      <caption xml:lang="de">Die Warteschlange neben einem Album</caption>
+      <caption xml:lang="es">La cola, junto a un álbum</caption>
+      <caption xml:lang="fr">La file d’attente, à côté d’un album</caption>
+      <caption xml:lang="it">La coda, accanto a un album</caption>
+      <caption xml:lang="ja">アルバムの横に表示したキュー</caption>
+      <caption xml:lang="ko">앨범 옆에 표시된 대기열</caption>
+      <caption xml:lang="pt_BR">A fila, ao lado de um álbum</caption>
+      <caption xml:lang="ru">Очередь рядом с альбомом</caption>
+      <caption xml:lang="zh_CN">专辑旁的队列</caption>
+      <caption xml:lang="zh_TW">專輯旁的佇列</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/oxakromax/swell-player/v2.0.0/docs/screenshots/narrow.png</image>
       <caption>The narrow layout, for small windows and phones</caption>
       <caption xml:lang="de">Das schmale Layout für kleine Fenster und Smartphones</caption>
       <caption xml:lang="es">El diseño estrecho, para ventanas pequeñas y teléfonos</caption>
@@ -359,6 +380,57 @@
   </keywords>
 
   <releases>
+    <release version="2.0.0" date="2026-12-31" type="stable">
+      <url type="details">https://github.com/oxakromax/swell-player/releases/tag/v2.0.0</url>
+      <description>
+        <p>A new interface, drawn around what is playing.</p>
+        <p xml:lang="de">Eine neue Oberfläche rund um das, was gerade läuft.</p>
+        <p xml:lang="es">Una interfaz nueva, dibujada en torno a lo que suena.</p>
+        <p xml:lang="fr">Une nouvelle interface, dessinée autour du titre en cours.</p>
+        <p xml:lang="it">Una nuova interfaccia, disegnata attorno a ciò che ascolti.</p>
+        <p xml:lang="ja">再生中の曲を中心に描いた、新しいインターフェース。</p>
+        <p xml:lang="ko">재생 중인 곡을 중심으로 그린 새 인터페이스.</p>
+        <p xml:lang="pt_BR">Uma nova interface, desenhada em torno do que está tocando.</p>
+        <p xml:lang="ru">Новый интерфейс, нарисованный вокруг того, что играет.</p>
+        <p xml:lang="zh_CN">全新界面，围绕正在播放的内容绘制。</p>
+        <p xml:lang="zh_TW">全新介面，圍繞正在播放的內容繪製。</p>
+        <ul>
+          <li>The cover colours the window and sets like a sun as the song goes by, and the song’s own loudness is the wave you seek on</li>
+          <li xml:lang="de">Das Cover färbt das Fenster und geht im Verlauf des Titels wie eine Sonne unter, und die Lautstärke des Titels selbst ist die Welle, auf der Sie springen</li>
+          <li xml:lang="es">La portada tiñe la ventana y se pone como un sol a medida que avanza la canción, y el volumen de la propia canción es la ola con la que te mueves por ella</li>
+          <li xml:lang="fr">La pochette colore la fenêtre et se couche comme un soleil au fil du titre, dont le volume est la vague sur laquelle vous vous déplacez</li>
+          <li xml:lang="it">La copertina colora la finestra e tramonta come un sole man mano che il brano avanza, e il volume del brano stesso è l’onda su cui ti sposti</li>
+          <li xml:lang="ja">ジャケットがウィンドウを染め、曲が進むにつれて太陽のように沈みます。曲自身の音量はシーク用の波になります</li>
+          <li xml:lang="ko">커버가 창을 물들이고 곡이 흐르는 동안 해처럼 지며, 곡 자체의 음량이 탐색하는 물결이 됩니다</li>
+          <li xml:lang="pt_BR">A capa colore a janela e se põe como um sol conforme a música avança, e o volume da própria música é a onda em que você se desloca</li>
+          <li xml:lang="ru">Обложка окрашивает окно и садится, как солнце, по ходу трека, а громкость самого трека — это волна для перемотки</li>
+          <li xml:lang="zh_CN">封面为窗口着色，并随歌曲进行像太阳一样落下，歌曲自身的响度就是用来跳转的波浪</li>
+          <li xml:lang="zh_TW">封面為視窗染色，並隨歌曲進行像太陽一樣落下，歌曲自身的響度就是用來跳轉的波浪</li>
+          <li>Your collection, what is playing and the lyrics are one key away, with a sidebar and a queue panel in all of them</li>
+          <li xml:lang="de">Sammlung, Wiedergabe und Songtext sind nur eine Taste entfernt, mit Seitenleiste und Warteschlange in jeder Ansicht</li>
+          <li xml:lang="es">Tu colección, lo que suena y la letra están a una tecla, con una barra lateral y un panel de la cola en todas ellas</li>
+          <li xml:lang="fr">Votre collection, le titre en cours et les paroles sont à une touche, avec une barre latérale et un panneau de file d’attente dans chaque vue</li>
+          <li xml:lang="it">La tua collezione, ciò che è in riproduzione e il testo sono a un tasto di distanza, con una barra laterale e un pannello della coda in ogni vista</li>
+          <li xml:lang="ja">コレクション、再生中の曲、歌詞をキー 1 つで切り替えられ、どの画面でもサイドバーとキューのパネルを開けます</li>
+          <li xml:lang="ko">컬렉션, 재생 중인 곡, 가사를 키 하나로 오갈 수 있고, 모든 화면에서 사이드바와 대기열 패널을 열 수 있습니다</li>
+          <li xml:lang="pt_BR">Sua coleção, o que está tocando e a letra ficam a uma tecla, com uma barra lateral e um painel da fila em todas as visões</li>
+          <li xml:lang="ru">Коллекция, текущий трек и текст песни доступны одной клавишей, а боковая панель и очередь открываются в любом виде</li>
+          <li xml:lang="zh_CN">收藏、正在播放和歌词一键切换，每个视图中都有侧边栏和队列面板</li>
+          <li xml:lang="zh_TW">收藏、正在播放與歌詞一鍵切換，每個檢視中都有側邊欄與佇列面板</li>
+          <li>Swell no longer needs GTK, so it also runs on Ubuntu 24.04</li>
+          <li xml:lang="de">Swell benötigt kein GTK mehr und läuft damit auch unter Ubuntu 24.04</li>
+          <li xml:lang="es">Swell ya no necesita GTK, así que también funciona en Ubuntu 24.04</li>
+          <li xml:lang="fr">Swell n’a plus besoin de GTK : il fonctionne donc aussi sur Ubuntu 24.04</li>
+          <li xml:lang="it">Swell non ha più bisogno di GTK, quindi funziona anche su Ubuntu 24.04</li>
+          <li xml:lang="ja">GTK が不要になり、Ubuntu 24.04 でも動作します</li>
+          <li xml:lang="ko">이제 GTK가 필요 없어 Ubuntu 24.04에서도 실행됩니다</li>
+          <li xml:lang="pt_BR">O Swell não precisa mais do GTK, então também funciona no Ubuntu 24.04</li>
+          <li xml:lang="ru">Swell больше не нужен GTK, поэтому он работает и в Ubuntu 24.04</li>
+          <li xml:lang="zh_CN">Swell 不再需要 GTK，因此也能在 Ubuntu 24.04 上运行</li>
+          <li xml:lang="zh_TW">Swell 不再需要 GTK，因此也能在 Ubuntu 24.04 上執行</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.3.4" date="2026-12-30" type="stable">
       <url type="details">https://github.com/oxakromax/swell-player/releases/tag/v1.3.4</url>
       <description>

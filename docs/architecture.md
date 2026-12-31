@@ -1,30 +1,39 @@
 # Architecture
 
 How Swell is put together, for people reading or changing the code. The
-feature scope is in [`features.md`](features.md) and the interface
-specification in [`design.md`](design.md).
+feature scope is in [`features.md`](features.md), and
+[`marea/README.md`](../marea/README.md) describes the interface: how it
+looks, how it draws and what each of its files does.
 
-Swell is a single Rust binary (edition 2024) built on gtk4-rs,
-libadwaita, GStreamer, Tokio and reqwest. Icons and translations are
+Swell is a single Rust binary (edition 2024) built on GPUI, GStreamer,
+GLib, Tokio and reqwest. Icons and translations are
 embedded, so it runs from anywhere without being installed.
+
+## Layout
+
+| Path | What it is |
+|---|---|
+| `marea/src/` | The interface and the program's `main.rs`: the `swell-player` crate, at the root of the workspace. |
+| `src/` | Everything below the interface, included by path from `marea/src/main.rs`. |
+| `marea/toolkit/` | The names of GTK that `src/` uses, over the real GLib and GIO and without GTK. |
+| `gtk/`, `src/main.rs`, `src/ui/` | The previous interface, in GTK and libadwaita: the `swell-player-gtk` crate. It builds from the same `src/`, CI checks it on Arch Linux, and no package ships it. [`design.md`](design.md) is its specification. |
 
 ## Principles
 
-- **No network or disk on the main thread.** GTK owns it; HTTP, SQLite,
-  keyring access and image decoding run on a small Tokio runtime
-  (`src/runtime.rs`). UI code calls
-  `runtime::spawn(async move { … }).await` from a
-  `glib::spawn_future_local` task.
+- **No network or disk on the main thread.** GPUI owns it, and
+  gives GLib its turn when it has something to do (`marea/src/glue.rs`);
+  HTTP, SQLite, keyring access and image decoding run on a small Tokio
+  runtime (`src/runtime.rs`). UI code calls
+  `runtime::spawn(async move { … }).await` from a `cx.spawn` task.
 - **Stale-while-revalidate.** Pages and the library are drawn from SQLite
   (`~/.cache/swell-player/library.sqlite3`) at once and refreshed in the
   background. Favourites are validated with one request, and tracks liked
   elsewhere are prepended without downloading the list again. Old answers
   and least-used artwork are pruned automatically.
-- **Virtualised lists and lazy artwork.** Long lists are `gtk::ListView` /
-  `gtk::GridView` with fixed row heights and recycled rows. Covers load only
-  near the visible area, at the size shown, at most four at a time, nearest
-  the middle of the viewport first, within a 64 MB budget of decoded
-  textures.
+- **Virtualised lists and lazy artwork.** Only the rows in sight exist,
+  and covers load for them, at the size shown.
+- **Nothing moves unseen.** A paused song, or a window that nobody can
+  see, draws no frames, and a hidden window lets its pictures go.
 - **The UI never touches GStreamer.** Playback is a facade with a queue,
   transport, options and an event stream.
 
@@ -35,20 +44,12 @@ embedded, so it runs from anywhere without being installed.
 | `src/tidal/` | Swell's own TIDAL API client. `Client` methods in `endpoints.rs` (albums, artists, playlists, mixes, lyrics, search, favourites, playlist editing…), lenient models in `models.rs` (a malformed item drops only itself), editorial pages and the home feed parsed into `Page`/`Section`/`Item` in `pages.rs`, sign-in flows in `auth.rs`. |
 | `src/api.rs` | `Api` (derefs to `Client`) plus `load_cached(base, path, fresh_for, parse)` (stale-while-revalidate from SQLite), `invalidate(prefix)`, `sync_favorite_tracks`, `stream(track_id)`. |
 | `src/cache.rs` | The SQLite cache of API answers and the library. |
-| `src/covers.rs` | Artwork loader: `ctx.covers.load(&Image, pixels, position, callback)` returns a `Ticket` to keep while waiting (dropping it cancels). |
 | `src/runtime.rs` | The Tokio runtime for all I/O. |
 | `src/model.rs` | `TrackInfo`, what lists and the queue hold. |
 | `src/playback/` | `Playback` facade over GStreamer `playbin3`: queue, transport, gapless handover, ReplayGain, output device, sleep timer, session save/restore, MPRIS, the tray icon (`tray/`: StatusNotifierItem, Windows notification area, macOS menu bar), format details. |
 | `src/library.rs` | Favourites (`is_favorite`, optimistic `set_favorite`), user playlists, favourite mixes, change notifications. |
 | `src/settings.rs` | JSON settings store (`get`, `update`, `connect_changed`) in `~/.config/swell-player/settings.json`. |
 | `src/i18n.rs` | Translations: embedded `.po` catalogues, `tr`/`trn`, TIDAL locale. See [`translating.md`](translating.md). |
-| `src/ui/context.rs` | `Ctx`, shared by every page and widget: api, covers, playback, library, settings, toasts, `navigate(Route)`, `report(msg, &err)`, the now-playing panel. |
-| `src/ui/nav.rs` | `Route` and `Navigator` (one navigation stack per section). |
-| `src/ui/pages/` | One module per page; each exposes `page(ctx, …) -> adw::NavigationPage`. Album and Artist are the reference for loading, skeletons and error states. |
-| `src/ui/widgets/` | The widget kit: `TrackList`, media cards, carousels, page headers, quality badges, heart buttons, skeletons, status pages. |
-| `src/ui/menus.rs` | Context menus for every kind of object, and the play/enqueue helpers. |
-| `src/ui/dialogs/` | Preferences, playlists, credits, About. |
-| `src/ui/debug.rs` | Developer aids driven by environment variables (see [CONTRIBUTING](../CONTRIBUTING.md#debugging-aids)). |
 
 ## TIDAL client
 

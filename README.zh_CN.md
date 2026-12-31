@@ -12,15 +12,14 @@
 [![Latest release](https://img.shields.io/github/v/release/oxakromax/swell-player)](https://github.com/oxakromax/swell-player/releases/latest)
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](COPYING)
 
-![Swell 显示一张专辑，右侧停靠着正在播放面板](docs/screenshots/album.png)
+![Swell 正在播放歌曲：封面是沉入大海的太阳，歌曲的响度就是用来跳转的波浪](docs/screenshots/now-playing.png)
 
 </div>
 
-Swell 使用 Rust 编写，基于 [gtk4-rs](https://gtk-rs.org)、
-[libadwaita](https://gnome.pages.gitlab.gnome.org/libadwaita/) 和
-[GStreamer](https://gstreamer.freedesktop.org/)。你的资料库从本地缓存中即时打开，
-Hi-Res FLAC 原封不动地送达音频服务器，界面可从手机大小的窗口自适应到宽屏桌面，
-而占用的内存只有其他客户端的一小部分（见[性能测量](#性能测量)）。
+Swell 使用 Rust 编写，基于 [GPUI](https://gpui.rs) 和
+[GStreamer](https://gstreamer.freedesktop.org/)。正在播放的封面会为整个窗口着色，
+并随着歌曲的进行像太阳一样落下。你的资料库从本地缓存即时打开，
+Hi-Res FLAC 原封不动地送达声音服务器，界面可从手机大小的窗口适应到宽阔的桌面。
 
 > [!NOTE]
 > Swell 与 TIDAL 没有任何关联，也未获得 TIDAL 的认可或支持。它使用的是
@@ -35,7 +34,6 @@ Hi-Res FLAC 原封不动地送达音频服务器，界面可从手机大小的�
 - [Bit-perfect 播放](#bit-perfect-播放)
 - [语言](#语言)
 - [隐私](#隐私)
-- [性能测量](#性能测量)
 - [开发](#开发)
 - [许可证](#许可证)
 
@@ -69,31 +67,35 @@ Hi-Res FLAC 原封不动地送达音频服务器，界面可从手机大小的�
 - Linux 上支持 MPRIS：媒体键、桌面小部件和 `playerctl` 均可使用。
 
 **界面**
-- libadwaita 设计，跟随系统的浅色/深色样式和强调色，
-  提供三种布局：宽屏（停靠正在播放面板）、常规，以及带底部面板和迷你播放器的窄屏。
-- 完整的键盘操作（Space、Ctrl+←/→、Ctrl+F、Ctrl+L、F6…；Ctrl+? 列出所有快捷键），
-  每个控件都有无障碍名称。
+- 窗口取用封面的颜色，文字始终清晰易读。封面（专辑有动态封面时会动起来）
+  随歌曲进行而落下，歌曲自身的响度就是用来跳转的波浪，并随节拍起伏。
+- 三个视图触手可及：你的收藏、正在播放和歌词，侧边栏和队列面板在任何视图中都能打开。
+- 看不见时就休息：暂停或窗口被隐藏时不会绘制任何内容。
+- 完整的键盘控制（空格、←/→、1/2/3、/、Q……；Ctrl+? 列出所有快捷键）、
+  右键菜单和拖放。
 - 提供 English、Español、Français、Deutsch、Italiano、Português (Brasil)、
   Русский、日本語、한국어、简体中文 和 繁體中文 界面。
 
 ## 截图
 
-| 主页 | 搜索 |
+| 专辑 | 同步歌词 |
 |---|---|
-| ![包含快捷入口、Mix 和最近播放的主页信息流](docs/screenshots/home.png) | ![“yoasobi”的搜索结果，包含最佳匹配、曲目和艺人](docs/screenshots/search.png) |
-| **同步歌词** | **浅色样式** |
-| ![显示播放队列的正在播放面板](docs/screenshots/now-playing.png) | ![浅色样式下的专辑页面](docs/screenshots/light.png) |
+| ![专辑页面，包含曲目、侧边栏和播放器](docs/screenshots/album.png) | ![从水中浮现的同步歌词](docs/screenshots/lyrics.png) |
+| **搜索** | **队列** |
+| ![带有最佳结果和曲目的搜索结果](docs/screenshots/search.png) | ![在专辑旁打开的队列面板](docs/screenshots/queue.png) |
 
 <p align="center">
-  <img src="docs/screenshots/narrow.png" width="300" alt="带有迷你播放器和底部导航栏的窄屏布局">
+  <img src="docs/screenshots/narrow.png" width="300" alt="窄窗口中的播放器">
 </p>
+
+这些图片中的歌曲、艺人和封面均为虚构。
 
 ## 安装
 
 每个版本的安装包都在
 [Releases 页面](https://github.com/oxakromax/swell-player/releases)。
-Swell 需要 GTK ≥ 4.18、libadwaita ≥ 1.7，以及包含 base 和 good 插件的
-GStreamer；安装包会自动引入这些依赖。
+Swell 需要支持 Vulkan 或 OpenGL ES 的显卡驱动，以及包含 base 和 good 插件的
+GStreamer；软件包会自动安装它们。
 
 ### Arch Linux (AUR)
 
@@ -120,8 +122,7 @@ flatpak run io.github.oxakromax.SwellPlayer
 
 ### Debian 和 Ubuntu
 
-需要 Debian 13 (trixie)、Ubuntu 25.04 或更新版本（GTK ≥ 4.18 和
-libadwaita ≥ 1.7）。从 Releases 页面下载 `.deb`：
+需要 Ubuntu 24.04、Debian 13 (trixie) 或更新版本。从 Releases 页面下载 `.deb`：
 
 ```bash
 sudo apt install ./swell-player_*.deb
@@ -157,28 +158,27 @@ bit-perfect 说明仅适用于 Linux。
 ### 从源码构建
 
 你需要 Rust ≥ 1.96（如果发行版自带的版本较旧，请使用 [rustup](https://rustup.rs)）、
-GTK ≥ 4.20 和 libadwaita ≥ 1.8（或使用 GTK 4.18 和 libadwaita 1.7 并加上
-`--no-default-features`）、GStreamer ≥ 1.24、SQLite，以及 GLib 的
-`glib-compile-resources`。
+C 编译器、CMake、GLib ≥ 2.80、GStreamer ≥ 1.24、SQLite 以及下面的库。
 
 <details>
 <summary>各发行版的构建依赖</summary>
 
 ```bash
 # Arch Linux
-sudo pacman -S --needed rust pkgconf gtk4 libadwaita sqlite \
-    gstreamer gst-plugins-base gst-plugins-good
+sudo pacman -S --needed rust cmake pkgconf sqlite fontconfig wayland libxcb \
+    libxkbcommon libxkbcommon-x11 gstreamer gst-plugins-base gst-plugins-good
 
-# Debian 13 / Ubuntu: their rustc is too old, so install Rust with rustup,
-# and build with `make CARGOFLAGS=--no-default-features` where GTK is
-# older than 4.20 (Debian 13 ships 4.18)
-sudo apt install build-essential pkg-config libgtk-4-dev libadwaita-1-dev \
-    libsqlite3-dev libglib2.0-dev-bin libgstreamer1.0-dev \
+# Ubuntu 24.04 / Debian 13: their rustc is too old, so install Rust with rustup
+sudo apt install build-essential cmake pkg-config libsqlite3-dev \
+    libfontconfig-dev libfreetype-dev libwayland-dev libx11-xcb-dev libxcb1-dev \
+    libxkbcommon-dev libxkbcommon-x11-dev libgstreamer1.0-dev \
     libgstreamer-plugins-base1.0-dev gstreamer1.0-plugins-good
 
 # Fedora
-sudo dnf install cargo pkgconf-pkg-config gtk4-devel libadwaita-devel sqlite-devel \
-    glib2-devel gstreamer1-devel gstreamer1-plugins-base-devel gstreamer1-plugins-good
+sudo dnf install cargo gcc-c++ cmake pkgconf-pkg-config sqlite-devel glib2-devel \
+    fontconfig-devel freetype-devel wayland-devel libxcb-devel libxkbcommon-devel \
+    libxkbcommon-x11-devel gstreamer1-devel gstreamer1-plugins-base-devel \
+    gstreamer1-plugins-good
 ```
 
 `gst-plugins-good` 提供 Hi-Res 流所用的 DASH 解复用器（`dashdemux2`）。
@@ -263,32 +263,6 @@ Swell 提供 **English**、**Español**、**Français**、**Deutsch**、**Italia
 - **没有遥测。**Swell 只会连接 TIDAL 的服务器，用于显示或播放你要求的内容；
   另外每天会连接一次 GitHub 检查新版本，只发送 Swell 的版本号（参见[更新](#更新)）。
   它没有统计分析、崩溃报告或其他第三方服务。
-
-## 性能测量
-
-在同一台机器上，将 Swell 与 [High Tide](https://github.com/Nokse22/high-tide) 1.6
-（Python + PyGObject）进行对比，两者都运行在无头的 KWin 会话
-（`kwin_wayland --virtual`，1280×860）中，并使用已保存的会话。取三次运行的中位数；
-内存读取自 `/proc`（RssAnon 是应用自身的堆；RSS 还包括共享库，
-以及这里任何 GTK 4 应用都有的约 250 MB GPU 驱动映射）。空闲数据取自
-无任何播放时 10 秒内的平均值。
-
-| | Swell | High Tide |
-|---|---|---|
-| 主页显示时：RssAnon / RSS | **61 MB / 360 MB** | 131 MB / 504 MB |
-| 从缓存显示 1,295 首喜欢的曲目 | 启动后 **0.42 s**（与 TIDAL 同步后为 0.50 s） | — ¹ |
-| … 不使用 Swell 的缓存 | 前 100 首 **0.59 s**，全部 1.2–1.9 s | — ¹ |
-| 喜欢视图：RssAnon / RSS | 85 MB / 371 MB | — ¹ |
-| 空闲 CPU / 主线程唤醒 | ~0 % / 每秒 1.1 次 | ~0 % / 每秒 0.1 次 |
-| 线程数 | 15 | 19 |
-| 选中 Hi-Res 曲目 → 出声 | **0.67 s**（24 位/96 kHz，以 S24_32、96 kHz 抵达 PipeWire） | — |
-
-¹ High Tide 不缓存喜欢的内容，也无法直接打开它的喜欢列表；
-借助测试工具，Swell 的概念验证测得 High Tide 显示同一份列表需要 13.3 s，
-而 Swell 只需 0.3 s。
-
-机器：Arch Linux、KDE Plasma 6 (Wayland)、GTK 4.24、libadwaita 1.10、
-GStreamer 1.28、Rust 1.99，release 构建。
 
 ## 开发
 

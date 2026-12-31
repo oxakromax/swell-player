@@ -12,17 +12,16 @@
 [![Latest release](https://img.shields.io/github/v/release/oxakromax/swell-player)](https://github.com/oxakromax/swell-player/releases/latest)
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](COPYING)
 
-![Swell showing an album, with the now-playing panel docked on the right](docs/screenshots/album.png)
+![Swell playing a song: its cover is a sun setting over the sea, and the song's loudness is the wave that seeks](docs/screenshots/now-playing.png)
 
 </div>
 
-Swell is written in Rust with [gtk4-rs](https://gtk-rs.org),
-[libadwaita](https://gnome.pages.gitlab.gnome.org/libadwaita/) and
-[GStreamer](https://gstreamer.freedesktop.org/). Your library opens
-instantly from a local cache, Hi-Res FLAC reaches the sound server
-untouched, and the interface adapts from phone-sized windows to wide
-desktops, using a fraction of the memory of other clients
-([measurements](#measurements)).
+Swell is written in Rust with [GPUI](https://gpui.rs) and
+[GStreamer](https://gstreamer.freedesktop.org/). The cover of what is
+playing inks the whole window and sets like a sun as the song goes by. Your
+library opens instantly from a local cache, Hi-Res FLAC reaches the sound
+server untouched, and the interface adapts from phone-sized windows to wide
+desktops.
 
 > [!NOTE]
 > Swell is not affiliated with, endorsed by or supported by TIDAL. It uses
@@ -38,7 +37,6 @@ desktops, using a fraction of the memory of other clients
 - [Bit-perfect playback](#bit-perfect-playback)
 - [Languages](#languages)
 - [Privacy](#privacy)
-- [Measurements](#measurements)
 - [Development](#development)
 - [License](#license)
 
@@ -77,32 +75,37 @@ desktops, using a fraction of the memory of other clients
 - MPRIS on Linux: media keys, desktop widgets and `playerctl` work.
 
 **Interface**
-- libadwaita design that follows the system's light/dark style and accent
-  colour, with three layouts: wide with a docked now-playing panel, regular,
-  and narrow with a bottom sheet and mini player.
-- Full keyboard control (Space, Ctrl+←/→, Ctrl+F, Ctrl+L, F6…; Ctrl+? lists
-  every shortcut) and accessible names on every control.
+- The window takes its colours from the cover, always with readable text.
+  The cover, animated if the album has one, sets as the song advances, and
+  the song's own loudness is the wave you seek on, moving to its beat.
+- Three views at hand: your collection, what is playing and the lyrics,
+  with a sidebar and a queue panel that open in any of them.
+- At rest when it isn't seen: a paused song or a hidden window draws nothing.
+- Full keyboard control (Space, ←/→, 1/2/3, /, Q…; Ctrl+? lists every
+  shortcut), right-click menus and drag and drop.
 - In English, Spanish, French, German, Italian, Brazilian Portuguese,
   Russian, Japanese, Korean and Chinese (Simplified and Traditional).
 
 ## Screenshots
 
-| Home | Search |
+| An album | Synced lyrics |
 |---|---|
-| ![Home feed with shortcuts, mixes and recently played](docs/screenshots/home.png) | ![Search results for "yoasobi" with a top hit, tracks and artists](docs/screenshots/search.png) |
-| **Synced lyrics** | **Light style** |
-| ![Now-playing panel showing the play queue](docs/screenshots/now-playing.png) | ![The album page in the light style](docs/screenshots/light.png) |
+| ![An album page with its tracks, the sidebar and the player](docs/screenshots/album.png) | ![Synced lyrics rising out of the water](docs/screenshots/lyrics.png) |
+| **Search** | **The queue** |
+| ![Search results with a top hit and tracks](docs/screenshots/search.png) | ![The queue panel open beside an album](docs/screenshots/queue.png) |
 
 <p align="center">
-  <img src="docs/screenshots/narrow.png" width="300" alt="Narrow layout with the mini player and the bottom navigation bar">
+  <img src="docs/screenshots/narrow.png" width="300" alt="The player in a narrow window">
 </p>
+
+The songs, artists and covers in these pictures are made up.
 
 ## Installation
 
 Packages for each release are on the
 [Releases page](https://github.com/oxakromax/swell-player/releases).
-Swell needs GTK ≥ 4.18, libadwaita ≥ 1.7 and GStreamer with the base and
-good plugins; the packages pull these in.
+Swell needs a graphics driver with Vulkan or OpenGL ES, and GStreamer with
+the base and good plugins; the packages pull these in.
 
 ### Arch Linux (AUR)
 
@@ -130,8 +133,8 @@ flatpak run io.github.oxakromax.SwellPlayer
 
 ### Debian and Ubuntu
 
-Requires Debian 13 (trixie), Ubuntu 25.04 or newer (GTK ≥ 4.18 and
-libadwaita ≥ 1.7). Download the `.deb` from the Releases page:
+Requires Ubuntu 24.04, Debian 13 (trixie) or newer. Download the `.deb` from
+the Releases page:
 
 ```bash
 sudo apt install ./swell-player_*.deb
@@ -168,28 +171,28 @@ bit-perfect notes below are Linux-specific.
 ### From source
 
 You need Rust ≥ 1.96 ([rustup](https://rustup.rs) if your distribution's is
-older), GTK ≥ 4.20 and libadwaita ≥ 1.8 (or GTK 4.18 and libadwaita 1.7 with
-`--no-default-features`), GStreamer ≥ 1.24, SQLite and GLib's
-`glib-compile-resources`.
+older), a C compiler, CMake, GLib ≥ 2.80, GStreamer ≥ 1.24, SQLite and the
+libraries below.
 
 <details>
 <summary>Build dependencies per distribution</summary>
 
 ```bash
 # Arch Linux
-sudo pacman -S --needed rust pkgconf gtk4 libadwaita sqlite \
-    gstreamer gst-plugins-base gst-plugins-good
+sudo pacman -S --needed rust cmake pkgconf sqlite fontconfig wayland libxcb \
+    libxkbcommon libxkbcommon-x11 gstreamer gst-plugins-base gst-plugins-good
 
-# Debian 13 / Ubuntu: their rustc is too old, so install Rust with rustup,
-# and build with `make CARGOFLAGS=--no-default-features` where GTK is
-# older than 4.20 (Debian 13 ships 4.18)
-sudo apt install build-essential pkg-config libgtk-4-dev libadwaita-1-dev \
-    libsqlite3-dev libglib2.0-dev-bin libgstreamer1.0-dev \
+# Ubuntu 24.04 / Debian 13: their rustc is too old, so install Rust with rustup
+sudo apt install build-essential cmake pkg-config libsqlite3-dev \
+    libfontconfig-dev libfreetype-dev libwayland-dev libx11-xcb-dev libxcb1-dev \
+    libxkbcommon-dev libxkbcommon-x11-dev libgstreamer1.0-dev \
     libgstreamer-plugins-base1.0-dev gstreamer1.0-plugins-good
 
 # Fedora
-sudo dnf install cargo pkgconf-pkg-config gtk4-devel libadwaita-devel sqlite-devel \
-    glib2-devel gstreamer1-devel gstreamer1-plugins-base-devel gstreamer1-plugins-good
+sudo dnf install cargo gcc-c++ cmake pkgconf-pkg-config sqlite-devel glib2-devel \
+    fontconfig-devel freetype-devel wayland-devel libxcb-devel libxkbcommon-devel \
+    libxkbcommon-x11-devel gstreamer1-devel gstreamer1-plugins-base-devel \
+    gstreamer1-plugins-good
 ```
 
 `gst-plugins-good` provides the DASH demuxer (`dashdemux2`) used for Hi-Res
@@ -286,33 +289,6 @@ Want Swell in your language? See [docs/translating.md](docs/translating.md).
   version, which sends nothing but Swell's version (see
   [Updates](#updates)). It has no analytics, crash reporting or other
   third-party services.
-
-## Measurements
-
-Swell against [High Tide](https://github.com/Nokse22/high-tide) 1.6
-(Python + PyGObject) on the same machine, both in a headless KWin session
-(`kwin_wayland --virtual`, 1280×860) with a saved session. Medians of three
-runs; memory read from `/proc` (RssAnon is the app's own heap; RSS also
-counts shared libraries and about 250 MB of GPU driver mappings that any
-GTK 4 app has here). Idle figures are averaged over 10 s with nothing
-playing.
-
-| | Swell | High Tide |
-|---|---|---|
-| Home on screen: RssAnon / RSS | **61 MB / 360 MB** | 131 MB / 504 MB |
-| 1,295 favourite tracks on screen, from the cache | **0.42 s** after launch (in sync with TIDAL at 0.50 s) | — ¹ |
-| … without Swell's cache | first 100 at **0.59 s**, all at 1.2–1.9 s | — ¹ |
-| Favourites view: RssAnon / RSS | 85 MB / 371 MB | — ¹ |
-| Idle CPU / main-thread wakeups | ~0 % / 1.1 per s | ~0 % / 0.1 per s |
-| Threads | 15 | 19 |
-| Hi-Res track chosen → audio | **0.67 s** (24-bit/96 kHz, reaches PipeWire as S24_32 at 96 kHz) | — |
-
-¹ High Tide does not cache favourites and has no way to open its favourites
-list directly; with a test harness, Swell's proof of concept measured
-13.3 s for High Tide to show the same list, against 0.3 s for Swell.
-
-Machine: Arch Linux, KDE Plasma 6 (Wayland), GTK 4.24, libadwaita 1.10,
-GStreamer 1.28, Rust 1.99, release build.
 
 ## Development
 

@@ -8,6 +8,38 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-31
+
+### Added
+
+- **A new interface**, drawn with GPUI around what is playing. The cover
+  colours the whole window and sets like a sun as the song goes by, mirrored
+  in the sea; the song's own loudness is the wave you seek on, and it moves to
+  the beat. If the album has an animated cover, that is what shines.
+- **Three views at hand:** your collection, what is playing and the lyrics
+  (keys 1, 2 and 3), with a sidebar and a queue panel that open in any of
+  them. Everything the previous interface did is there: Home, Explore,
+  search, playlists, favourites, credits, preferences, the tray icon,
+  updates and the eleven languages.
+- **Ubuntu 24.04 and other older systems:** Swell no longer needs GTK 4 and
+  libadwaita, so the `.deb` installs on Ubuntu 24.04 too.
+
+### Changed
+
+- Swell now needs a graphics driver with Vulkan or OpenGL ES.
+- The window follows the cover's colours instead of the system's light or
+  dark style and accent colour.
+- A window that is hidden, or a paused song, draws nothing.
+- New icon.
+- The keyboard shortcuts are new; Ctrl+? lists them.
+
+### Removed
+
+- The GTK interface is no longer in the packages. Its code stays in the
+  repository (`gtk/`) and can be built with
+  `cargo build --release -p swell-player-gtk`.
+- The build option `--no-default-features`, for older versions of GTK.
+
 ## [1.3.4] - 2026-12-30
 
 ### Fixed
