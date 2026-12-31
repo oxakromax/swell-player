@@ -2303,3 +2303,15 @@ msgstr "Impossible de charger votre bibliothèque"
 #: src/ui/window.rs:801
 msgid "Couldn't open the track"
 msgstr "Impossible d’ouvrir le titre"
+
+#: marea/src/frame.rs
+msgid "Minimize"
+msgstr "Réduire"
+
+#: marea/src/frame.rs
+msgid "Maximize"
+msgstr "Agrandir"
+
+#: marea/src/frame.rs
+msgid "Restore"
+msgstr "Restaurer"

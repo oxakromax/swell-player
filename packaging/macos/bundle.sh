@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds Swell.app (and optionally a .dmg) from Homebrew's GTK stack.
+# Builds Swell.app (and optionally a .dmg) from Homebrew's GStreamer.
 #
 #   packaging/macos/bundle.sh [--binary PATH] [--licenses FILE] [--out DIR] [--dmg FILE]
 #
@@ -10,11 +10,9 @@
 #   MacOS/gst-plugin-scanner     GStreamer's plugin scanner
 #   Frameworks/*.dylib           every non-system library, relinked to @loader_path
 #   Resources/lib/gstreamer-1.0/       the GStreamer plugins playback uses
-#   Resources/lib/gdk-pixbuf/loaders/  SVG (and PNG/JPEG if not built in) loaders
 #   Resources/lib/gio-modules/         glib-networking's TLS backend
-#   Resources/                   Info.plist data, icon, schemas, icon themes,
-#                                CA certificates, loaders.cache template,
-#                                translations of GTK, libadwaita, GLib, GStreamer
+#   Resources/                   Info.plist data, icon, CA certificates,
+#                                translations of GLib and GStreamer
 #   Resources/COPYING            Swell's licence (GPL-3.0-or-later)
 #   Resources/THIRD-PARTY-LICENSES.txt  the Rust crates in swell-player (--licenses,
 #                                made by `packaging/release.sh licenses`)
@@ -83,8 +81,8 @@ from_brew() {
 }
 
 rm -rf "$app"
-mkdir -p "$macos" "$fw" "$plugins/gstreamer-1.0" "$plugins/gdk-pixbuf/loaders" "$plugins/gio-modules" \
-    "$res/share/glib-2.0/schemas" "$res/share/icons" "$res/etc/ssl/certs"
+mkdir -p "$macos" "$fw" "$plugins/gstreamer-1.0" "$plugins/gio-modules" \
+    "$res/share" "$res/etc/ssl/certs"
 
 # --- Relinking -------------------------------------------------------------------------
 is_system() {
@@ -217,15 +215,17 @@ plugin_file() {
     return 1
 }
 # Required: playbin3 and what it plugs for TIDAL's streams (FLAC over plain
-# HTTPS, Hi-Res as MPEG-DASH of fragmented MP4), and the Core Audio sink.
+# HTTPS, Hi-Res as MPEG-DASH of fragmented MP4), the Core Audio sink, and what listens
+# to the shape of the waves and shows the animated covers.
 for name in coreelements typefindfunctions playback audioconvert audioresample volume autodetect \
-    soup adaptivedemux2 isomp4 flac audioparsers osxaudio; do
+    soup adaptivedemux2 isomp4 flac audioparsers osxaudio \
+    app videoconvertscale; do
     src=$(plugin_file "$name") || die "required GStreamer plugin $name is missing"
     add "$src" "$plugins/gstreamer-1.0/$(basename "$src")" ../../../Frameworks
 done
 # Optional: AAC decoders for the "High"/"Low" qualities (Audio Toolbox via
-# applemedia, or faad), ID3 tags some FLAC files carry.
-for name in applemedia faad id3demux pbtypes; do
+# applemedia, or faad), the animated covers' H.264 (applemedia too), ID3 tags some FLAC files carry.
+for name in applemedia videoparsersbad faad id3demux pbtypes; do
     if src=$(plugin_file "$name"); then
         add "$src" "$plugins/gstreamer-1.0/$(basename "$src")" ../../../Frameworks
     else
@@ -249,33 +249,6 @@ soup_name=$(basename "$soup")
 [ -e "$fw/libsoup-3.0.0.dylib" ] || add "$soup" "$fw/libsoup-3.0.0.dylib" ""
 [ "$soup_name" = libsoup-3.0.0.dylib ] || [ -e "$fw/$soup_name" ] || cp "$fw/libsoup-3.0.0.dylib" "$fw/$soup_name"
 
-log "gdk-pixbuf loaders"
-loaders_dir=$brew/lib/gdk-pixbuf-2.0/2.10.0/loaders
-loaders=
-for file in "$loaders_dir"/*; do
-    case $(basename "$file") in
-        *svg* | *png* | *jpeg*)
-            add "$file" "$plugins/gdk-pixbuf/loaders/$(basename "$file")" ../../../../Frameworks
-            loaders="$loaders $file"
-            ;;
-    esac
-done
-case $loaders in *svg*) ;; *) die "librsvg's gdk-pixbuf loader is missing ($loaders_dir)" ;; esac
-# Homebrew's gdk-pixbuf is not relocatable: loaders.cache needs absolute
-# paths, so the launcher fills in @PLUGINS@ at each start. The cache is
-# made from Homebrew's own loaders (same files, same contents).
-# shellcheck disable=SC2086 # $loaders is a list of paths without spaces
-gdk-pixbuf-query-loaders $loaders |
-    awk '/^"[^"]*\.(so|dylib)"$/ {
-            path = substr($0, 2, length($0) - 2)
-            n = split(path, parts, "/")
-            print "\"@PLUGINS@/gdk-pixbuf/loaders/" parts[n] "\""
-            next
-        }
-        /^# LoaderDir/ { next }
-        { print }' >"$res/loaders.cache.in"
-grep -q '@PLUGINS@/gdk-pixbuf/loaders/.*svg' "$res/loaders.cache.in" || die "loaders.cache has no SVG loader"
-
 log "GIO TLS module"
 found=false
 for file in "$brew"/lib/gio/modules/libgiognutls.* "$brew"/lib/gio/modules/libgioopenssl.*; do
@@ -286,22 +259,6 @@ done
 $found || die "no GIO TLS module (brew install glib-networking)"
 
 # --- Data ----------------------------------------------------------------------------------
-log "GSettings schemas"
-cp "$brew"/share/glib-2.0/schemas/org.gtk.gtk4.*.gschema.xml "$res/share/glib-2.0/schemas/"
-from_brew "$brew"/share/glib-2.0/schemas/org.gtk.gtk4.*.gschema.xml
-glib-compile-schemas "$res/share/glib-2.0/schemas"
-
-log "icon themes"
-# -H: Homebrew links the theme directory itself as a symlink.
-cp -RH "$brew/share/icons/Adwaita" "$res/share/icons/"
-rm -rf "$res/share/icons/Adwaita/cursors"
-mkdir -p "$res/share/icons/hicolor"
-cp "$brew/share/icons/hicolor/index.theme" "$res/share/icons/hicolor/"
-from_brew "$brew/share/icons/Adwaita/index.theme" "$brew/share/icons/hicolor/index.theme"
-for theme in Adwaita hicolor; do
-    gtk4-update-icon-cache -q -t -f "$res/share/icons/$theme" || warn "could not build the $theme icon cache"
-done
-
 log "CA certificates"
 ca=
 for candidate in "$(brew --prefix ca-certificates)/share/ca-certificates/cacert.pem" \
@@ -316,18 +273,12 @@ cp -L "$ca" "$res/etc/ssl/cert.pem"
 cp -L "$ca" "$res/etc/ssl/certs/ca-bundle.crt"
 from_brew "$ca"
 
-if [ -d "$brew/etc/fonts" ]; then
-    cp -RL "$brew/etc/fonts" "$res/etc/"
-    # $brew/etc is outside the Cellar: name the formula.
-    from_brew "$(brew --prefix fontconfig)/lib/libfontconfig.1.dylib"
-fi
-
 log "translations"
 # The catalogues of the libraries (Swell's own are in the binary).
 find -L "$brew/share/locale" -path '*/LC_MESSAGES/*.mo' 2>/dev/null |
     while IFS= read -r mo; do
         case $(basename "$mo") in
-            gtk40.mo | libadwaita.mo | glib20.mo | gstreamer-1.0.mo | gst-plugins-base-1.0.mo | \
+            glib20.mo | gstreamer-1.0.mo | gst-plugins-base-1.0.mo | \
                 gst-plugins-good-1.0.mo | gst-plugins-bad-1.0.mo) ;;
             *) continue ;;
         esac
@@ -336,7 +287,6 @@ find -L "$brew/share/locale" -path '*/LC_MESSAGES/*.mo' 2>/dev/null |
         cp -L "$mo" "$res/share/locale/$lang_dir"
         from_brew "$mo"
     done
-[ -f "$res/share/locale/es/LC_MESSAGES/gtk40.mo" ] || warn "GTK's Spanish translation was not found"
 
 log "icon"
 iconset=$(mktemp -d)/swell.iconset
@@ -397,18 +347,16 @@ while read -r formula version; do
     done
     $found || warn "$formula keeps no licence file (BUNDLED-PACKAGES.txt names its licence)"
 done <"$work/formulae"
-# The CA list (Mozilla's, MPL-2.0) and the Adwaita icons (CC-BY-SA-3.0 or
-# LGPL-3.0-or-later) are data whose formulae may not keep the text.
-mkdir -p "$res/licenses/ca-certificates" "$res/licenses/adwaita-icon-theme"
+# The CA list (Mozilla's, MPL-2.0) is data whose formula may not keep the text.
+mkdir -p "$res/licenses/ca-certificates"
 cp "$root/packaging/licenses/MPL-2.0.txt" "$res/licenses/ca-certificates/"
-cp "$root/packaging/licenses/CC-BY-SA-3.0.txt" "$res/licenses/adwaita-icon-theme/"
 log "$(wc -l <"$work/formulae" | tr -d ' ') Homebrew formulae bundled"
 
 # --- Launcher and Info.plist ---------------------------------------------------------------
 log "launcher"
 cat >"$macos/Swell" <<'EOF'
 #!/bin/sh
-# Swell.app launcher: points GLib, GTK and GStreamer at the bundled copies,
+# Swell.app launcher: points GLib and GStreamer at the bundled copies,
 # then runs the real binary.
 contents=$(cd "$(dirname "$0")/.." && pwd -P)
 res=$contents/Resources
@@ -416,26 +364,13 @@ plugins=$res/lib
 cache=$HOME/Library/Caches/io.github.oxakromax.SwellPlayer
 mkdir -p "$cache"
 
-# gdk-pixbuf (built non-relocatable) wants absolute module paths.
-escaped=$(printf '%s\n' "$plugins" | sed 's/[\\&|]/\\&/g')
-sed "s|@PLUGINS@|$escaped|g" "$res/loaders.cache.in" >"$cache/loaders.cache.$$" &&
-    mv -f "$cache/loaders.cache.$$" "$cache/loaders.cache"
-
 # GStreamer's soup plugins dlopen() libsoup by its bare name.
 export DYLD_FALLBACK_LIBRARY_PATH="$contents/Frameworks:/usr/lib"
-export GDK_PIXBUF_MODULE_FILE="$cache/loaders.cache"
-export GDK_PIXBUF_MODULEDIR="$plugins/gdk-pixbuf/loaders"
 export GIO_MODULE_DIR="$plugins/gio-modules"
-export GSETTINGS_SCHEMA_DIR="$res/share/glib-2.0/schemas"
-export XDG_DATA_DIRS="$res/share"
 export GST_PLUGIN_SYSTEM_PATH_1_0="$plugins/gstreamer-1.0"
 export GST_PLUGIN_SCANNER_1_0="$contents/MacOS/gst-plugin-scanner"
 export GST_REGISTRY_1_0="$cache/gstreamer-registry-$(uname -m).bin"
 unset GST_PLUGIN_PATH GST_PLUGIN_PATH_1_0 GST_PLUGIN_SYSTEM_PATH GST_PLUGIN_SCANNER
-if [ -d "$res/etc/fonts" ]; then
-    export FONTCONFIG_PATH="$res/etc/fonts"
-fi
-
 # Older macOS passes a process serial number to apps opened from Finder.
 for arg; do
     shift
@@ -469,6 +404,15 @@ cat >"$contents/Info.plist" <<EOF
   <array>
     <string>en</string>
     <string>es</string>
+    <string>de</string>
+    <string>fr</string>
+    <string>it</string>
+    <string>ja</string>
+    <string>ko</string>
+    <string>pt-BR</string>
+    <string>ru</string>
+    <string>zh-Hans</string>
+    <string>zh-Hant</string>
   </array>
   <key>CFBundleDisplayName</key>
   <string>Swell</string>
@@ -563,7 +507,8 @@ run_bundled() {
         "$@"
 }
 for element in playbin3 uridecodebin3 urisourcebin decodebin3 parsebin souphttpsrc dashdemux2 qtdemux \
-    flacparse flacdec audioconvert audioresample volume autoaudiosink osxaudiosink typefind queue2; do
+    flacparse flacdec audioconvert audioresample volume autoaudiosink osxaudiosink typefind queue2 \
+    appsink videoconvertscale; do
     run_bundled "$macos/gst-inspect-1.0" --exists "$element" 2>>"$test_cache/dyld.log" ||
         die "GStreamer element $element is not available in the bundle"
 done

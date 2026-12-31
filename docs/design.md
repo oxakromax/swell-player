@@ -1,4 +1,9 @@
-# Swell: interface design specification
+# Swell: design specification of the GTK interface
+
+> **This is the previous interface.** Since 2.0.0 Swell's interface is the
+> one described in [`marea/README.md`](../marea/README.md); this document
+> specifies the GTK one, which stays in the repository (`gtk/`, `src/ui/`)
+> and is not packaged.
 
 Design document for implementing directly in gtk4-rs 0.11 (GTK 4.20 API) and
 libadwaita 0.9 (API up to 1.8). It covers all of `docs/features.md`. UI text

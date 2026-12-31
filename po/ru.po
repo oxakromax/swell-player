@@ -2309,3 +2309,15 @@ msgstr "Не удалось загрузить вашу библиотеку"
 #: src/ui/window.rs:801
 msgid "Couldn't open the track"
 msgstr "Не удалось открыть трек"
+
+#: marea/src/frame.rs
+msgid "Minimize"
+msgstr "Свернуть"
+
+#: marea/src/frame.rs
+msgid "Maximize"
+msgstr "Развернуть"
+
+#: marea/src/frame.rs
+msgid "Restore"
+msgstr "Восстановить"

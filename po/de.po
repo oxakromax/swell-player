@@ -2310,3 +2310,15 @@ msgstr "Ihre Bibliothek konnte nicht geladen werden"
 #: src/ui/window.rs:801
 msgid "Couldn't open the track"
 msgstr "Der Titel konnte nicht geöffnet werden"
+
+#: marea/src/frame.rs
+msgid "Minimize"
+msgstr "Minimieren"
+
+#: marea/src/frame.rs
+msgid "Maximize"
+msgstr "Maximieren"
+
+#: marea/src/frame.rs
+msgid "Restore"
+msgstr "Verkleinern"

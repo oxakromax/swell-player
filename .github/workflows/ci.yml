@@ -22,8 +22,8 @@ env:
 # caches are keyed on Cargo.lock, so a run only saves a new one when the
 # dependencies change.
 jobs:
-  # GitHub's Ubuntu runners ship a GTK and libadwaita older than Swell
-  # needs, so Linux jobs run in containers with current ones.
+  # Swell, and its GTK interface before 2.0 (gtk/), which no package carries
+  # but keeps building: Arch has a GTK and libadwaita recent enough for it.
   linux:
     name: Linux (Arch) – fmt, clippy, test
     runs-on: ubuntu-latest
@@ -35,7 +35,9 @@ jobs:
       - name: Install dependencies
         run: |
           pacman -Syu --noconfirm --needed base-devel git python rust cargo-about \
-            gtk4 libadwaita gstreamer gst-plugins-base gst-plugins-good sqlite
+            gstreamer gst-plugins-base gst-plugins-good sqlite \
+            fontconfig freetype2 libxcb libxkbcommon libxkbcommon-x11 wayland \
+            gtk4 libadwaita
           rustc --version && cargo --version && cargo clippy --version && cargo fmt --version
 
       - uses: actions/checkout@v7
@@ -74,13 +76,13 @@ jobs:
         run: cargo fmt --all -- --check
 
       - name: clippy
-        run: cargo clippy --locked --all-targets -- -D warnings
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
 
       - name: Tests
-        run: cargo test --locked
+        run: cargo test --locked --workspace
 
       - name: Build
-        run: cargo build --locked
+        run: cargo build --locked --workspace
 
   # The AUR package (packaging/aur/swell-player-git) built from this commit
   # with stock makepkg, as an AUR user would: a non-root user, Arch's default
@@ -128,12 +130,12 @@ jobs:
           pacman -Qip ./swell-player-git-[0-9]*.pkg.tar.*
           pacman -Qlp ./swell-player-git-[0-9]*.pkg.tar.*
 
-  # The `adw-1-8` feature (on by default) uses libadwaita 1.8 / GTK 4.20 API;
-  # without it Swell must build against Debian 13's GTK 4.18 and adw 1.7.
-  linux-old-gtk:
-    name: Linux (Debian 13) – no default features
+  # The oldest system the packages promise to run on (GLib 2.80, GStreamer
+  # 1.24, glibc 2.39): the release's tarball and .deb are built on it.
+  linux-oldest:
+    name: Linux (Ubuntu 24.04) – clippy, test
     runs-on: ubuntu-latest
-    container: debian:trixie
+    container: ubuntu:24.04
     defaults:
       run:
         shell: bash
@@ -142,10 +144,11 @@ jobs:
         run: |
           apt-get update
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            build-essential ca-certificates curl git pkgconf \
-            libgtk-4-dev libadwaita-1-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
-            libglib2.0-dev-bin libsqlite3-dev
-          # Debian's rustc is older than Swell's rust-version.
+            build-essential ca-certificates cmake curl git pkgconf \
+            libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev gstreamer1.0-plugins-base \
+            gstreamer1.0-plugins-good libsqlite3-dev libfontconfig-dev libfreetype-dev \
+            libwayland-dev libx11-xcb-dev libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev
+          # Ubuntu's rustc is older than Swell's rust-version.
           curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs |
             sh -s -- -y --profile minimal --default-toolchain stable --component clippy
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
@@ -161,21 +164,18 @@ jobs:
             ~/.cargo/registry/cache
             ~/.cargo/git/db
             target
-          key: linux-trixie-${{ hashFiles('Cargo.lock') }}
+          key: linux-noble-${{ hashFiles('Cargo.lock') }}
           restore-keys: |
-            linux-trixie-
+            linux-noble-
 
       - name: Versions
-        run: pkg-config --modversion gtk4 libadwaita-1 gstreamer-1.0
+        run: pkg-config --modversion glib-2.0 gstreamer-1.0
 
-      - name: clippy without default features
-        run: cargo clippy --locked --all-targets --no-default-features -- -D warnings
+      - name: clippy
+        run: cargo clippy --locked --all-targets -- -D warnings
 
-      - name: Tests without default features
-        run: cargo test --locked --no-default-features
-
-      - name: Build without default features
-        run: cargo build --locked --no-default-features
+      - name: Tests
+        run: cargo test --locked
 
   windows:
     name: Windows (MSYS2 UCRT64) – clippy, build, test
@@ -206,8 +206,6 @@ jobs:
             mingw-w64-ucrt-x86_64-nasm
             mingw-w64-ucrt-x86_64-pkgconf
             mingw-w64-ucrt-x86_64-glib2
-            mingw-w64-ucrt-x86_64-gtk4
-            mingw-w64-ucrt-x86_64-libadwaita
             mingw-w64-ucrt-x86_64-gstreamer
             mingw-w64-ucrt-x86_64-gst-plugins-base
             mingw-w64-ucrt-x86_64-gst-plugins-good
@@ -229,9 +227,9 @@ jobs:
           rustc -vV
           cargo --version
           cargo clippy --version
-          pkg-config --modversion gtk4 libadwaita-1 gstreamer-1.0
+          pkg-config --modversion glib-2.0 gstreamer-1.0
 
-      # The Windows-only code (keyring, SMTC, gdk-win32, the bundle setup)
+      # The Windows-only code (keyring, SMTC, the bundle setup)
       # is linted nowhere else.
       - name: clippy
         run: cargo clippy --locked --bins --tests -- -D warnings
@@ -241,6 +239,20 @@ jobs:
 
       - name: Tests
         run: cargo test --locked
+
+      # The runner has no graphics card, but Windows draws Direct3D without
+      # one. A picture of what it looks like is kept with the run.
+      - name: The window opens
+        shell: pwsh
+        run: |
+          $env:PATH = "$(msys2 -c 'cygpath -w /ucrt64/bin');$env:PATH"
+          packaging/windows/open-window.ps1 -Program target/debug/swell-player.exe -Picture window-windows.png
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: window-windows
+          path: window-windows.*
 
   macos:
     name: macOS (arm64) – clippy, build, test
@@ -255,12 +267,12 @@ jobs:
           HOMEBREW_NO_AUTO_UPDATE: "1"
           HOMEBREW_NO_INSTALL_CLEANUP: "1"
         run: |
-          brew install gtk4 libadwaita gstreamer pkgconf sqlite
+          brew install gstreamer pkgconf sqlite
           rustup toolchain install stable --profile minimal --component clippy
           rustup default stable
           rustc -vV
           cargo clippy --version
-          pkg-config --modversion gtk4 libadwaita-1 gstreamer-1.0
+          pkg-config --modversion glib-2.0 gstreamer-1.0
 
       - uses: actions/cache@v6
         with:
@@ -291,3 +303,12 @@ jobs:
       - name: Tests
         timeout-minutes: 15
         run: cargo test --locked
+
+      - name: The window opens
+        run: packaging/macos/open-window.sh target/debug/swell-player window-macos.png
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: window-macos
+          path: window-macos.*

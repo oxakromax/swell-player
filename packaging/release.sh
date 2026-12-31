@@ -5,7 +5,6 @@
 #   packaging/release.sh version            prints the version in Cargo.toml
 #   packaging/release.sh check-tag TAG      fails unless TAG is v<version>
 #   packaging/release.sh build [ARGS...]    cargo build --release --locked ARGS
-#                                           (e.g. --no-default-features)
 #   packaging/release.sh licenses [FILE]    third-party notices of the Rust crates, with
 #                                           cargo-about (default target/release/THIRD-PARTY-LICENSES.txt)
 #   packaging/release.sh tarball [OUTDIR]   swell-player-<v>-linux-<arch>.tar.gz
@@ -16,10 +15,9 @@
 # OUTDIR defaults to dist/. The tarball, .deb and .rpm all package the
 # binary and THIRD-PARTY-LICENSES.txt from target/release, so run `build`
 # first (`licenses` runs by itself when the notices are missing and
-# cargo-about is installed). The .deb and the tarball of a release come
-# from a `--no-default-features` build (GTK 4.18 and libadwaita 1.7 are
-# enough) on Debian 13, so they run on Debian 13, Ubuntu 25.04 and
-# anything newer. The Windows and macOS bundles take the same notices
+# cargo-about is installed). The .deb and the tarball of a release are
+# built on Ubuntu 24.04, so they run there, on Debian 13 and on anything
+# newer. The Windows and macOS bundles take the same notices
 # (packaging/windows/bundle.sh, packaging/macos/bundle.sh).
 set -euo pipefail
 
@@ -122,10 +120,10 @@ write_install_script() {
 #   ./install.sh --prefix DIR    into DIR
 #   add --uninstall to remove what these commands installed
 #
-# Swell needs GTK >= 4.18, libadwaita >= 1.7, glibc >= 2.41 (Debian 13,
-# Ubuntu 25.04 or newer) and GStreamer with the "base" and "good" plugin
-# sets (gst-plugins-good has the DASH demuxer used for Hi-Res streams).
-# Install them with your distribution's packages.
+# Swell needs glibc >= 2.39 (Ubuntu 24.04, Debian 13 or newer), a Vulkan or
+# OpenGL ES driver, libxkbcommon-x11 and GStreamer with the "base" and "good"
+# plugin sets (gst-plugins-good has the DASH demuxer used for Hi-Res
+# streams). Install them with your distribution's packages.
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -197,7 +195,10 @@ cmd_rpm() {
     licenses >/dev/null
     mkdir -p "$out"
     # Assets in the metadata name target/release/..., relative to the crate.
-    (cd "$root" && cargo generate-rpm --output "$out")
+    # It ignores a script that fails, so the script is tried here first.
+    local requires="$root/packaging/linux/rpm-requires.sh"
+    [ -n "$(binary | "$requires")" ] || die "no library requirements found (objdump is in binutils)"
+    (cd "$root" && cargo generate-rpm --auto-req "$requires" --output "$out")
 }
 
 cmd_checksums() {
@@ -222,5 +223,5 @@ case $command in
     deb) cmd_deb "$@" ;;
     rpm) cmd_rpm "$@" ;;
     checksums) cmd_checksums "$@" ;;
-    *) sed -n '2,23p' "${BASH_SOURCE[0]}" >&2; exit 2 ;;
+    *) sed -n '2,22p' "${BASH_SOURCE[0]}" >&2; exit 2 ;;
 esac

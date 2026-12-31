@@ -12,17 +12,16 @@
 [![Latest release](https://img.shields.io/github/v/release/oxakromax/swell-player)](https://github.com/oxakromax/swell-player/releases/latest)
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](COPYING)
 
-![Swell показывает альбом; панель «Сейчас играет» закреплена справа](docs/screenshots/album.png)
+![Swell воспроизводит трек: обложка — солнце, садящееся в море, а громкость трека — волна для перемотки](docs/screenshots/now-playing.png)
 
 </div>
 
-Swell написан на Rust с использованием [gtk4-rs](https://gtk-rs.org),
-[libadwaita](https://gnome.pages.gitlab.gnome.org/libadwaita/) и
-[GStreamer](https://gstreamer.freedesktop.org/). Ваша библиотека открывается
-мгновенно из локального кэша, Hi-Res FLAC доходит до звукового сервера
-без изменений, а интерфейс подстраивается под любой размер окна, от
-телефонного до широкого десктопного, при этом потребляя лишь малую долю
-памяти по сравнению с другими клиентами ([замеры](#замеры)).
+Swell написан на Rust с использованием [GPUI](https://gpui.rs) и
+[GStreamer](https://gstreamer.freedesktop.org/). Обложка того, что играет,
+окрашивает всё окно и садится, как солнце, по ходу трека. Ваша библиотека
+открывается мгновенно из локального кэша, Hi-Res FLAC доходит до звукового
+сервера без изменений, а интерфейс подстраивается под любой размер окна, от
+телефонного до широкого десктопного.
 
 > [!NOTE]
 > Swell не связан с TIDAL и не одобрен и не поддерживается TIDAL. Он
@@ -38,7 +37,6 @@ Swell написан на Rust с использованием [gtk4-rs](https:/
 - [Воспроизведение bit-perfect](#воспроизведение-bit-perfect)
 - [Языки](#языки)
 - [Конфиденциальность](#конфиденциальность)
-- [Замеры](#замеры)
 - [Разработка](#разработка)
 - [Лицензия](#лицензия)
 
@@ -82,32 +80,38 @@ Swell написан на Rust с использованием [gtk4-rs](https:/
   `playerctl`.
 
 **Интерфейс**
-- Дизайн libadwaita, следующий светлому/тёмному стилю и акцентному цвету
-  системы, с тремя вариантами компоновки: широкая с закреплённой панелью
-  «Сейчас играет», обычная и узкая с нижней панелью и мини-плеером.
-- Полное управление с клавиатуры (Пробел, Ctrl+←/→, Ctrl+F, Ctrl+L, F6…;
-  Ctrl+? показывает все комбинации клавиш) и доступные имена у каждого
-  элемента управления.
+- Окно берёт цвета обложки, и текст всегда остаётся читаемым. Обложка
+  (анимированная, если она есть у альбома) садится по ходу трека, а
+  громкость самого трека — это волна для перемотки, которая движется в такт.
+- Три вида под рукой: ваша коллекция, то, что играет, и текст песни, с
+  боковой панелью и очередью, которые открываются в любом из них.
+- Покой, когда окна не видно: на паузе или в скрытом окне ничего не
+  рисуется.
+- Полное управление с клавиатуры (Пробел, ←/→, 1/2/3, /, Q…; Ctrl+?
+  показывает все комбинации клавиш), меню по правому щелчку и
+  перетаскивание.
 - Доступен на одиннадцати языках (см. [Языки](#языки)).
 
 ## Скриншоты
 
-| Главная | Поиск |
+| Альбом | Синхронизированные тексты |
 |---|---|
-| ![Лента главной с быстрым доступом, миксами и недавно прослушанным](docs/screenshots/home.png) | ![Результаты поиска «yoasobi» с лучшим результатом, треками и исполнителями](docs/screenshots/search.png) |
-| **Синхронизированные тексты** | **Светлый стиль** |
-| ![Панель «Сейчас играет» с очередью воспроизведения](docs/screenshots/now-playing.png) | ![Страница альбома в светлом стиле](docs/screenshots/light.png) |
+| ![Страница альбома с треками, боковой панелью и плеером](docs/screenshots/album.png) | ![Синхронизированный текст поднимается из воды](docs/screenshots/lyrics.png) |
+| **Поиск** | **Очередь** |
+| ![Результаты поиска с лучшим результатом и треками](docs/screenshots/search.png) | ![Панель очереди открыта рядом с альбомом](docs/screenshots/queue.png) |
 
 <p align="center">
-  <img src="docs/screenshots/narrow.png" width="300" alt="Узкая компоновка с мини-плеером и нижней панелью навигации">
+  <img src="docs/screenshots/narrow.png" width="300" alt="Плеер в узком окне">
 </p>
+
+Песни, исполнители и обложки на этих изображениях вымышлены.
 
 ## Установка
 
 Пакеты для каждого выпуска находятся на
 [странице выпусков](https://github.com/oxakromax/swell-player/releases).
-Для Swell нужны GTK ≥ 4.18, libadwaita ≥ 1.7 и GStreamer с базовыми и
-«хорошими» (good) плагинами; пакеты подтягивают их сами.
+Для Swell нужны графический драйвер с Vulkan или OpenGL ES и GStreamer с
+базовыми и «хорошими» (good) плагинами; пакеты подтягивают их сами.
 
 ### Arch Linux (AUR)
 
@@ -136,8 +140,8 @@ flatpak run io.github.oxakromax.SwellPlayer
 
 ### Debian и Ubuntu
 
-Требуется Debian 13 (trixie), Ubuntu 25.04 или новее (GTK ≥ 4.18 и
-libadwaita ≥ 1.7). Скачайте `.deb` со страницы выпусков:
+Требуется Ubuntu 24.04, Debian 13 (trixie) или новее. Скачайте `.deb` со
+страницы выпусков:
 
 ```bash
 sudo apt install ./swell-player_*.deb
@@ -167,7 +171,7 @@ sudo dnf install ./swell-player-*.rpm
 настройки → Конфиденциальность и безопасность → Всё равно открыть**. Так
 как каждый выпуск подписывается ad hoc, после обновления macOS может снова
 запросить доступ к записи Swell в связке ключей: выберите **Всегда
-разрешать**. Ссылки `tidal://` в macOS пока не открывают Swell, а образ для
+разрешать**. Образ для
 Intel (x86_64) собирается по возможности, поэтому в выпуске его может не
 быть.
 
@@ -177,28 +181,28 @@ Intel (x86_64) собирается по возможности, поэтому 
 ### Из исходного кода
 
 Вам понадобятся Rust ≥ 1.96 ([rustup](https://rustup.rs), если в вашем
-дистрибутиве версия старее), GTK ≥ 4.20 и libadwaita ≥ 1.8 (или GTK 4.18 и
-libadwaita 1.7 с `--no-default-features`), GStreamer ≥ 1.24, SQLite и
-`glib-compile-resources` из GLib.
+дистрибутиве версия старее), компилятор C, CMake, GLib ≥ 2.80,
+GStreamer ≥ 1.24, SQLite и библиотеки ниже.
 
 <details>
 <summary>Зависимости для сборки по дистрибутивам</summary>
 
 ```bash
 # Arch Linux
-sudo pacman -S --needed rust pkgconf gtk4 libadwaita sqlite \
-    gstreamer gst-plugins-base gst-plugins-good
+sudo pacman -S --needed rust cmake pkgconf sqlite fontconfig wayland libxcb \
+    libxkbcommon libxkbcommon-x11 gstreamer gst-plugins-base gst-plugins-good
 
-# Debian 13 / Ubuntu: their rustc is too old, so install Rust with rustup,
-# and build with `make CARGOFLAGS=--no-default-features` where GTK is
-# older than 4.20 (Debian 13 ships 4.18)
-sudo apt install build-essential pkg-config libgtk-4-dev libadwaita-1-dev \
-    libsqlite3-dev libglib2.0-dev-bin libgstreamer1.0-dev \
+# Ubuntu 24.04 / Debian 13: their rustc is too old, so install Rust with rustup
+sudo apt install build-essential cmake pkg-config libsqlite3-dev \
+    libfontconfig-dev libfreetype-dev libwayland-dev libx11-xcb-dev libxcb1-dev \
+    libxkbcommon-dev libxkbcommon-x11-dev libgstreamer1.0-dev \
     libgstreamer-plugins-base1.0-dev gstreamer1.0-plugins-good
 
 # Fedora
-sudo dnf install cargo pkgconf-pkg-config gtk4-devel libadwaita-devel sqlite-devel \
-    glib2-devel gstreamer1-devel gstreamer1-plugins-base-devel gstreamer1-plugins-good
+sudo dnf install cargo gcc-c++ cmake pkgconf-pkg-config sqlite-devel glib2-devel \
+    fontconfig-devel freetype-devel wayland-devel libxcb-devel libxkbcommon-devel \
+    libxkbcommon-x11-devel gstreamer1-devel gstreamer1-plugins-base-devel \
+    gstreamer1-plugins-good
 ```
 
 `gst-plugins-good` содержит демультиплексор DASH (`dashdemux2`), который
@@ -300,33 +304,6 @@ Swell говорит на **английском**, **испанском**, **ф
   чтобы проверить, нет ли нового выпуска; при этом отправляется лишь версия
   Swell (см. [Обновления](#обновления)). В нём нет аналитики, отправки отчётов
   о сбоях и других сторонних служб.
-
-## Замеры
-
-Swell в сравнении с [High Tide](https://github.com/Nokse22/high-tide) 1.6
-(Python + PyGObject) на одном и том же компьютере, оба в безголовом сеансе
-KWin (`kwin_wayland --virtual`, 1280×860) с сохранённым сеансом. Медианы по
-трём запускам; память считывалась из `/proc` (RssAnon — собственная куча
-приложения; RSS также включает общие библиотеки и около 250 МБ отображений
-драйвера GPU, которые есть у любого приложения GTK 4). Показатели простоя
-усреднены за 10 с без воспроизведения.
-
-| | Swell | High Tide |
-|---|---|---|
-| Главная на экране: RssAnon / RSS | **61 МБ / 360 МБ** | 131 МБ / 504 МБ |
-| 1 295 избранных треков на экране, из кэша | **0,42 с** после запуска (синхронизация с TIDAL — 0,50 с) | — ¹ |
-| … без кэша Swell | первые 100 за **0,59 с**, все за 1,2–1,9 с | — ¹ |
-| Вид «Избранное»: RssAnon / RSS | 85 МБ / 371 МБ | — ¹ |
-| Загрузка ЦП в простое / пробуждения главного потока | ~0 % / 1,1 в секунду | ~0 % / 0,1 в секунду |
-| Потоки | 15 | 19 |
-| Hi-Res-трек выбран → звук | **0,67 с** (24 бит/96 кГц, доходит до PipeWire как S24_32 на частоте 96 кГц) | — |
-
-¹ High Tide не кэширует избранное и не умеет открывать список избранного
-напрямую; на тестовом стенде proof of concept Swell показал 13,3 с у High
-Tide на отображение того же списка против 0,3 с у Swell.
-
-Компьютер: Arch Linux, KDE Plasma 6 (Wayland), GTK 4.24, libadwaita 1.10,
-GStreamer 1.28, Rust 1.99, релизная сборка.
 
 ## Разработка
 

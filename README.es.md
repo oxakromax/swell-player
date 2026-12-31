@@ -12,17 +12,16 @@
 [![Última versión](https://img.shields.io/github/v/release/oxakromax/swell-player)](https://github.com/oxakromax/swell-player/releases/latest)
 [![Licencia: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](COPYING)
 
-![Swell mostrando un álbum, con el panel de reproducción acoplado a la derecha](docs/screenshots/album.png)
+![Swell reproduciendo una canción: su portada es un sol que se pone en el mar y su volumen es la ola con la que se avanza](docs/screenshots/now-playing.png)
 
 </div>
 
-Swell está escrito en Rust con [gtk4-rs](https://gtk-rs.org),
-[libadwaita](https://gnome.pages.gitlab.gnome.org/libadwaita/) y
-[GStreamer](https://gstreamer.freedesktop.org/). Tu biblioteca se abre al
-instante desde una caché local, el FLAC Hi-Res llega intacto al servidor de
-sonido, y la interfaz se adapta desde ventanas del tamaño de un teléfono
-hasta escritorios anchos, con una fracción de la memoria de otros clientes
-([mediciones](#mediciones)).
+Swell está escrito en Rust con [GPUI](https://gpui.rs) y
+[GStreamer](https://gstreamer.freedesktop.org/). La portada de lo que suena
+tiñe toda la ventana y se pone como un sol a medida que avanza la canción.
+Tu biblioteca se abre al instante desde una caché local, el FLAC Hi-Res
+llega intacto al servidor de sonido, y la interfaz se adapta desde ventanas
+del tamaño de un teléfono hasta escritorios anchos.
 
 > [!NOTE]
 > Swell no está afiliado a TIDAL ni cuenta con su respaldo o soporte. Usa
@@ -38,7 +37,6 @@ hasta escritorios anchos, con una fracción de la memoria de otros clientes
 - [Reproducción bit-perfect](#reproducción-bit-perfect)
 - [Idiomas](#idiomas)
 - [Privacidad](#privacidad)
-- [Mediciones](#mediciones)
 - [Desarrollo](#desarrollo)
 - [Licencia](#licencia)
 
@@ -83,32 +81,38 @@ hasta escritorios anchos, con una fracción de la memoria de otros clientes
   `playerctl` funcionan.
 
 **Interfaz**
-- Diseño libadwaita que sigue el estilo claro u oscuro y el color de acento
-  del sistema, con tres diseños: ancho con el panel de reproducción
-  acoplado, normal, y estrecho con una hoja inferior y un minirreproductor.
-- Control total por teclado (Espacio, Ctrl+←/→, Ctrl+F, Ctrl+L, F6…; Ctrl+?
-  lista todos los atajos) y nombres accesibles en todos los controles.
+- La ventana toma sus colores de la portada, siempre con textos legibles.
+  La portada, animada si el álbum tiene una así, se pone a medida que avanza
+  la canción, y el volumen de la propia canción es la ola con la que te
+  mueves por ella, al ritmo de la música.
+- Tres vistas a mano: tu colección, lo que suena y la letra, con una barra
+  lateral y un panel de la cola que se abren en cualquiera de ellas.
+- En reposo cuando no se ve: en pausa o con la ventana oculta no dibuja nada.
+- Control total por teclado (Espacio, ←/→, 1/2/3, /, Q…; Ctrl+? lista todos
+  los atajos), menús con el clic derecho y arrastrar y soltar.
 - En inglés, español, francés, alemán, italiano, portugués de Brasil, ruso,
   japonés, coreano y chino (simplificado y tradicional).
 
 ## Capturas de pantalla
 
-| Inicio | Búsqueda |
+| Un álbum | Letras sincronizadas |
 |---|---|
-| ![Portada de Inicio con accesos directos, mixes y escuchado recientemente](docs/screenshots/home.png) | ![Resultados de búsqueda de "yoasobi" con un resultado destacado, canciones y artistas](docs/screenshots/search.png) |
-| **Letras sincronizadas** | **Estilo claro** |
-| ![Panel de reproducción mostrando la cola](docs/screenshots/now-playing.png) | ![La página de un álbum en el estilo claro](docs/screenshots/light.png) |
+| ![La página de un álbum con sus canciones, la barra lateral y el reproductor](docs/screenshots/album.png) | ![Letras sincronizadas que salen del agua](docs/screenshots/lyrics.png) |
+| **Búsqueda** | **La cola** |
+| ![Resultados de búsqueda con un resultado destacado y canciones](docs/screenshots/search.png) | ![El panel de la cola abierto junto a un álbum](docs/screenshots/queue.png) |
 
 <p align="center">
-  <img src="docs/screenshots/narrow.png" width="300" alt="Diseño estrecho con el minirreproductor y la barra de navegación inferior">
+  <img src="docs/screenshots/narrow.png" width="300" alt="El reproductor en una ventana estrecha">
 </p>
+
+Las canciones, los artistas y las portadas de estas imágenes son inventados.
 
 ## Instalación
 
 Los paquetes de cada versión están en la
 [página de Releases](https://github.com/oxakromax/swell-player/releases).
-Swell necesita GTK ≥ 4.18, libadwaita ≥ 1.7 y GStreamer con los plugins
-base y good; los paquetes los instalan como dependencias.
+Swell necesita un controlador gráfico con Vulkan u OpenGL ES, y GStreamer
+con los plugins base y good; los paquetes los instalan como dependencias.
 
 ### Arch Linux (AUR)
 
@@ -136,8 +140,8 @@ flatpak run io.github.oxakromax.SwellPlayer
 
 ### Debian y Ubuntu
 
-Requiere Debian 13 (trixie), Ubuntu 25.04 o posterior (GTK ≥ 4.18 y
-libadwaita ≥ 1.7). Descarga el `.deb` de la página de Releases:
+Requiere Ubuntu 24.04, Debian 13 (trixie) o posterior. Descarga el `.deb` de
+la página de Releases:
 
 ```bash
 sudo apt install ./swell-player_*.deb
@@ -166,8 +170,7 @@ haz clic derecho (o Control-clic) sobre ella y elige **Abrir**; en macOS 15
 y posteriores, ábrela una vez y luego permítela en **Ajustes del Sistema →
 Privacidad y seguridad → Abrir igualmente**. Como cada versión se firma ad
 hoc, macOS puede volver a pedir acceso al elemento de Swell en el Llavero
-tras una actualización: elige **Permitir siempre**. Los enlaces `tidal://`
-aún no abren Swell en macOS, y la imagen de disco para Intel (x86_64) se
+tras una actualización: elige **Permitir siempre**. La imagen de disco para Intel (x86_64) se
 ofrece sin garantías, así que puede faltar en alguna versión.
 
 Las compilaciones para Windows y macOS son más recientes que la de Linux:
@@ -176,28 +179,28 @@ MPRIS y las notas sobre bit-perfect de más abajo son específicas de Linux.
 ### Desde el código fuente
 
 Necesitas Rust ≥ 1.96 ([rustup](https://rustup.rs) si el de tu
-distribución es más antiguo), GTK ≥ 4.20 y libadwaita ≥ 1.8 (o GTK 4.18 y
-libadwaita 1.7 con `--no-default-features`), GStreamer ≥ 1.24, SQLite y
-`glib-compile-resources` de GLib.
+distribución es más antiguo), un compilador de C, CMake, GLib ≥ 2.80,
+GStreamer ≥ 1.24, SQLite y las bibliotecas de abajo.
 
 <details>
 <summary>Dependencias de compilación por distribución</summary>
 
 ```bash
 # Arch Linux
-sudo pacman -S --needed rust pkgconf gtk4 libadwaita sqlite \
-    gstreamer gst-plugins-base gst-plugins-good
+sudo pacman -S --needed rust cmake pkgconf sqlite fontconfig wayland libxcb \
+    libxkbcommon libxkbcommon-x11 gstreamer gst-plugins-base gst-plugins-good
 
-# Debian 13 / Ubuntu: their rustc is too old, so install Rust with rustup,
-# and build with `make CARGOFLAGS=--no-default-features` where GTK is
-# older than 4.20 (Debian 13 ships 4.18)
-sudo apt install build-essential pkg-config libgtk-4-dev libadwaita-1-dev \
-    libsqlite3-dev libglib2.0-dev-bin libgstreamer1.0-dev \
+# Ubuntu 24.04 / Debian 13: their rustc is too old, so install Rust with rustup
+sudo apt install build-essential cmake pkg-config libsqlite3-dev \
+    libfontconfig-dev libfreetype-dev libwayland-dev libx11-xcb-dev libxcb1-dev \
+    libxkbcommon-dev libxkbcommon-x11-dev libgstreamer1.0-dev \
     libgstreamer-plugins-base1.0-dev gstreamer1.0-plugins-good
 
 # Fedora
-sudo dnf install cargo pkgconf-pkg-config gtk4-devel libadwaita-devel sqlite-devel \
-    glib2-devel gstreamer1-devel gstreamer1-plugins-base-devel gstreamer1-plugins-good
+sudo dnf install cargo gcc-c++ cmake pkgconf-pkg-config sqlite-devel glib2-devel \
+    fontconfig-devel freetype-devel wayland-devel libxcb-devel libxkbcommon-devel \
+    libxkbcommon-x11-devel gstreamer1-devel gstreamer1-plugins-base-devel \
+    gstreamer1-plugins-good
 ```
 
 `gst-plugins-good` aporta el demultiplexor DASH (`dashdemux2`) que se usa
@@ -301,35 +304,6 @@ pantalla nunca mezcle dos.
   versión nueva, algo que no envía más que la versión de Swell (consulta
   [Actualizaciones](#actualizaciones)). No tiene analíticas, informes de
   fallos ni otros servicios de terceros.
-
-## Mediciones
-
-Swell frente a [High Tide](https://github.com/Nokse22/high-tide) 1.6
-(Python + PyGObject) en la misma máquina, ambos en una sesión de KWin sin
-pantalla (`kwin_wayland --virtual`, 1280×860) con una sesión iniciada.
-Medianas de tres ejecuciones; memoria leída de `/proc` (RssAnon es el heap
-propio de la aplicación; RSS también cuenta las bibliotecas compartidas y
-unos 250 MB de mapeos del controlador de la GPU que tiene aquí cualquier
-aplicación GTK 4). Las cifras en reposo son promedios de 10 s sin
-reproducir nada.
-
-| | Swell | High Tide |
-|---|---|---|
-| Inicio en pantalla: RssAnon / RSS | **61 MB / 360 MB** | 131 MB / 504 MB |
-| 1295 canciones favoritas en pantalla, desde la caché | **0,42 s** tras el arranque (sincronizadas con TIDAL a los 0,50 s) | — ¹ |
-| … sin la caché de Swell | las primeras 100 a los **0,59 s**, todas entre 1,2 y 1,9 s | — ¹ |
-| Vista de favoritos: RssAnon / RSS | 85 MB / 371 MB | — ¹ |
-| CPU en reposo / activaciones del hilo principal | ~0 % / 1,1 por s | ~0 % / 0,1 por s |
-| Hilos | 15 | 19 |
-| Canción Hi-Res elegida → audio | **0,67 s** (24 bits/96 kHz, llega a PipeWire como S24_32 a 96 kHz) | — |
-
-¹ High Tide no guarda los favoritos en caché ni tiene forma de abrir
-directamente su lista de favoritos; con un arnés de pruebas, la prueba de
-concepto de Swell midió 13,3 s para que High Tide mostrara la misma lista,
-frente a 0,3 s de Swell.
-
-Máquina: Arch Linux, KDE Plasma 6 (Wayland), GTK 4.24, libadwaita 1.10,
-GStreamer 1.28, Rust 1.99, compilación release.
 
 ## Desarrollo
 

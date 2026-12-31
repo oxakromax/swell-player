@@ -2,7 +2,7 @@
 # Builds a .deb or .rpm of Swell in a clean container, from the files
 # committed at HEAD (uncommitted changes are not included).
 #
-#   packaging/linux/build-in-container.sh deb [image]   # default ubuntu:25.10
+#   packaging/linux/build-in-container.sh deb [image]   # default ubuntu:24.04
 #   packaging/linux/build-in-container.sh rpm [image]   # default fedora:43
 #
 # Packages land in target/packages. Cargo's registry, rustup and the target dir
@@ -12,7 +12,7 @@ set -euo pipefail
 
 kind="${1:?usage: $0 deb|rpm [image]}"
 case "$kind" in
-  deb) image="${2:-ubuntu:25.10}" ;;
+  deb) image="${2:-ubuntu:24.04}" ;;
   rpm) image="${2:-fedora:43}" ;;
   *) echo "usage: $0 deb|rpm [image]" >&2; exit 2 ;;
 esac
@@ -32,13 +32,16 @@ if command -v apt-get >/dev/null; then
   export DEBIAN_FRONTEND=noninteractive
   apt-get update
   apt-get install -y --no-install-recommends \
-    build-essential pkg-config curl ca-certificates dpkg-dev \
-    libgtk-4-dev libadwaita-1-dev libgstreamer1.0-dev libsqlite3-dev \
-    libglib2.0-dev-bin
+    build-essential cmake pkg-config curl ca-certificates dpkg-dev \
+    libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libsqlite3-dev \
+    libfontconfig-dev libfreetype-dev libwayland-dev libx11-xcb-dev libxcb1-dev \
+    libxkbcommon-dev libxkbcommon-x11-dev
 else
   dnf install -y --setopt=install_weak_deps=False \
-    gcc make pkgconf-pkg-config curl ca-certificates rpm-build \
-    gtk4-devel libadwaita-devel gstreamer1-devel sqlite-devel glib2-devel
+    gcc gcc-c++ cmake make pkgconf-pkg-config curl ca-certificates rpm-build \
+    gstreamer1-devel gstreamer1-plugins-base-devel sqlite-devel glib2-devel \
+    fontconfig-devel freetype-devel wayland-devel libxcb-devel libxkbcommon-devel \
+    libxkbcommon-x11-devel
 fi
 export CARGO_HOME="/cache/cargo-$KIND" RUSTUP_HOME="/cache/rustup-$KIND"
 export CARGO_TARGET_DIR="/cache/target-$KIND"

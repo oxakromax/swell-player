@@ -22,7 +22,7 @@ finish-args:
   - --socket=fallback-x11
   # X11 needs a shared IPC namespace (MIT-SHM).
   - --share=ipc
-  # GPU rendering for GTK's renderer.
+  # The interface is drawn by the graphics card.
   - --device=dri
   # TIDAL's API, streams and artwork.
   - --share=network
@@ -37,7 +37,7 @@ finish-args:
   # Nothing else is needed: the keyring is the Secret portal (oo7 detects
   # the sandbox and keeps an encrypted file under ~/.var/app, so no
   # org.freedesktop.secrets access), notifications, "keep awake while
-  # playing" (GtkApplication inhibit) and opening links all go through
+  # playing" and opening links all go through
   # xdg-desktop-portal. The direct logind sleep lock simply fails inside
   # the sandbox and the portal inhibit covers it.
 

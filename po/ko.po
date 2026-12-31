@@ -2273,3 +2273,15 @@ msgstr "라이브러리를 불러올 수 없습니다"
 #: src/ui/window.rs:801
 msgid "Couldn't open the track"
 msgstr "곡을 열 수 없습니다"
+
+#: marea/src/frame.rs
+msgid "Minimize"
+msgstr "최소화"
+
+#: marea/src/frame.rs
+msgid "Maximize"
+msgstr "최대화"
+
+#: marea/src/frame.rs
+msgid "Restore"
+msgstr "이전 크기로"

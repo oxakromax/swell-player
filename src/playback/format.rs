@@ -2,12 +2,14 @@
 //! data for the quality popover, plus the ReplayGain and quality arithmetic.
 //! Pure functions, unit-tested.
 
+use serde::{Deserialize, Serialize};
+
 use crate::i18n::tr;
 use crate::settings::{Normalization, QualityPreference};
 use crate::tidal::Quality;
 use crate::tidal::models::PlaybackInfo;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Codec {
     Flac,
     /// MQA in a FLAC container (TIDAL's retired "Master" tier).
@@ -56,7 +58,7 @@ impl Codec {
 }
 
 /// The format TIDAL delivered for the current track.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct FormatDetails {
     pub codec: Codec,
     pub bit_depth: Option<u32>,

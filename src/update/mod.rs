@@ -21,7 +21,7 @@ use std::sync::OnceLock;
 use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 /// GitHub's newest published release of Swell.
 const LATEST_URL: &str = "https://api.github.com/repos/oxakromax/swell-player/releases/latest";
@@ -48,7 +48,7 @@ pub fn enabled() -> bool {
 }
 
 /// A release's version: major, minor and patch numbers.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct Version(u32, u32, u32);
 
 impl Version {
@@ -73,7 +73,7 @@ impl fmt::Display for Version {
 }
 
 /// A published release.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Release {
     pub version: Version,
     /// Its tag (`v1.2.0`), which its download addresses use.
@@ -84,7 +84,7 @@ pub struct Release {
 }
 
 /// A file attached to a release.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Asset {
     pub name: String,
     #[serde(rename = "browser_download_url")]

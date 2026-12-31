@@ -10,8 +10,8 @@ name: Release
 # - running it by hand on a tag ("Use workflow from" a v<version> tag): the
 #   same as pushing that tag, so it creates, or adds to, that tag's draft.
 #
-# The Intel macOS build is best effort: Homebrew may have to build its GTK
-# stack from source on that runner and time out. When it fails the release
+# The Intel macOS build is best effort: Homebrew may have to build GStreamer
+# from source on that runner and time out. When it fails the release
 # is still drafted, without the Intel disk image; every other package is
 # required.
 on:
@@ -70,14 +70,14 @@ jobs:
           path: dist/THIRD-PARTY-LICENSES.txt
           if-no-files-found: error
 
-  # Debian 13 (GTK 4.18, libadwaita 1.7, glibc 2.41) without the default
-  # `adw-1-8` feature: the .deb, and the tarball made from the same binary,
-  # then run on Debian 13, Ubuntu 25.04 and anything newer.
+  # Ubuntu 24.04 (glibc 2.39, GLib 2.80, GStreamer 1.24): the .deb, and the
+  # tarball made from the same binary, then run there, on Debian 13 and on
+  # anything newer.
   linux-deb:
-    name: Linux – tarball and .deb (GTK 4.18 build)
+    name: Linux – tarball and .deb
     needs: meta
     runs-on: ubuntu-latest
-    container: debian:trixie
+    container: ubuntu:24.04
     defaults:
       run:
         shell: bash
@@ -86,9 +86,10 @@ jobs:
         run: |
           apt-get update
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            build-essential ca-certificates curl dpkg-dev git pkgconf \
-            libgtk-4-dev libadwaita-1-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
-            libglib2.0-dev-bin libsqlite3-dev
+            build-essential ca-certificates cmake curl dpkg-dev git pkgconf \
+            libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libsqlite3-dev \
+            libfontconfig-dev libfreetype-dev libwayland-dev libx11-xcb-dev libxcb1-dev \
+            libxkbcommon-dev libxkbcommon-x11-dev
           # Distribution compilers lag behind what the dependencies need.
           curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs |
             sh -s -- -y --profile minimal --default-toolchain stable
@@ -106,7 +107,7 @@ jobs:
           path: target/release
 
       - name: Build
-        run: packaging/release.sh build --no-default-features
+        run: packaging/release.sh build
 
       - name: Tarball
         run: packaging/release.sh tarball dist
@@ -134,9 +135,10 @@ jobs:
       - name: Install dependencies
         run: |
           dnf install -y --setopt=install_weak_deps=False \
-            gcc gcc-c++ make git pkgconf-pkg-config \
-            gtk4-devel libadwaita-devel gstreamer1-devel gstreamer1-plugins-base-devel \
-            glib2-devel sqlite-devel
+            gcc gcc-c++ cmake make git pkgconf-pkg-config \
+            gstreamer1-devel gstreamer1-plugins-base-devel glib2-devel sqlite-devel \
+            fontconfig-devel freetype-devel wayland-devel libxcb-devel libxkbcommon-devel \
+            libxkbcommon-x11-devel
           # Distribution compilers lag behind what the dependencies need.
           curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs |
             sh -s -- -y --profile minimal --default-toolchain stable
@@ -164,6 +166,33 @@ jobs:
           name: linux-rpm
           path: dist/*.rpm
           if-no-files-found: error
+
+  # The packages install and run on a clean system with what they say they
+  # need: the build containers have every library already.
+  linux-install:
+    name: Linux – installs on ${{ matrix.image }}
+    needs: [linux-deb, linux-rpm]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { image: "ubuntu:24.04", package: linux-deb }
+          - { image: "debian:13", package: linux-deb }
+          - { image: "fedora:43", package: linux-rpm }
+    container: ${{ matrix.image }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ matrix.package }}
+          path: dist
+      - run: |
+          if [ ${{ matrix.package }} = linux-deb ]; then
+            apt-get update && apt-get install -y ./dist/*.deb
+          else
+            dnf install -y ./dist/*.rpm
+          fi
+          swell-player --version
 
   flatpak:
     name: Linux – Flatpak bundle
@@ -222,12 +251,7 @@ jobs:
             mingw-w64-ucrt-x86_64-ntldd
             mingw-w64-ucrt-x86_64-glib2
             mingw-w64-ucrt-x86_64-glib-networking
-            mingw-w64-ucrt-x86_64-gtk4
-            mingw-w64-ucrt-x86_64-libadwaita
-            mingw-w64-ucrt-x86_64-gdk-pixbuf2
             mingw-w64-ucrt-x86_64-librsvg
-            mingw-w64-ucrt-x86_64-adwaita-icon-theme
-            mingw-w64-ucrt-x86_64-hicolor-icon-theme
             mingw-w64-ucrt-x86_64-gstreamer
             mingw-w64-ucrt-x86_64-gst-plugins-base
             mingw-w64-ucrt-x86_64-gst-plugins-good
@@ -256,6 +280,16 @@ jobs:
         run: |
           packaging/windows/bundle.sh --out dist/windows/Swell \
             --zip "dist/swell-player-$VERSION-windows-x86_64-portable.zip"
+
+      - name: The window opens
+        shell: pwsh
+        run: packaging/windows/open-window.ps1 -Program dist/windows/Swell/bin/swell-player.exe -Picture window-windows.png
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: window-windows
+          path: window-windows.*
 
       - name: Installer (Inno Setup)
         shell: pwsh
@@ -297,8 +331,7 @@ jobs:
 
       - name: Install dependencies
         run: |
-          brew install gtk4 libadwaita gstreamer pkgconf sqlite librsvg glib-networking libsoup \
-            adwaita-icon-theme hicolor-icon-theme ca-certificates jq
+          brew install gstreamer pkgconf sqlite librsvg glib-networking libsoup ca-certificates jq
           rustup toolchain install stable --profile minimal
           rustup default stable
 
@@ -317,6 +350,15 @@ jobs:
         run: |
           packaging/macos/bundle.sh --out dist/macos \
             --dmg "dist/swell-player-$VERSION-macos-$ARCH.dmg"
+
+      - name: The window opens
+        run: packaging/macos/open-window.sh dist/macos/Swell.app/Contents/MacOS/Swell window-macos.png
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: window-macos-${{ env.ARCH }}
+          path: window-macos.*
 
       - uses: actions/upload-artifact@v7
         with:
@@ -346,10 +388,11 @@ jobs:
       needs.meta.result == 'success' &&
       needs.linux-deb.result == 'success' &&
       needs.linux-rpm.result == 'success' &&
+      needs.linux-install.result == 'success' &&
       needs.flatpak.result == 'success' &&
       needs.windows.result == 'success' &&
       needs.macos.result == 'success'
-    needs: [meta, linux-deb, linux-rpm, flatpak, windows, macos, macos-intel]
+    needs: [meta, linux-deb, linux-rpm, linux-install, flatpak, windows, macos, macos-intel]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -366,6 +409,10 @@ jobs:
         with:
           path: dist
           merge-multiple: true
+
+      # The pictures of the window are for whoever looks at the run.
+      - name: Only packages
+        run: rm -f dist/window-*
 
       - name: Checksums
         run: |
@@ -389,8 +436,8 @@ jobs:
 
           | System | File |
           |---|---|
-          | Linux (any distribution with GTK ≥ 4.18, libadwaita ≥ 1.7, glibc ≥ 2.41, GStreamer good plugins) | \`swell-player-$VERSION-linux-x86_64.tar.gz\` (run \`./install.sh\` or \`./install.sh --user\`) |
-          | Debian 13 / Ubuntu 25.04 or newer | \`.deb\` |
+          | Linux (any distribution with glibc ≥ 2.39, a Vulkan or OpenGL ES driver and the GStreamer good plugins) | \`swell-player-$VERSION-linux-x86_64.tar.gz\` (run \`./install.sh\` or \`./install.sh --user\`) |
+          | Ubuntu 24.04 / Debian 13 or newer | \`.deb\` |
           | Fedora (43 or newer) | \`.rpm\` |
           | Any distribution, sandboxed | \`swell-player-$VERSION-x86_64.flatpak\` (\`flatpak install --user ./swell-player-$VERSION-x86_64.flatpak\`) |
           | Windows 10/11 (x64) | \`…-windows-x86_64-setup.exe\` (installer) or \`…-windows-x86_64-portable.zip\` |

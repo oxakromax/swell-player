@@ -11,7 +11,7 @@ in the same language.
 | File | What it is |
 |---|---|
 | `po/swell.pot` | The template: every translatable string, untranslated. Generated, don't edit it. |
-| `po/update-pot` | Regenerates the template from `src/` (Python 3, no dependencies). |
+| `po/update-pot` | Regenerates the template from `src/` and `marea/src/` (Python 3, no dependencies). |
 | `po/<lang>.po` | One catalogue per language: `es`, `fr`, `de`, `it`, `pt_BR`, `ru`, `ja`, `ko`, `zh_CN`, `zh_TW`. |
 | `po/data/<lang>.json` | The translations of the desktop file and the AppStream metainfo (see [Desktop file and metainfo](#desktop-file-and-metainfo)). |
 | `po/apply-data-translations` | Writes those into `data/` (Python 3, no dependencies). |
@@ -109,12 +109,11 @@ ISO 639 code, with the region only when the catalogue is for one variant
   your language.
 - **Typography.** Use your language's quotation marks and ellipsis (`…`,
   one character) where the English text does.
-- Don't translate keyboard key names that appear inside shortcuts; GTK
-  does that.
+- Keyboard key names in the list of shortcuts are not translated.
 
 ## Updating after the code changes
 
-When strings are added or changed in `src/`, regenerate the template and
+When strings are added or changed in the code, regenerate the template and
 merge it into each catalogue:
 
 ```bash
@@ -208,9 +207,7 @@ without changing your system language:
 LANG=fr_FR.UTF-8 cargo run --release
 ```
 
-GTK's own strings (standard dialogs, key names) only follow if that locale
-is installed on your system (`locale -a`); Swell's strings follow either
-way. `LANG=C.UTF-8` shows the original English.
+`LANG=C.UTF-8` shows the original English.
 
 ## For developers: making strings translatable
 

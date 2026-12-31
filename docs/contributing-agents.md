@@ -1,4 +1,8 @@
-# Working on Swell (brief for parallel contributors)
+# Working on Swell's GTK interface (brief for parallel contributors)
+
+> Since 2.0.0 this is about the previous interface, which is not packaged
+> any more. For the current one read [`marea/README.md`](../marea/README.md)
+> and [`architecture.md`](architecture.md).
 
 Swell is a native TIDAL client for Linux: Rust edition 2024, gtk4-rs 0.11
 (GTK 4.20 API), libadwaita 0.9 (API 1.8), GStreamer 0.25, tokio, reqwest.

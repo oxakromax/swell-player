@@ -1,7 +1,7 @@
 //! The API calls Swell makes, grouped by area.
 
 use anyhow::Result;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::models::*;
@@ -65,7 +65,7 @@ impl SearchType {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Quality {
     Low,
     High,

@@ -16,46 +16,2014 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: src/playback/format.rs:30
+#: marea/src/app.rs:247
+#: marea/src/app.rs:431
+#: marea/src/app.rs:1911
+#: marea/src/panel/about.rs:58
+#: marea/src/panel/about.rs:95
+#: marea/src/panel/preferences.rs:390
+#: marea/src/panel/preferences.rs:492
+#: marea/src/songs.rs:125
+#: marea/src/views.rs:637
+#: src/ui/dialogs/preferences.rs:601
+msgid "Loading…"
+msgstr ""
+
+#: marea/src/app.rs:1100
+#: marea/src/panel/about.rs:267
+#: marea/src/views.rs:574
+#: src/ui/widgets/np_controls.rs:504
+#: src/ui/widgets/np_controls.rs:511
+#: src/ui/widgets/np_controls.rs:526
+#: src/ui/widgets/np_controls.rs:530
+msgid "Volume"
+msgstr ""
+
+#: marea/src/app.rs:1110
+#: src/ui/widgets/np_controls.rs:630
+msgid "Muted"
+msgstr ""
+
+#: marea/src/app.rs:1913
+#: src/ui/widgets/lyrics_view.rs:179
+msgid "No Lyrics for This Track"
+msgstr ""
+
+#: marea/src/app.rs:1967
+#: marea/src/panel/about.rs:266
+#: src/ui/widgets/np_controls.rs:329
+msgid "Seek"
+msgstr ""
+
+#: marea/src/frame.rs:142
+msgid "Minimize"
+msgstr ""
+
+#: marea/src/frame.rs:146
+msgid "Maximize"
+msgstr ""
+
+#: marea/src/frame.rs:146
+msgid "Restore"
+msgstr ""
+
+#: marea/src/frame.rs:149
+#: marea/src/panel.rs:802
+#: marea/src/songs.rs:1315
+#: marea/src/songs.rs:1546
+#: src/ui/widgets/now_playing.rs:283
+#: src/ui/widgets/now_playing.rs:286
+msgid "Close"
+msgstr ""
+
+#: marea/src/house.rs:217
+#: src/ui/context.rs:258
+msgid "Your TIDAL session has expired. Please sign in again."
+msgstr ""
+
+#: marea/src/lists.rs:104
+#: src/ui/pages/collection.rs:642
+msgid "Favourite Tracks"
+msgstr ""
+
+#: marea/src/lists.rs:108
+#: marea/src/side.rs:47
+#: marea/src/songs.rs:1232
+#: src/ui/nav.rs:177
+#: src/ui/nav.rs:407
+#: src/ui/sidebar.rs:288
+#: src/ui/sidebar.rs:317
+#: src/ui/window.rs:838
+msgid "Collection"
+msgstr ""
+
+#: marea/src/lists.rs:112
+#: marea/src/panel/about.rs:253
+#: marea/src/songs.rs:1526
+#: marea/src/songs.rs:1529
+#: marea/src/songs/edit.rs:307
+#: marea/src/views.rs:732
+#: src/ui/shortcuts.rs:56
+#: src/ui/widgets/now_playing.rs:279
+#: src/ui/widgets/player_bar.rs:176
+#: src/ui/widgets/queue_view.rs:124
+msgid "Queue"
+msgstr ""
+
+#: marea/src/lists.rs:116
+#: src/ui/nav.rs:174
+#: src/ui/pages/home.rs:39
+#: src/ui/sidebar.rs:112
+msgid "Home"
+msgstr ""
+
+#: marea/src/lists.rs:120
+#: src/ui/nav.rs:175
+#: src/ui/pages/collection.rs:651
+#: src/ui/pages/explore.rs:43
+#: src/ui/pages/explore.rs:47
+#: src/ui/pages/home.rs:160
+#: src/ui/sidebar.rs:113
+msgid "Explore"
+msgstr ""
+
+#: marea/src/lists.rs:124
+#: src/ui/pages/history.rs:194
+#: src/ui/pages/history.rs:259
+#: src/ui/pages/history.rs:266
+#: src/ui/sidebar.rs:146
+#: src/ui/window.rs:1261
+msgid "Recently Played"
+msgstr ""
+
+#: marea/src/lists.rs:128
+#: src/ui/pages/collection_grid.rs:158
+#: src/ui/pages/search_data.rs:81
+#: src/ui/sidebar.rs:126
+msgid "Albums"
+msgstr ""
+
+#: marea/src/lists.rs:132
+#: marea/src/lists.rs:574
+#: src/ui/pages/collection_grid.rs:159
+#: src/ui/pages/search_data.rs:82
+#: src/ui/sidebar.rs:131
+msgid "Artists"
+msgstr ""
+
+#: marea/src/lists.rs:136
+#: src/ui/pages/collection_grid.rs:166
+#: src/ui/sidebar.rs:141
+msgid "Mixes & Radios"
+msgstr ""
+
+#: marea/src/lists.rs:142
+#: marea/src/menu.rs:898
+#: src/ui/menus.rs:526
+#: src/ui/menus.rs:568
+#: src/ui/pages/mix.rs:52
+#: src/ui/pages/mix.rs:61
+#: src/ui/widgets/page_header.rs:631
+msgid "Artist Radio"
+msgstr ""
+
+#: marea/src/lists.rs:143
+#: marea/src/menu.rs:871
+#: src/ui/menus.rs:477
+#: src/ui/pages/mix.rs:51
+#: src/ui/pages/mix.rs:60
+#: src/ui/widgets/now_playing.rs:180
+#: src/ui/widgets/now_playing.rs:182
+#: src/ui/widgets/np_common.rs:923
+msgid "Track Radio"
+msgstr ""
+
+#: marea/src/lists.rs:147
+#: src/ui/pages/mix.rs:420
+msgid "{title} Radio"
+msgstr ""
+
+#: marea/src/lists.rs:176
+#: marea/src/views.rs:782
+#: src/ui/nav.rs:176
+#: src/ui/pages/playlist.rs:913
+#: src/ui/pages/search.rs:234
+#: src/ui/sidebar.rs:114
+msgid "Search"
+msgstr ""
+
+#: marea/src/lists.rs:213
+#: marea/src/lists.rs:565
+#: marea/src/order.rs:44
+#: src/ui/pages/artist.rs:78
+#: src/ui/pages/collection.rs:591
+#: src/ui/pages/collection_grid.rs:42
+#: src/ui/pages/search_views.rs:336
+#: src/ui/widgets/media_card.rs:500
+#: src/ui/widgets/page_header.rs:617
+msgid "Artist"
+msgstr ""
+
+#: marea/src/lists.rs:264
+#: src/ui/dialogs/playlist.rs:168
+#: src/ui/format.rs:29
+#: src/ui/format.rs:55
+#: src/ui/format.rs:150
+#: src/ui/format.rs:151
+#: src/ui/pages/collection.rs:914
+#: src/ui/pages/collection.rs:1061
+#: src/ui/widgets/media_card.rs:506
+msgid "{n} track"
+msgid_plural "{n} tracks"
+msgstr[0] ""
+msgstr[1] ""
+
+#: marea/src/lists.rs:288
+#: marea/src/side.rs:53
+#: src/ui/pages/collection_grid.rs:162
+#: src/ui/pages/search_data.rs:83
+#: src/ui/sidebar.rs:136
+msgid "Playlists"
+msgstr ""
+
+#: marea/src/lists.rs:314
+#: src/ui/pages/search_views.rs:555
+#: src/ui/pages/search_views.rs:569
+msgid "Recent Searches"
+msgstr ""
+
+#: marea/src/lists.rs:381
+#: src/ui/widgets/queue_view.rs:144
+msgid "Queue Is Empty"
+msgstr ""
+
+#: marea/src/lists.rs:382
+#: src/ui/pages/playlist.rs:904
+msgid "This Playlist Is Empty"
+msgstr ""
+
+#: marea/src/lists.rs:383
+#: src/ui/pages/collection.rs:662
+msgid "No Favourite Tracks"
+msgstr ""
+
+#: marea/src/lists.rs:384
+#: src/ui/pages/search_views.rs:544
+msgid "Tracks, albums, artists and playlists"
+msgstr ""
+
+#: marea/src/lists.rs:385
+#: src/ui/pages/home.rs:157
+msgid "Play some music and TIDAL will suggest more here."
+msgstr ""
+
+#: marea/src/lists.rs:386
+#: src/ui/pages/explore.rs:156
+#: src/ui/pages/more.rs:568
+msgid "TIDAL has nothing on this page in your country."
+msgstr ""
+
+#: marea/src/lists.rs:387
+#: src/ui/pages/mix.rs:441
+msgid "This Mix Is Empty"
+msgstr ""
+
+#: marea/src/lists.rs:389
+#: src/ui/pages/mix.rs:246
+msgid "TIDAL has no radio for this track yet. Try the artist's radio instead."
+msgstr ""
+
+#: marea/src/lists.rs:391
+#: src/ui/pages/mix.rs:242
+msgid "TIDAL has no radio for this artist yet."
+msgstr ""
+
+#: marea/src/lists.rs:392
+#: src/ui/pages/collection_grid.rs:298
+msgid "No Favourite Albums"
+msgstr ""
+
+#: marea/src/lists.rs:393
+#: src/ui/pages/collection_grid.rs:304
+msgid "No Followed Artists"
+msgstr ""
+
+#: marea/src/lists.rs:394
+#: src/ui/pages/collection_grid.rs:328
+msgid "No Saved Mixes"
+msgstr ""
+
+#: marea/src/lists.rs:395
+#: src/ui/pages/history.rs:254
+msgid "Music you play appears here."
+msgstr ""
+
+#: marea/src/lists.rs:396
+#: marea/src/panel/about.rs:86
+#: src/ui/pages/artist.rs:235
+#: src/ui/pages/explore.rs:155
+#: src/ui/pages/home.rs:156
+#: src/ui/pages/more.rs:423
+#: src/ui/pages/more.rs:567
+msgid "Nothing Here Yet"
+msgstr ""
+
+#: marea/src/lists.rs:402
+#: marea/src/songs/edit.rs:569
+#: src/ui/pages/playlist.rs:784
+msgid "Couldn't load the playlist"
+msgstr ""
+
+#: marea/src/lists.rs:403
+#: src/ui/pages/album.rs:165
+msgid "Couldn't load the album"
+msgstr ""
+
+#: marea/src/lists.rs:404
+#: src/ui/pages/artist.rs:174
+msgid "Couldn't load the artist"
+msgstr ""
+
+#: marea/src/lists.rs:405
+#: src/ui/pages/search.rs:722
+msgid "Couldn't search"
+msgstr ""
+
+#: marea/src/lists.rs:406
+#: src/ui/pages/search.rs:670
+#: src/ui/pages/search_views.rs:491
+msgid "Couldn't load more results"
+msgstr ""
+
+#: marea/src/lists.rs:407
+#: src/ui/pages/home.rs:128
+msgid "Couldn't load Home"
+msgstr ""
+
+#: marea/src/lists.rs:408
+#: marea/src/panel/about.rs:39
+#: marea/src/panel/about.rs:43
+#: src/ui/pages/explore.rs:110
+#: src/ui/pages/more.rs:347
+msgid "Couldn't load the page"
+msgstr ""
+
+#: marea/src/lists.rs:410
+#: src/ui/pages/mix.rs:264
+msgid "Couldn't load the mix"
+msgstr ""
+
+#: marea/src/lists.rs:412
+#: marea/src/player.rs:102
+#: src/ui/pages/collection_grid.rs:482
+msgid "Couldn't update your collection"
+msgstr ""
+
+#: marea/src/lists.rs:413
+#: src/ui/pages/collection.rs:833
+msgid "Couldn't update your favourite tracks"
+msgstr ""
+
+#: marea/src/lists.rs:623
+#: src/ui/widgets/track_list.rs:372
+#: src/ui/widgets/track_list.rs:408
+msgid "Disc {n}"
+msgstr ""
+
+#: marea/src/lists.rs:793
+#: src/ui/pages/history.rs:205
+msgid "This Session"
+msgstr ""
+
+#: marea/src/lists.rs:804
+#: src/ui/pages/history.rs:238
+msgid "On TIDAL"
+msgstr ""
+
+#: marea/src/lists.rs:883
+#: src/ui/pages/search.rs:817
+msgid "Open Album"
+msgstr ""
+
+#: marea/src/lists.rs:884
+#: src/ui/pages/search.rs:822
+msgid "Open Artist"
+msgstr ""
+
+#: marea/src/lists.rs:885
+#: src/ui/pages/search.rs:827
+msgid "Open Playlist"
+msgstr ""
+
+#: marea/src/lists.rs:886
+#: src/ui/pages/mix.rs:50
+#: src/ui/pages/mix.rs:294
+#: src/ui/pages/search_views.rs:349
+msgid "Mix"
+msgstr ""
+
+#: marea/src/lists.rs:894
+#: src/ui/pages/search_views.rs:74
+msgid "Top Hit"
+msgstr ""
+
+#: marea/src/menu.rs:194
+#: src/ui/dialogs/playlist.rs:295
+#: src/ui/widgets/page_header.rs:581
+msgid "Description"
+msgstr ""
+
+#: marea/src/menu.rs:194
+#: marea/src/order.rs:43
+#: src/ui/dialogs/playlist.rs:294
+#: src/ui/pages/collection.rs:590
+#: src/ui/pages/collection_grid.rs:41
+#: src/ui/pages/collection_grid.rs:46
+#: src/ui/pages/collection_grid.rs:47
+msgid "Title"
+msgstr ""
+
+#: marea/src/menu.rs:195
+#: src/ui/dialogs/playlist.rs:90
+msgid "Search Playlists"
+msgstr ""
+
+#: marea/src/menu.rs:293
+#: src/ui/menus.rs:702
+#: src/ui/widgets/np_common.rs:882
+#: src/ui/widgets/page_header.rs:490
+msgid "Link copied"
+msgstr ""
+
+#: marea/src/menu.rs:625
+#: marea/src/side.rs:116
+#: marea/src/songs.rs:910
+#: src/ui/dialogs/playlist.rs:221
+#: src/ui/menus.rs:811
+msgid "New Playlist…"
+msgstr ""
+
+#: marea/src/menu.rs:637
+#: marea/src/menu.rs:825
+#: src/ui/dialogs/playlist.rs:244
+#: src/ui/menus.rs:451
+#: src/ui/menus.rs:516
+msgid "Add to Playlist"
+msgstr ""
+
+#: marea/src/menu.rs:669
+#: src/ui/dialogs/playlist.rs:430
+#: src/ui/widgets/page_header.rs:591
+msgid "Edit Details"
+msgstr ""
+
+#: marea/src/menu.rs:669
+#: src/ui/dialogs/playlist.rs:430
+msgid "Save"
+msgstr ""
+
+#: marea/src/menu.rs:670
+#: src/ui/dialogs/playlist.rs:362
+msgid "Create"
+msgstr ""
+
+#: marea/src/menu.rs:670
+#: src/ui/dialogs/playlist.rs:362
+#: src/ui/pages/collection_grid.rs:310
+#: src/ui/pages/collection_grid.rs:340
+#: src/ui/sidebar.rs:726
+#: src/ui/sidebar.rs:779
+#: src/ui/sidebar.rs:784
+msgid "New Playlist"
+msgstr ""
+
+#: marea/src/menu.rs:676
+#: marea/src/menu.rs:694
+#: src/ui/dialogs/playlist.rs:297
+#: src/ui/widgets/page_header.rs:571
+msgid "Public"
+msgstr ""
+
+#: marea/src/menu.rs:701
+#: src/ui/dialogs/playlist.rs:298
+msgid "Anyone can find it and see what's in it"
+msgstr ""
+
+#: marea/src/menu.rs:735
+#: marea/src/menu.rs:768
+#: src/ui/dialogs/playlist.rs:312
+#: src/ui/dialogs/playlist.rs:515
+msgid "Cancel"
+msgstr ""
+
+#: marea/src/menu.rs:747
+#: src/ui/dialogs/playlist.rs:508
+msgid "Delete “{title}”?"
+msgstr ""
+
+#: marea/src/menu.rs:758
+#: src/ui/dialogs/playlist.rs:509
+msgid "The playlist will be deleted from your TIDAL account. This can't be undone."
+msgstr ""
+
+#: marea/src/menu.rs:772
+#: src/ui/dialogs/playlist.rs:515
+msgid "Delete"
+msgstr ""
+
+#: marea/src/menu.rs:823
+#: src/ui/menus.rs:446
+#: src/ui/menus.rs:793
+msgid "Play Next"
+msgstr ""
+
+#: marea/src/menu.rs:824
+#: src/ui/menus.rs:447
+#: src/ui/menus.rs:794
+msgid "Add to Queue"
+msgstr ""
+
+#: marea/src/menu.rs:836
+#: marea/src/songs.rs:1354
+#: src/ui/menus.rs:579
+#: src/ui/widgets/heart_button.rs:185
+msgid "Follow"
+msgstr ""
+
+#: marea/src/menu.rs:837
+#: marea/src/songs.rs:1355
+#: src/ui/menus.rs:577
+#: src/ui/widgets/heart_button.rs:189
+msgid "Unfollow"
+msgstr ""
+
+#: marea/src/menu.rs:838
+#: marea/src/songs.rs:932
+#: marea/src/songs.rs:1356
+#: marea/src/views.rs:629
+#: src/ui/menus.rs:439
+#: src/ui/widgets/heart_button.rs:175
+#: src/ui/widgets/np_common.rs:725
+#: src/ui/widgets/np_common.rs:793
+msgid "Add to Favourites"
+msgstr ""
+
+#: marea/src/menu.rs:839
+#: marea/src/songs.rs:931
+#: marea/src/songs.rs:1357
+#: marea/src/views.rs:627
+#: src/ui/menus.rs:437
+#: src/ui/widgets/heart_button.rs:173
+#: src/ui/widgets/np_common.rs:791
+msgid "Remove from Favourites"
+msgstr ""
+
+#: marea/src/menu.rs:845
+#: src/ui/menus.rs:493
+#: src/ui/shortcuts.rs:82
+msgid "Move Up"
+msgstr ""
+
+#: marea/src/menu.rs:848
+#: src/ui/menus.rs:496
+#: src/ui/shortcuts.rs:83
+msgid "Move Down"
+msgstr ""
+
+#: marea/src/menu.rs:851
+#: marea/src/songs.rs:945
+#: src/ui/menus.rs:489
+msgid "Remove from This Playlist"
+msgstr ""
+
+#: marea/src/menu.rs:853
+#: marea/src/songs.rs:944
+#: src/ui/widgets/queue_view.rs:522
+#: src/ui/widgets/queue_view.rs:524
+#: src/ui/widgets/track_row.rs:384
+msgid "Remove from Queue"
+msgstr ""
+
+#: marea/src/menu.rs:859
+#: marea/src/panel/about.rs:251
+#: marea/src/views.rs:244
+#: src/ui/menus.rs:456
+#: src/ui/widgets/np_common.rs:921
+msgid "Go to Album"
+msgstr ""
+
+#: marea/src/menu.rs:865
+#: marea/src/menu.rs:866
+#: marea/src/panel/about.rs:252
+#: src/ui/menus.rs:461
+#: src/ui/menus.rs:474
+#: src/ui/menus.rs:521
+#: src/ui/widgets/np_common.rs:922
+msgid "Go to Artist"
+msgstr ""
+
+#: marea/src/menu.rs:873
+#: marea/src/menu.rs:893
+#: marea/src/panel.rs:375
+#: src/ui/dialogs/credits.rs:26
+#: src/ui/menus.rs:482
+#: src/ui/pages/album.rs:362
+#: src/ui/pages/album.rs:489
+msgid "Credits"
+msgstr ""
+
+#: marea/src/menu.rs:877
+#: marea/src/panel.rs:374
+#: marea/src/panel.rs:425
+#: src/ui/widgets/np_common.rs:496
+msgid "Audio Format"
+msgstr ""
+
+#: marea/src/menu.rs:878
+#: marea/src/panel.rs:362
+#: marea/src/panel.rs:424
+#: src/ui/widgets/np_common.rs:918
+msgid "Sleep Timer"
+msgstr ""
+
+#: marea/src/menu.rs:880
+#: marea/src/menu.rs:905
+#: src/ui/menus.rs:483
+#: src/ui/menus.rs:532
+#: src/ui/menus.rs:551
+#: src/ui/menus.rs:560
+#: src/ui/menus.rs:584
+#: src/ui/widgets/np_common.rs:927
+#: src/ui/widgets/page_header.rs:486
+msgid "Copy Link"
+msgstr ""
+
+#: marea/src/menu.rs:883
+#: src/ui/menus.rs:536
+msgid "Edit Details…"
+msgstr ""
+
+#: marea/src/menu.rs:885
+#: src/ui/menus.rs:539
+msgid "Make Private"
+msgstr ""
+
+#: marea/src/menu.rs:886
+#: src/ui/menus.rs:541
+msgid "Make Public"
+msgstr ""
+
+#: marea/src/menu.rs:889
+#: src/ui/menus.rs:554
+msgid "Delete Playlist…"
+msgstr ""
+
+#: marea/src/menu.rs:894
+#: marea/src/panel.rs:377
+#: src/ui/pages/album.rs:437
+#: src/ui/pages/album.rs:460
+msgid "Review"
+msgstr ""
+
+#: marea/src/menu.rs:899
+#: marea/src/panel.rs:376
+#: src/ui/pages/artist.rs:353
+msgid "Biography"
+msgstr ""
+
+#: marea/src/menu.rs:900
+#: src/ui/menus.rs:587
+msgid "Block Artist"
+msgstr ""
+
+#: marea/src/order.rs:41
+#: src/ui/pages/collection.rs:589
+#: src/ui/pages/collection_grid.rs:40
+#: src/ui/pages/collection_grid.rs:45
+#: src/ui/pages/collection_grid.rs:47
+msgid "Date Added"
+msgstr ""
+
+#: marea/src/order.rs:42
+#: src/ui/pages/collection_grid.rs:45
+msgid "Name"
+msgstr ""
+
+#: marea/src/order.rs:45
+#: marea/src/panel/preferences.rs:106
+#: src/ui/dialogs/preferences.rs:83
+#: src/ui/pages/album.rs:68
+#: src/ui/pages/collection.rs:592
+#: src/ui/pages/search_views.rs:339
+#: src/ui/widgets/page_header.rs:526
+msgid "Album"
+msgstr ""
+
+#: marea/src/order.rs:46
+#: src/ui/pages/collection.rs:593
+msgid "Duration"
+msgstr ""
+
+#: marea/src/order.rs:47
+#: src/ui/pages/collection_grid.rs:43
+msgid "Release Date"
+msgstr ""
+
+#: marea/src/order.rs:59
+#: src/ui/pages/collection_grid.rs:158
+msgid "Filter albums"
+msgstr ""
+
+#: marea/src/order.rs:60
+#: src/ui/pages/collection_grid.rs:159
+msgid "Filter artists"
+msgstr ""
+
+#: marea/src/order.rs:61
+#: src/ui/pages/collection_grid.rs:166
+msgid "Filter mixes"
+msgstr ""
+
+#: marea/src/order.rs:62
+#: src/ui/pages/collection.rs:670
+msgid "Filter tracks"
+msgstr ""
+
+#: marea/src/panel.rs:216
+#: src/ui/login.rs:65
+msgid "Paste the address of the “Oops” page"
+msgstr ""
+
+#: marea/src/panel.rs:361
+#: marea/src/songs.rs:1327
+#: src/ui/pages/collection.rs:123
+msgid "Sort"
+msgstr ""
+
+#: marea/src/panel.rs:363
+#: marea/src/panel.rs:426
+#: src/ui/sidebar.rs:903
+msgid "_Preferences"
+msgstr ""
+
+#: marea/src/panel.rs:364
+#: marea/src/panel/preferences.rs:198
+#: src/ui/dialogs/preferences.rs:58
+msgid "Streaming Quality"
+msgstr ""
+
+#: marea/src/panel.rs:365
+#: marea/src/panel/preferences.rs:204
+#: src/ui/dialogs/preferences.rs:82
+msgid "Volume Normalisation"
+msgstr ""
+
+#: marea/src/panel.rs:366
+#: marea/src/panel/preferences.rs:213
+#: src/ui/dialogs/preferences.rs:136
+msgid "Crossfade"
+msgstr ""
+
+#: marea/src/panel.rs:367
+#: marea/src/panel/preferences.rs:225
+#: src/ui/dialogs/preferences.rs:150
+msgid "Output Device"
+msgstr ""
+
+#: marea/src/panel.rs:368
+#: marea/src/panel/preferences.rs:250
+#: src/ui/dialogs/preferences.rs:344
+msgid "Language"
+msgstr ""
+
+#: marea/src/panel.rs:370
+#: marea/src/panel/preferences.rs:302
+#: src/ui/dialogs/preferences.rs:600
+msgid "Blocked Artists"
+msgstr ""
+
+#: marea/src/panel.rs:371
+#: src/ui/window.rs:413
+msgid "Sign Out?"
+msgstr ""
+
+#: marea/src/panel.rs:372
+#: marea/src/panel.rs:427
+#: src/ui/sidebar.rs:904
+msgid "_Keyboard Shortcuts"
+msgstr ""
+
+#: marea/src/panel.rs:373
+#: marea/src/panel.rs:428
+#: src/ui/sidebar.rs:905
+msgid "_About Swell"
+msgstr ""
+
+#: marea/src/panel.rs:378
+#: src/ui/login.rs:51
+msgid "Welcome to Swell"
+msgstr ""
+
+#: marea/src/panel.rs:379
+#: marea/src/panel/login.rs:14
+#: src/ui/login.rs:29
+#: src/ui/login.rs:88
+msgid "Sign In with Browser"
+msgstr ""
+
+#: marea/src/panel.rs:380
+#: marea/src/panel/login.rs:16
+#: src/ui/login.rs:30
+#: src/ui/login.rs:138
+msgid "Use a Device Code"
+msgstr ""
+
+#: marea/src/panel.rs:430
+#: src/ui/sidebar.rs:908
+msgid "_Sign Out…"
+msgstr ""
+
+#: marea/src/panel.rs:431
+#: src/ui/sidebar.rs:911
+msgid "_Quit"
+msgstr ""
+
+#: marea/src/panel.rs:449
+#: src/ui/pages/collection.rs:271
+msgid "Ascending"
+msgstr ""
+
+#: marea/src/panel.rs:450
+#: src/ui/pages/collection.rs:272
+msgid "Descending"
+msgstr ""
+
+#: marea/src/panel.rs:463
+#: marea/src/panel.rs:479
+#: marea/src/panel/about.rs:138
+#: marea/src/panel/preferences.rs:97
+#: marea/src/panel/preferences.rs:104
+#: src/ui/dialogs/preferences.rs:83
+#: src/ui/dialogs/preferences.rs:132
+#: src/ui/widgets/np_common.rs:610
+#: src/ui/widgets/np_common.rs:801
+msgid "Off"
+msgstr ""
+
+#: marea/src/panel.rs:464
+#: marea/src/panel.rs:484
+#: src/ui/widgets/np_common.rs:806
+msgid "End of Track"
+msgstr ""
+
+#: marea/src/panel.rs:467
+#: src/ui/format.rs:42
+#: src/ui/widgets/np_common.rs:1004
+msgid "{n} min"
+msgstr ""
+
+#: marea/src/panel.rs:480
+#: src/ui/widgets/np_common.rs:802
+msgid "15 Minutes"
+msgstr ""
+
+#: marea/src/panel.rs:481
+#: src/ui/widgets/np_common.rs:803
+msgid "30 Minutes"
+msgstr ""
+
+#: marea/src/panel.rs:482
+#: src/ui/widgets/np_common.rs:804
+msgid "45 Minutes"
+msgstr ""
+
+#: marea/src/panel.rs:483
+#: src/ui/widgets/np_common.rs:805
+msgid "60 Minutes"
+msgstr ""
+
+#: marea/src/panel.rs:786
+#: marea/src/panel/about.rs:257
+#: marea/src/songs.rs:1278
+#: src/ui/shortcuts.rs:44
+msgid "Back"
+msgstr ""
+
+#: marea/src/panel.rs:813
+#: src/ui/widgets/np_common.rs:996
+msgid "Sleep timer: stops at the end of this track"
+msgstr ""
+
+#: marea/src/panel.rs:816
+#: src/ui/widgets/np_common.rs:1005
+msgid "Sleep timer: stops in {n} minute"
+msgid_plural "Sleep timer: stops in {n} minutes"
+msgstr[0] ""
+msgstr[1] ""
+
+#: marea/src/panel/about.rs:19
+#: src/ui/dialogs/credits.rs:56
+#: src/ui/pages/album.rs:519
+msgid "Couldn't load the credits"
+msgstr ""
+
+#: marea/src/panel/about.rs:47
+#: src/ui/dialogs/preferences.rs:617
+msgid "Couldn’t load blocked artists."
+msgstr ""
+
+#: marea/src/panel/about.rs:63
+#: src/ui/dialogs/credits.rs:51
+msgid "TIDAL has no credits for this track."
+msgstr ""
+
+#: marea/src/panel/about.rs:64
+#: src/ui/pages/album.rs:511
+msgid "TIDAL has no credits for this album."
+msgstr ""
+
+#: marea/src/panel/about.rs:104
+#: marea/src/song.rs:44
+#: src/ui/widgets/lyrics_view.rs:162
+#: src/ui/widgets/now_playing.rs:256
+msgid "Nothing Playing"
+msgstr ""
+
+#: marea/src/panel/about.rs:109
+#: src/ui/widgets/np_common.rs:582
+msgid "Bit-perfect"
+msgstr ""
+
+#: marea/src/panel/about.rs:111
+#: src/ui/widgets/np_common.rs:584
+msgid ", "
+msgstr ""
+
+#: marea/src/panel/about.rs:111
+#: src/ui/widgets/np_common.rs:584
+msgid "Not bit-perfect: {reasons}"
+msgstr ""
+
+#: marea/src/panel/about.rs:115
+#: src/ui/widgets/np_common.rs:588
+msgid "{gain} (album)"
+msgstr ""
+
+#: marea/src/panel/about.rs:116
+#: src/ui/widgets/np_common.rs:589
+msgid "{gain} (track)"
+msgstr ""
+
+#: marea/src/panel/about.rs:122
+#: src/ui/dialogs/preferences.rs:72
+#: src/ui/widgets/np_common.rs:477
+msgid "Quality"
+msgstr ""
+
+#: marea/src/panel/about.rs:123
+#: src/ui/widgets/np_common.rs:478
+msgid "Codec"
+msgstr ""
+
+#: marea/src/panel/about.rs:125
+#: src/ui/widgets/np_common.rs:479
+msgid "Bit depth"
+msgstr ""
+
+#: marea/src/panel/about.rs:126
+#: src/ui/widgets/np_common.rs:599
+msgid "{n}-bit"
+msgstr ""
+
+#: marea/src/panel/about.rs:129
+#: src/ui/widgets/np_common.rs:480
+msgid "Sample rate"
+msgstr ""
+
+#: marea/src/panel/about.rs:133
+#: src/ui/widgets/np_common.rs:481
+msgid "Bitrate"
+msgstr ""
+
+#: marea/src/panel/about.rs:137
+#: src/ui/widgets/np_common.rs:482
+msgid "ReplayGain"
+msgstr ""
+
+#: marea/src/panel/about.rs:140
+#: src/ui/dialogs/preferences.rs:188
+#: src/ui/widgets/np_common.rs:483
+msgid "Output"
+msgstr ""
+
+#: marea/src/panel/about.rs:142
+#: src/ui/widgets/np_common.rs:484
+msgid "Output device"
+msgstr ""
+
+#: marea/src/panel/about.rs:143
+#: src/ui/widgets/np_common.rs:618
+msgid "System default"
+msgstr ""
+
+#: marea/src/panel/about.rs:157
+#: src/ui/widgets/np_common.rs:624
+msgid "Lossless delivered: this track has no Hi-Res master"
+msgstr ""
+
+#: marea/src/panel/about.rs:159
+#: src/ui/widgets/np_common.rs:625
+msgid "Lossless delivered: Hi-Res is turned off in Preferences"
+msgstr ""
+
+#: marea/src/panel/about.rs:181
+#: marea/src/panel/about.rs:185
+#: marea/src/panel/preferences.rs:148
+#: src/ui/dialogs/preferences.rs:43
+#: src/ui/widgets/np_common.rs:407
+#: src/ui/widgets/np_common.rs:411
+#: src/ui/widgets/quality_badge.rs:28
+msgid "Hi-Res Lossless"
+msgstr ""
+
+#: marea/src/panel/about.rs:182
+#: marea/src/panel/about.rs:186
+#: marea/src/panel/preferences.rs:150
+#: src/ui/dialogs/preferences.rs:46
+#: src/ui/widgets/np_common.rs:408
+#: src/ui/widgets/np_common.rs:412
+#: src/ui/widgets/quality_badge.rs:29
+msgid "Lossless"
+msgstr ""
+
+#: marea/src/panel/about.rs:183
+#: marea/src/panel/preferences.rs:151
+#: src/ui/dialogs/preferences.rs:47
+#: src/ui/widgets/np_common.rs:409
+msgid "High"
+msgstr ""
+
+#: marea/src/panel/about.rs:184
+#: marea/src/panel/preferences.rs:152
+#: src/ui/dialogs/preferences.rs:48
+#: src/ui/widgets/np_common.rs:410
+msgid "Low"
+msgstr ""
+
+#: marea/src/panel/about.rs:187
+#: src/ui/widgets/np_common.rs:413
+msgid "Lossy"
+msgstr ""
+
+#: marea/src/panel/about.rs:195
+#: src/ui/widgets/np_common.rs:434
+msgid "normalisation is on"
+msgstr ""
+
+#: marea/src/panel/about.rs:198
+#: src/ui/widgets/np_common.rs:437
+msgid "muted"
+msgstr ""
+
+#: marea/src/panel/about.rs:201
+#: src/ui/widgets/np_common.rs:440
+msgid "volume at {percent} %"
+msgstr ""
+
+#: marea/src/panel/about.rs:204
+#: src/ui/widgets/np_common.rs:444
+msgid "lossy stream"
+msgstr ""
+
+#: marea/src/panel/about.rs:210
+#: src/ui/dialogs/about.rs:16
+msgid ""
+"A native TIDAL client for Linux.\n"
+"\n"
+"Not affiliated with TIDAL."
+msgstr ""
+
+#: marea/src/panel/about.rs:217
+#: src/ui/dialogs/about.rs:14
+msgid "Swell contributors"
+msgstr ""
+
+#: marea/src/panel/about.rs:234
+#: src/ui/dialogs/preferences.rs:245
+#: src/ui/shortcuts.rs:26
+msgid "General"
+msgstr ""
+
+#: marea/src/panel/about.rs:236
+#: marea/src/views.rs:826
+#: src/ui/sidebar.rs:922
+#: src/ui/sidebar.rs:926
+msgid "Main Menu"
+msgstr ""
+
+#: marea/src/panel/about.rs:237
+#: src/ui/shortcuts.rs:29
+msgid "Preferences"
+msgstr ""
+
+#: marea/src/panel/about.rs:238
+#: src/ui/shortcuts.rs:30
+#: src/ui/shortcuts.rs:158
+msgid "Keyboard Shortcuts"
+msgstr ""
+
+#: marea/src/panel/about.rs:239
+#: marea/src/player.rs:54
+#: src/ui/context.rs:238
+#: src/ui/shortcuts.rs:31
+msgid "Undo"
+msgstr ""
+
+#: marea/src/panel/about.rs:240
+#: src/ui/shortcuts.rs:33
+msgid "Close Window"
+msgstr ""
+
+#: marea/src/panel/about.rs:241
+#: src/playback/tray/mod.rs:69
+#: src/ui/shortcuts.rs:34
+msgid "Quit"
+msgstr ""
+
+#: marea/src/panel/about.rs:245
+#: src/ui/shortcuts.rs:38
+msgid "Navigation"
+msgstr ""
+
+#: marea/src/panel/about.rs:247
+#: src/ui/shortcuts.rs:40
+msgid "Go to Home"
+msgstr ""
+
+#: marea/src/panel/about.rs:248
+#: src/ui/shortcuts.rs:41
+msgid "Go to Explore"
+msgstr ""
+
+#: marea/src/panel/about.rs:249
+#: src/ui/shortcuts.rs:42
+msgid "Go to Search"
+msgstr ""
+
+#: marea/src/panel/about.rs:250
+#: src/ui/shortcuts.rs:43
+msgid "Go to Collection"
+msgstr ""
+
+#: marea/src/panel/about.rs:254
+#: marea/src/side.rs:243
+#: src/ui/sidebar.rs:194
+msgid "Sidebar"
+msgstr ""
+
+#: marea/src/panel/about.rs:255
+#: src/ui/shortcuts.rs:52
+#: src/ui/shortcuts.rs:54
+#: src/ui/widgets/now_playing.rs:307
+#: src/ui/widgets/queue_view.rs:736
+msgid "Now Playing"
+msgstr ""
+
+#: marea/src/panel/about.rs:256
+#: src/ui/shortcuts.rs:55
+#: src/ui/widgets/lyrics_view.rs:204
+#: src/ui/widgets/now_playing.rs:276
+#: src/ui/widgets/player_bar.rs:175
+msgid "Lyrics"
+msgstr ""
+
+#: marea/src/panel/about.rs:261
+#: marea/src/panel/preferences.rs:196
+#: src/ui/dialogs/preferences.rs:116
+#: src/ui/shortcuts.rs:60
+msgid "Playback"
+msgstr ""
+
+#: marea/src/panel/about.rs:263
+#: src/ui/shortcuts.rs:62
+msgid "Play/Pause"
+msgstr ""
+
+#: marea/src/panel/about.rs:264
+#: marea/src/views.rs:652
+#: src/playback/tray/mod.rs:67
+#: src/ui/shortcuts.rs:64
+#: src/ui/widgets/mini_player.rs:70
+#: src/ui/widgets/mini_player.rs:72
+#: src/ui/widgets/np_controls.rs:150
+msgid "Next Track"
+msgstr ""
+
+#: marea/src/panel/about.rs:265
+#: marea/src/views.rs:650
+#: src/playback/tray/mod.rs:68
+#: src/ui/shortcuts.rs:65
+#: src/ui/widgets/np_controls.rs:148
+#: src/ui/widgets/np_controls.rs:240
+msgid "Previous Track"
+msgstr ""
+
+#: marea/src/panel/about.rs:268
+#: marea/src/views.rs:721
+#: src/ui/shortcuts.rs:70
+#: src/ui/widgets/np_controls.rs:622
+msgid "Mute"
+msgstr ""
+
+#: marea/src/panel/about.rs:269
+#: marea/src/songs.rs:1306
+#: marea/src/views.rs:698
+#: src/ui/menus.rs:565
+#: src/ui/menus.rs:792
+#: src/ui/pages/collection.rs:681
+#: src/ui/shortcuts.rs:71
+#: src/ui/widgets/np_controls.rs:147
+#: src/ui/widgets/page_header.rs:153
+#: src/ui/widgets/page_header.rs:316
+#: src/ui/widgets/page_header.rs:320
+#: src/ui/widgets/page_header.rs:323
+msgid "Shuffle"
+msgstr ""
+
+#: marea/src/panel/about.rs:270
+#: src/ui/shortcuts.rs:72
+#: src/ui/widgets/np_controls.rs:152
+msgid "Repeat"
+msgstr ""
+
+#: marea/src/panel/about.rs:271
+#: src/ui/shortcuts.rs:73
+msgid "Toggle Favourite"
+msgstr ""
+
+#: marea/src/panel/about.rs:274
+#: src/ui/shortcuts.rs:80
+msgid "Context Menu"
+msgstr ""
+
+#: marea/src/panel/about.rs:274
+#: src/ui/shortcuts.rs:77
+msgid "Lists"
+msgstr ""
+
+#: marea/src/panel/login.rs:11
+#: src/ui/login.rs:52
+msgid "Sign in with your TIDAL account."
+msgstr ""
+
+#: marea/src/panel/login.rs:15
+#: src/ui/login.rs:42
+msgid "Hi-Res Lossless, up to 24-bit/192 kHz"
+msgstr ""
+
+#: marea/src/panel/login.rs:17
+#: src/ui/login.rs:46
+msgid "Lossless, up to 16-bit/44.1 kHz"
+msgstr ""
+
+#: marea/src/panel/login.rs:25
+#: src/ui/login.rs:60
+msgid ""
+"1. Sign in on the TIDAL page that opened in your browser.\n"
+"2. TIDAL then shows a page that says “Oops”.\n"
+"3. Copy that page’s address and paste it here."
+msgstr ""
+
+#: marea/src/panel/login.rs:29
+#: src/ui/login.rs:89
+msgid "Your browser opens TIDAL’s sign-in page."
+msgstr ""
+
+#: marea/src/panel/login.rs:41
+#: src/ui/login.rs:73
+msgid "Continue"
+msgstr ""
+
+#: marea/src/panel/login.rs:44
+#: src/ui/login.rs:75
+msgid "Open Browser Again"
+msgstr ""
+
+#: marea/src/panel/login.rs:56
+#: src/ui/login.rs:192
+msgid "Couldn't start the sign-in. Please try again."
+msgstr ""
+
+#: marea/src/panel/login.rs:84
+#: src/ui/login.rs:258
+msgid "Sign-in failed. {error}"
+msgstr ""
+
+#: marea/src/panel/login.rs:95
+#: src/ui/login.rs:139
+msgid "Open link.tidal.com on any device and enter this code."
+msgstr ""
+
+#: marea/src/panel/login.rs:102
+#: src/ui/login.rs:119
+msgid "Waiting for approval…"
+msgstr ""
+
+#: marea/src/panel/login.rs:109
+#: src/ui/login.rs:102
+#: src/ui/login.rs:106
+msgid "Copy Code"
+msgstr ""
+
+#: marea/src/panel/login.rs:122
+#: src/ui/login.rs:121
+msgid "Get a New Code"
+msgstr ""
+
+#: marea/src/panel/login.rs:140
+#: src/ui/login.rs:313
+msgid "Couldn't get a code. {error}"
+msgstr ""
+
+#: marea/src/panel/login.rs:161
+#: src/ui/login.rs:332
+msgid "This code expired or was not approved."
+msgstr ""
+
+#: marea/src/panel/login.rs:212
+#: src/ui/widgets/status.rs:225
+msgid "TIDAL doesn't have this, or it isn't available in your country."
+msgstr ""
+
+#: marea/src/panel/login.rs:214
+#: src/ui/widgets/status.rs:226
+msgid "Check your internet connection and try again."
+msgstr ""
+
+#: marea/src/panel/login.rs:216
+#: src/ui/widgets/status.rs:227
+msgid "Something went wrong. Try again in a moment."
+msgstr ""
+
+#: marea/src/panel/preferences.rs:27
+#: src/ui/dialogs/preferences.rs:398
+msgid "Cover Cache"
+msgstr ""
+
+#: marea/src/panel/preferences.rs:28
+#: src/ui/dialogs/preferences.rs:423
+msgid "Library Cache"
+msgstr ""
+
+#: marea/src/panel/preferences.rs:29
+#: src/ui/dialogs/preferences.rs:456
+msgid "Audio Cache"
+msgstr ""
+
+#: marea/src/panel/preferences.rs:35
+#: src/ui/dialogs/preferences.rs:399
+msgid "Clear the Cover Cache?"
+msgstr ""
+
+#: marea/src/panel/preferences.rs:36
+#: src/ui/dialogs/preferences.rs:424
+msgid "Clear the Library Cache?"
+msgstr ""
+
+#: marea/src/panel/preferences.rs:37
+#: src/ui/dialogs/preferences.rs:457
+msgid "Clear the Audio Cache?"
+msgstr ""
+
+#: marea/src/panel/preferences.rs:43
+#: src/ui/dialogs/preferences.rs:400
+msgid "Artwork is downloaded again as you browse."
+msgstr ""
+
+#: marea/src/panel/preferences.rs:45
+#: src/ui/dialogs/preferences.rs:425
+msgid "Pages are loaded again from TIDAL. Your collection is not affected."
+msgstr ""
+
+#: marea/src/panel/preferences.rs:48
+#: src/ui/dialogs/preferences.rs:458
+msgid "The first seconds of upcoming tracks are downloaded again as you listen."
+msgstr ""
+
+#: marea/src/panel/preferences.rs:57
+#: src/ui/dialogs/preferences.rs:401
+msgid "Cover Cache cleared"
+msgstr ""
+
+#: marea/src/panel/preferences.rs:58
+#: src/ui/dialogs/preferences.rs:402
+msgid "Couldn’t clear the Cover Cache"
+msgstr ""
+
+#: marea/src/panel/preferences.rs:61
+#: src/ui/dialogs/preferences.rs:426
+msgid "Library Cache cleared"
+msgstr ""
+
+#: marea/src/panel/preferences.rs:62
+#: src/ui/dialogs/preferences.rs:427
+msgid "Couldn’t clear the Library Cache"
+msgstr ""
+
+#: marea/src/panel/preferences.rs:65
+#: src/ui/dialogs/preferences.rs:461
+msgid "Audio Cache cleared"
+msgstr ""
+
+#: marea/src/panel/preferences.rs:66
+#: src/ui/dialogs/preferences.rs:462
+msgid "Couldn’t clear the Audio Cache"
+msgstr ""
+
+#: marea/src/panel/preferences.rs:98
+#: src/ui/dialogs/preferences.rs:130
+msgid "{n} s"
+msgstr ""
+
+#: marea/src/panel/preferences.rs:105
+#: src/ui/dialogs/preferences.rs:83
+#: src/ui/pages/search_views.rs:343
+msgid "Track"
+msgstr ""
+
+#: marea/src/panel/preferences.rs:192
+#: src/ui/dialogs/preferences.rs:66
+msgid "Hi-Res Lossless requires browser sign-in"
+msgstr ""
+
+#: marea/src/panel/preferences.rs:205
+#: marea/src/panel/preferences.rs:341
+#: src/ui/dialogs/preferences.rs:89
+msgid "Off keeps the output bit-perfect"
+msgstr ""
+
+#: marea/src/panel/preferences.rs:209
+#: src/ui/dialogs/preferences.rs:95
+msgid "Gapless Playback"
+msgstr ""
+
+#: marea/src/panel/preferences.rs:219
+#: src/ui/dialogs/preferences.rs:108
+msgid "Smooth Transitions"
+msgstr ""
+
+#: marea/src/panel/preferences.rs:220
+#: src/ui/dialogs/preferences.rs:109
+msgid "Short fades when pausing, seeking and skipping"
+msgstr ""
+
+#: marea/src/panel/preferences.rs:227
+#: marea/src/panel/preferences.rs:367
+#: src/ui/dialogs/preferences.rs:148
+msgid "System Default"
+msgstr ""
+
+#: marea/src/panel/preferences.rs:230
+#: src/ui/dialogs/preferences.rs:219
+msgid "Behaviour"
+msgstr ""
+
+#: marea/src/panel/preferences.rs:232
+#: src/ui/dialogs/preferences.rs:223
+msgid "Run in Background"
+msgstr ""
+
+#: marea/src/panel/preferences.rs:233
+#: src/ui/dialogs/preferences.rs:224
+msgid "Keep playing when the window is closed"
+msgstr ""
+
+#: marea/src/panel/preferences.rs:238
+#: src/ui/dialogs/preferences.rs:230
+msgid "Track Change Notifications"
+msgstr ""
+
+#: marea/src/panel/preferences.rs:239
+#: src/ui/dialogs/preferences.rs:231
+msgid "When the window is not focused"
+msgstr ""
+
+#: marea/src/panel/preferences.rs:244
+#: src/ui/dialogs/preferences.rs:237
+msgid "Restore Queue on Start"
+msgstr ""
+
+#: marea/src/panel/preferences.rs:258
+#: src/ui/dialogs/preferences.rs:321
+msgid "Updates"
+msgstr ""
+
+#: marea/src/panel/preferences.rs:260
+#: src/ui/dialogs/preferences.rs:263
+msgid "Check for Updates"
+msgstr ""
+
+#: marea/src/panel/preferences.rs:271
+#: src/ui/dialogs/preferences.rs:269
+msgid "Check Now"
+msgstr ""
+
+#: marea/src/panel/preferences.rs:282
+#: src/ui/dialogs/preferences.rs:392
+msgid "Storage"
+msgstr ""
+
+#: marea/src/panel/preferences.rs:285
+#: src/ui/dialogs/preferences.rs:496
+msgid "Calculating…"
+msgstr ""
+
+#: marea/src/panel/preferences.rs:290
+#: src/ui/dialogs/preferences.rs:691
+msgid "Signed in with the browser"
+msgstr ""
+
+#: marea/src/panel/preferences.rs:291
+#: src/ui/dialogs/preferences.rs:692
+msgid "Up to Hi-Res Lossless"
+msgstr ""
+
+#: marea/src/panel/preferences.rs:294
+#: src/ui/dialogs/preferences.rs:695
+msgid "Signed in with a device code"
+msgstr ""
+
+#: marea/src/panel/preferences.rs:295
+#: src/ui/dialogs/preferences.rs:696
+msgid "Up to Lossless (16-bit/44.1 kHz)"
+msgstr ""
+
+#: marea/src/panel/preferences.rs:299
+#: src/ui/dialogs/preferences.rs:745
+msgid "Account"
+msgstr ""
+
+#: marea/src/panel/preferences.rs:303
+#: marea/src/panel/preferences.rs:496
+#: src/ui/dialogs/preferences.rs:624
+msgid "Skipped in radios and mixes."
+msgstr ""
+
+#: marea/src/panel/preferences.rs:307
+#: src/ui/dialogs/preferences.rs:724
+msgid "Sign _Out…"
+msgstr ""
+
+#: marea/src/panel/preferences.rs:354
+#: src/ui/dialogs/preferences.rs:138
+msgid "Overlapping tracks are mixed, so those seconds are not bit-perfect; consecutive album tracks stay gapless"
+msgstr ""
+
+#: marea/src/panel/preferences.rs:397
+#: marea/src/panel/preferences.rs:534
+#: src/ui/dialogs/preferences.rs:339
+msgid "Automatic"
+msgstr ""
+
+#: marea/src/panel/preferences.rs:404
+#: src/ui/dialogs/preferences.rs:366
+msgid "Restart Swell to change the language"
+msgstr ""
+
+#: marea/src/panel/preferences.rs:420
+#: src/ui/dialogs/preferences.rs:499
+#: src/ui/dialogs/preferences.rs:545
+msgid "_Clear"
+msgstr ""
+
+#: marea/src/panel/preferences.rs:422
+#: marea/src/panel/preferences.rs:479
+#: src/ui/dialogs/preferences.rs:545
+#: src/ui/window.rs:418
+msgid "_Cancel"
+msgstr ""
+
+#: marea/src/panel/preferences.rs:468
+#: src/ui/window.rs:414
+msgid "You will need to sign in again to listen. Your library cached on this computer is deleted."
+msgstr ""
+
+#: marea/src/panel/preferences.rs:474
+#: src/ui/window.rs:418
+msgid "_Sign Out"
+msgstr ""
+
+#: marea/src/panel/preferences.rs:495
+#: src/ui/dialogs/preferences.rs:622
+msgid "Nothing blocked. Blocked artists are skipped in radios and mixes."
+msgstr ""
+
+#: marea/src/panel/preferences.rs:504
+#: src/ui/dialogs/preferences.rs:633
+msgid "Unblock"
+msgstr ""
+
+#: marea/src/panel/preferences.rs:544
+#: src/ui/menus.rs:870
+msgid "Blocked {name}"
+msgstr ""
+
+#: marea/src/panel/preferences.rs:551
+#: src/ui/dialogs/preferences.rs:666
+#: src/ui/menus.rs:879
+msgid "Unblocked {name}"
+msgstr ""
+
+#: marea/src/panel/preferences.rs:553
+#: src/ui/menus.rs:880
+msgid "Couldn't update blocked artists"
+msgstr ""
+
+#: marea/src/player.rs:55
+#: src/ui/dialogs/playlist.rs:71
+#: src/ui/dialogs/playlist.rs:404
+#: src/ui/updates.rs:348
+msgid "Open"
+msgstr ""
+
+#: marea/src/player.rs:56
+#: src/ui/updates.rs:334
+msgid "Details"
+msgstr ""
+
+#: marea/src/player.rs:57
+#: src/ui/dialogs/preferences.rs:367
+#: src/ui/updates.rs:323
+msgid "Restart"
+msgstr ""
+
+#: marea/src/player.rs:135
+#: src/ui/menus.rs:241
+msgid "“{title}” isn't available in your region"
+msgstr ""
+
+#: marea/src/player.rs:141
+#: src/ui/menus.rs:329
+msgid "Couldn't play this track"
+msgstr ""
+
+#: marea/src/player.rs:149
+#: marea/src/playlists.rs:58
+#: src/ui/menus.rs:252
+#: src/ui/menus.rs:265
+#: src/ui/menus.rs:278
+msgid "None of these tracks are available in your region"
+msgstr ""
+
+#: marea/src/player.rs:174
+#: src/ui/menus.rs:634
+#: src/ui/widgets/heart_button.rs:215
+#: src/ui/widgets/np_common.rs:765
+#: src/ui/window.rs:776
+msgid "Couldn't update favourites"
+msgstr ""
+
+#: marea/src/playlists.rs:65
+#: src/ui/menus.rs:281
+msgid "“{title}” will play next"
+msgstr ""
+
+#: marea/src/playlists.rs:66
+#: src/ui/menus.rs:282
+msgid "Added “{title}” to the queue"
+msgstr ""
+
+#: marea/src/playlists.rs:67
+#: src/ui/menus.rs:283
+msgid "Added {n} track to the queue"
+msgid_plural "Added {n} tracks to the queue"
+msgstr[0] ""
+msgstr[1] ""
+
+#: marea/src/playlists.rs:78
+#: marea/src/songs.rs:656
+#: src/ui/menus.rs:210
+#: src/ui/pages/artist.rs:298
+msgid "There's nothing to play here"
+msgstr ""
+
+#: marea/src/playlists.rs:84
+#: src/ui/dialogs/playlist.rs:61
+#: src/ui/pages/playlist.rs:1234
+msgid "Added to “{title}”"
+msgstr ""
+
+#: marea/src/playlists.rs:85
+#: src/ui/dialogs/playlist.rs:63
+#: src/ui/pages/playlist.rs:1236
+msgid "Added {n} track to “{title}”"
+msgid_plural "Added {n} tracks to “{title}”"
+msgstr[0] ""
+msgstr[1] ""
+
+#: marea/src/playlists.rs:95
+#: marea/src/playlists.rs:125
+#: src/ui/dialogs/playlist.rs:75
+msgid "Couldn't add to “{title}”"
+msgstr ""
+
+#: marea/src/playlists.rs:109
+#: src/ui/dialogs/playlist.rs:413
+msgid "Couldn't create the playlist"
+msgstr ""
+
+#: marea/src/playlists.rs:115
+#: src/ui/dialogs/playlist.rs:403
+msgid "Created “{title}”"
+msgstr ""
+
+#: marea/src/playlists.rs:150
+#: src/ui/dialogs/playlist.rs:467
+msgid "Playlist updated"
+msgstr ""
+
+#: marea/src/playlists.rs:151
+#: src/ui/dialogs/playlist.rs:474
+msgid "Couldn't update the playlist"
+msgstr ""
+
+#: marea/src/playlists.rs:162
+#: src/ui/dialogs/playlist.rs:499
+msgid "Couldn't change the playlist's visibility"
+msgstr ""
+
+#: marea/src/playlists.rs:170
+#: src/ui/dialogs/playlist.rs:493
+msgid "The playlist is now public"
+msgstr ""
+
+#: marea/src/playlists.rs:171
+#: src/ui/dialogs/playlist.rs:495
+msgid "The playlist is now private"
+msgstr ""
+
+#: marea/src/playlists.rs:181
+#: src/ui/dialogs/playlist.rs:534
+msgid "Deleted “{title}”"
+msgstr ""
+
+#: marea/src/playlists.rs:184
+#: src/ui/dialogs/playlist.rs:540
+msgid "Couldn't delete the playlist"
+msgstr ""
+
+#: marea/src/service.rs:336
+#: src/ui/window.rs:403
+msgid "Couldn't remove your session from the keyring."
+msgstr ""
+
+#: marea/src/side.rs:40
+#: src/ui/pages/collection.rs:669
+#: src/ui/pages/search_data.rs:80
+#: src/ui/pages/search_views.rs:88
+#: src/ui/sidebar.rs:121
+#: src/ui/widgets/track_list.rs:126
+msgid "Tracks"
+msgstr ""
+
+#: marea/src/side.rs:279
+#: marea/src/side.rs:280
+#: src/ui/widgets/player_bar.rs:120
+#: src/ui/widgets/player_bar.rs:122
+msgid "Show Now Playing"
+msgstr ""
+
+#: marea/src/song.rs:45
+#: src/ui/widgets/now_playing.rs:257
+msgid "Pick something from your collection."
+msgstr ""
+
+#: marea/src/songs.rs:127
+#: src/ui/pages/collection.rs:403
+msgid "No Matches for “{query}”"
+msgstr ""
+
+#: marea/src/songs.rs:130
+#: src/ui/pages/search.rs:563
+msgid "No Results for “{query}”"
+msgstr ""
+
+#: marea/src/songs.rs:180
+#: src/ui/pages/search_views.rs:31
+msgid "Search “{query}”"
+msgstr ""
+
+#: marea/src/songs.rs:231
+#: marea/src/songs.rs:416
+#: src/ui/pages/search.rs:93
+#: src/ui/pages/search.rs:97
+#: src/ui/pages/search_views.rs:543
+msgid "Search TIDAL"
+msgstr ""
+
+#: marea/src/songs.rs:668
+#: src/ui/pages/artist.rs:301
+msgid "Couldn't load the artist's tracks"
+msgstr ""
+
+#: marea/src/songs.rs:901
+#: src/ui/pages/search_views.rs:557
+#: src/ui/widgets/queue_view.rs:97
+msgid "Clear"
+msgstr ""
+
+#: marea/src/songs.rs:959
+#: src/ui/menus.rs:828
+msgid "More…"
+msgstr ""
+
+#: marea/src/songs.rs:1122
+#: marea/src/songs.rs:1135
+#: src/ui/debug.rs:58
+#: src/ui/pages/artist.rs:271
+#: src/ui/pages/explore.rs:176
+#: src/ui/pages/home_sections.rs:303
+#: src/ui/pages/more.rs:206
+#: src/ui/pages/search_views.rs:156
+#: src/ui/widgets/carousel.rs:56
+#: src/ui/widgets/section.rs:125
+msgid "View All"
+msgstr ""
+
+#: marea/src/songs.rs:1155
+#: src/ui/pages/collection.rs:451
+msgid "{shown} of {count}"
+msgstr ""
+
+#: marea/src/songs.rs:1300
+#: marea/src/views.rs:624
+#: src/playback/tray/mod.rs:65
+#: src/ui/menus.rs:791
+#: src/ui/pages/collection.rs:680
+#: src/ui/widgets/np_controls.rs:52
+#: src/ui/widgets/np_controls.rs:56
+#: src/ui/widgets/np_controls.rs:86
+#: src/ui/widgets/page_header.rs:309
+msgid "Play"
+msgstr ""
+
+#: marea/src/songs.rs:1336
+#: marea/src/views.rs:684
+#: src/ui/widgets/page_header.rs:503
+#: src/ui/widgets/track_row.rs:388
+msgid "More Options"
+msgstr ""
+
+#: marea/src/songs.rs:1493
+#: src/ui/widgets/queue_view.rs:313
+msgid "Playing from {source}"
+msgstr ""
+
+#: marea/src/songs.rs:1542
+#: src/ui/widgets/queue_view.rs:100
+msgid "Clear Queue"
+msgstr ""
+
+#: marea/src/songs/edit.rs:74
+#: src/ui/pages/playlist.rs:118
+msgid "Couldn't remove the track"
+msgstr ""
+
+#: marea/src/songs/edit.rs:75
+#: src/ui/pages/playlist.rs:119
+msgid "Couldn't put the track back"
+msgstr ""
+
+#: marea/src/songs/edit.rs:76
+#: src/ui/pages/playlist.rs:120
+msgid "Couldn't move the track"
+msgstr ""
+
+#: marea/src/songs/edit.rs:365
+#: src/ui/widgets/queue_view.rs:331
+msgid "Queue cleared"
+msgstr ""
+
+#: marea/src/songs/edit.rs:625
+#: src/ui/pages/playlist.rs:1108
+msgid "The playlist isn't up to date yet; try again in a moment"
+msgstr ""
+
+#: marea/src/songs/edit.rs:647
+#: src/ui/pages/playlist.rs:246
+msgid "The playlist changed; your last edit was not applied"
+msgstr ""
+
+#: marea/src/songs/edit.rs:820
+#: src/ui/pages/playlist.rs:1163
+msgid "Removed from “{title}”"
+msgstr ""
+
+#: marea/src/updates.rs:62
+#: src/ui/updates.rs:62
+msgid "Version {version}"
+msgstr ""
+
+#: marea/src/updates.rs:63
+#: src/ui/updates.rs:63
+msgid "Checking…"
+msgstr ""
+
+#: marea/src/updates.rs:64
+#: src/ui/updates.rs:64
+msgid "Downloading Swell {version}…"
+msgstr ""
+
+#: marea/src/updates.rs:65
+#: src/ui/updates.rs:65
+msgid "Swell {version} is up to date"
+msgstr ""
+
+#: marea/src/updates.rs:67
+#: src/ui/updates.rs:67
+#: src/ui/updates.rs:316
+msgid "Swell {version} is available"
+msgstr ""
+
+#: marea/src/updates.rs:69
+#: src/ui/updates.rs:69
+msgid "Swell {version} is ready to install"
+msgstr ""
+
+#: marea/src/updates.rs:70
+#: src/ui/updates.rs:70
+msgid "Couldn’t check for updates"
+msgstr ""
+
+#: marea/src/updates.rs:72
+#: src/ui/updates.rs:72
+msgid "Couldn’t download Swell {version}"
+msgstr ""
+
+#: marea/src/updates.rs:107
+#: src/ui/updates.rs:81
+msgid "Downloads new versions and installs them when you quit Swell"
+msgstr ""
+
+#: marea/src/updates.rs:109
+#: src/ui/updates.rs:83
+msgid "Tells you when a new version is available"
+msgstr ""
+
+#: marea/src/views.rs:622
+#: src/playback/tray/mod.rs:66
+#: src/ui/widgets/np_controls.rs:84
+msgid "Pause"
+msgstr ""
+
+#: marea/src/views.rs:632
+#: src/ui/widgets/np_controls.rs:151
+#: src/ui/widgets/np_controls.rs:280
+msgid "Repeat: Off"
+msgstr ""
+
+#: marea/src/views.rs:633
+#: src/ui/widgets/np_controls.rs:281
+msgid "Repeat: All"
+msgstr ""
+
+#: marea/src/views.rs:634
+#: src/ui/widgets/np_controls.rs:282
+msgid "Repeat: One"
+msgstr ""
+
+#: marea/src/views.rs:722
+#: src/ui/widgets/np_controls.rs:622
+msgid "Unmute"
+msgstr ""
+
+#: marea/src/views.rs:760
+#: src/ui/shortcuts.rs:45
+#: src/ui/sidebar.rs:943
+#: src/ui/sidebar.rs:946
+msgid "Show Sidebar"
+msgstr ""
+
+#: src/playback/format.rs:32
 msgid "Unknown"
 msgstr ""
 
-#: src/playback/format.rs:122
+#: src/playback/format.rs:124
 msgid "{bits}-bit/{rate} kHz {codec}"
 msgstr ""
 
-#: src/playback/format.rs:136
+#: src/playback/format.rs:138
 msgid "Unknown format"
 msgstr ""
 
-#: src/playback/mod.rs:1608
+#: src/playback/mod.rs:1591
 msgid "Skipped a track that is not available"
 msgid_plural "Skipped {n} tracks that are not available"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/playback/mod.rs:1644
+#: src/playback/mod.rs:1627
 msgid "Playback needs GStreamer's playbin3"
 msgstr ""
 
-#: src/playback/mod.rs:1745
+#: src/playback/mod.rs:1728
 msgid "The TIDAL session has expired: sign in again to play"
 msgstr ""
 
-#: src/playback/mod.rs:1770
+#: src/playback/mod.rs:1753
 msgid "Connection lost — retrying"
 msgstr ""
 
-#: src/playback/mod.rs:1838
+#: src/playback/mod.rs:1821
 msgid "Could not play “{title}”. Playback stopped after {n} tracks failed"
 msgstr ""
 
-#: src/playback/mod.rs:1844
+#: src/playback/mod.rs:1827
 msgid "Could not play “{title}”, skipped"
 msgstr ""
 
-#: src/playback/mod.rs:2047
-#: src/playback/mod.rs:2085
+#: src/playback/mod.rs:2030
+#: src/playback/mod.rs:2068
 msgid "Playback failed: {error}"
 msgstr ""
 
@@ -73,41 +2041,6 @@ msgstr ""
 
 #: src/playback/tray/mod.rs:64
 msgid "Show Window"
-msgstr ""
-
-#: src/playback/tray/mod.rs:65
-#: src/ui/menus.rs:791
-#: src/ui/pages/collection.rs:680
-#: src/ui/widgets/np_controls.rs:52
-#: src/ui/widgets/np_controls.rs:56
-#: src/ui/widgets/np_controls.rs:86
-#: src/ui/widgets/page_header.rs:309
-msgid "Play"
-msgstr ""
-
-#: src/playback/tray/mod.rs:66
-#: src/ui/widgets/np_controls.rs:84
-msgid "Pause"
-msgstr ""
-
-#: src/playback/tray/mod.rs:67
-#: src/ui/shortcuts.rs:64
-#: src/ui/widgets/mini_player.rs:70
-#: src/ui/widgets/mini_player.rs:72
-#: src/ui/widgets/np_controls.rs:150
-msgid "Next Track"
-msgstr ""
-
-#: src/playback/tray/mod.rs:68
-#: src/ui/shortcuts.rs:65
-#: src/ui/widgets/np_controls.rs:148
-#: src/ui/widgets/np_controls.rs:240
-msgid "Previous Track"
-msgstr ""
-
-#: src/playback/tray/mod.rs:69
-#: src/ui/shortcuts.rs:34
-msgid "Quit"
 msgstr ""
 
 #: src/session.rs:73
@@ -130,528 +2063,33 @@ msgstr ""
 msgid "You’re offline — showing saved data"
 msgstr ""
 
-#: src/ui/context.rs:238
-#: src/ui/shortcuts.rs:31
-msgid "Undo"
-msgstr ""
-
-#: src/ui/context.rs:258
-msgid "Your TIDAL session has expired. Please sign in again."
-msgstr ""
-
-#: src/ui/debug.rs:58
-#: src/ui/pages/artist.rs:271
-#: src/ui/pages/explore.rs:176
-#: src/ui/pages/home_sections.rs:303
-#: src/ui/pages/more.rs:206
-#: src/ui/pages/search_views.rs:156
-#: src/ui/widgets/carousel.rs:56
-#: src/ui/widgets/section.rs:125
-msgid "View All"
-msgstr ""
-
-#: src/ui/dialogs/about.rs:14
-msgid "Swell contributors"
-msgstr ""
-
-#: src/ui/dialogs/about.rs:16
-msgid ""
-"A native TIDAL client for Linux.\n"
-"\n"
-"Not affiliated with TIDAL."
-msgstr ""
-
-#: src/ui/dialogs/credits.rs:26
-#: src/ui/menus.rs:482
-#: src/ui/pages/album.rs:362
-#: src/ui/pages/album.rs:489
-msgid "Credits"
-msgstr ""
-
 #: src/ui/dialogs/credits.rs:50
 #: src/ui/pages/album.rs:510
 msgid "No Credits"
-msgstr ""
-
-#: src/ui/dialogs/credits.rs:51
-msgid "TIDAL has no credits for this track."
-msgstr ""
-
-#: src/ui/dialogs/credits.rs:56
-#: src/ui/pages/album.rs:519
-msgid "Couldn't load the credits"
 msgstr ""
 
 #: src/ui/dialogs/credits.rs:60
 msgid "Couldn't Load the Credits"
 msgstr ""
 
-#: src/ui/dialogs/playlist.rs:61
-#: src/ui/pages/playlist.rs:1234
-msgid "Added to “{title}”"
-msgstr ""
-
-#: src/ui/dialogs/playlist.rs:63
-#: src/ui/pages/playlist.rs:1236
-msgid "Added {n} track to “{title}”"
-msgid_plural "Added {n} tracks to “{title}”"
-msgstr[0] ""
-msgstr[1] ""
-
-#: src/ui/dialogs/playlist.rs:71
-#: src/ui/dialogs/playlist.rs:404
-#: src/ui/updates.rs:348
-msgid "Open"
-msgstr ""
-
-#: src/ui/dialogs/playlist.rs:75
-msgid "Couldn't add to “{title}”"
-msgstr ""
-
-#: src/ui/dialogs/playlist.rs:90
-msgid "Search Playlists"
-msgstr ""
-
-#: src/ui/dialogs/playlist.rs:168
-#: src/ui/format.rs:29
-#: src/ui/format.rs:55
-#: src/ui/format.rs:150
-#: src/ui/format.rs:151
-#: src/ui/pages/collection.rs:914
-#: src/ui/pages/collection.rs:1061
-#: src/ui/widgets/media_card.rs:506
-msgid "{n} track"
-msgid_plural "{n} tracks"
-msgstr[0] ""
-msgstr[1] ""
-
 #: src/ui/dialogs/playlist.rs:210
 msgid "Your Playlists"
-msgstr ""
-
-#: src/ui/dialogs/playlist.rs:221
-#: src/ui/menus.rs:811
-msgid "New Playlist…"
-msgstr ""
-
-#: src/ui/dialogs/playlist.rs:244
-#: src/ui/menus.rs:451
-#: src/ui/menus.rs:516
-msgid "Add to Playlist"
-msgstr ""
-
-#: src/ui/dialogs/playlist.rs:294
-#: src/ui/pages/collection.rs:590
-#: src/ui/pages/collection_grid.rs:41
-#: src/ui/pages/collection_grid.rs:46
-#: src/ui/pages/collection_grid.rs:47
-msgid "Title"
-msgstr ""
-
-#: src/ui/dialogs/playlist.rs:295
-#: src/ui/widgets/page_header.rs:581
-msgid "Description"
-msgstr ""
-
-#: src/ui/dialogs/playlist.rs:297
-#: src/ui/widgets/page_header.rs:571
-msgid "Public"
-msgstr ""
-
-#: src/ui/dialogs/playlist.rs:298
-msgid "Anyone can find it and see what's in it"
-msgstr ""
-
-#: src/ui/dialogs/playlist.rs:312
-#: src/ui/dialogs/playlist.rs:515
-msgid "Cancel"
-msgstr ""
-
-#: src/ui/dialogs/playlist.rs:362
-msgid "Create"
-msgstr ""
-
-#: src/ui/dialogs/playlist.rs:362
-#: src/ui/pages/collection_grid.rs:310
-#: src/ui/pages/collection_grid.rs:340
-#: src/ui/sidebar.rs:726
-#: src/ui/sidebar.rs:779
-#: src/ui/sidebar.rs:784
-msgid "New Playlist"
-msgstr ""
-
-#: src/ui/dialogs/playlist.rs:403
-msgid "Created “{title}”"
-msgstr ""
-
-#: src/ui/dialogs/playlist.rs:413
-msgid "Couldn't create the playlist"
-msgstr ""
-
-#: src/ui/dialogs/playlist.rs:430
-#: src/ui/widgets/page_header.rs:591
-msgid "Edit Details"
-msgstr ""
-
-#: src/ui/dialogs/playlist.rs:430
-msgid "Save"
-msgstr ""
-
-#: src/ui/dialogs/playlist.rs:467
-msgid "Playlist updated"
-msgstr ""
-
-#: src/ui/dialogs/playlist.rs:474
-msgid "Couldn't update the playlist"
-msgstr ""
-
-#: src/ui/dialogs/playlist.rs:493
-msgid "The playlist is now public"
-msgstr ""
-
-#: src/ui/dialogs/playlist.rs:495
-msgid "The playlist is now private"
-msgstr ""
-
-#: src/ui/dialogs/playlist.rs:499
-msgid "Couldn't change the playlist's visibility"
-msgstr ""
-
-#: src/ui/dialogs/playlist.rs:508
-msgid "Delete “{title}”?"
-msgstr ""
-
-#: src/ui/dialogs/playlist.rs:509
-msgid "The playlist will be deleted from your TIDAL account. This can't be undone."
-msgstr ""
-
-#: src/ui/dialogs/playlist.rs:515
-msgid "Delete"
-msgstr ""
-
-#: src/ui/dialogs/playlist.rs:534
-msgid "Deleted “{title}”"
-msgstr ""
-
-#: src/ui/dialogs/playlist.rs:540
-msgid "Couldn't delete the playlist"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:43
-#: src/ui/widgets/np_common.rs:407
-#: src/ui/widgets/np_common.rs:411
-#: src/ui/widgets/quality_badge.rs:28
-msgid "Hi-Res Lossless"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:46
-#: src/ui/widgets/np_common.rs:408
-#: src/ui/widgets/np_common.rs:412
-#: src/ui/widgets/quality_badge.rs:29
-msgid "Lossless"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:47
-#: src/ui/widgets/np_common.rs:409
-msgid "High"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:48
-#: src/ui/widgets/np_common.rs:410
-msgid "Low"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:58
-msgid "Streaming Quality"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:66
-msgid "Hi-Res Lossless requires browser sign-in"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:72
-#: src/ui/widgets/np_common.rs:477
-msgid "Quality"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:82
-msgid "Volume Normalisation"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:83
-#: src/ui/pages/album.rs:68
-#: src/ui/pages/collection.rs:592
-#: src/ui/pages/search_views.rs:339
-#: src/ui/widgets/page_header.rs:526
-msgid "Album"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:83
-#: src/ui/dialogs/preferences.rs:132
-#: src/ui/widgets/np_common.rs:610
-#: src/ui/widgets/np_common.rs:801
-msgid "Off"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:83
-#: src/ui/pages/search_views.rs:343
-msgid "Track"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:89
-msgid "Off keeps the output bit-perfect"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:95
-msgid "Gapless Playback"
 msgstr ""
 
 #: src/ui/dialogs/preferences.rs:101
 msgid "Processing"
 msgstr ""
 
-#: src/ui/dialogs/preferences.rs:108
-msgid "Smooth Transitions"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:109
-msgid "Short fades when pausing, seeking and skipping"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:116
-#: src/ui/shortcuts.rs:60
-msgid "Playback"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:130
-msgid "{n} s"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:136
-msgid "Crossfade"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:138
-msgid "Overlapping tracks are mixed, so those seconds are not bit-perfect; consecutive album tracks stay gapless"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:148
-msgid "System Default"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:150
-msgid "Output Device"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:188
-#: src/ui/widgets/np_common.rs:483
-msgid "Output"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:219
-msgid "Behaviour"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:223
-msgid "Run in Background"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:224
-msgid "Keep playing when the window is closed"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:230
-msgid "Track Change Notifications"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:231
-msgid "When the window is not focused"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:237
-msgid "Restore Queue on Start"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:245
-#: src/ui/shortcuts.rs:26
-msgid "General"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:263
-msgid "Check for Updates"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:269
-msgid "Check Now"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:321
-msgid "Updates"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:339
-msgid "Automatic"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:344
-msgid "Language"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:366
-msgid "Restart Swell to change the language"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:367
-#: src/ui/updates.rs:323
-msgid "Restart"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:392
-msgid "Storage"
-msgstr ""
-
 #: src/ui/dialogs/preferences.rs:393
 msgid "Downloaded artwork, the first seconds of tracks and saved answers from TIDAL, so pages open instantly and work offline, and tracks start at once."
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:398
-msgid "Cover Cache"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:399
-msgid "Clear the Cover Cache?"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:400
-msgid "Artwork is downloaded again as you browse."
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:401
-msgid "Cover Cache cleared"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:402
-msgid "Couldn’t clear the Cover Cache"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:423
-msgid "Library Cache"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:424
-msgid "Clear the Library Cache?"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:425
-msgid "Pages are loaded again from TIDAL. Your collection is not affected."
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:426
-msgid "Library Cache cleared"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:427
-msgid "Couldn’t clear the Library Cache"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:456
-msgid "Audio Cache"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:457
-msgid "Clear the Audio Cache?"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:458
-msgid "The first seconds of upcoming tracks are downloaded again as you listen."
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:461
-msgid "Audio Cache cleared"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:462
-msgid "Couldn’t clear the Audio Cache"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:496
-msgid "Calculating…"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:499
-#: src/ui/dialogs/preferences.rs:545
-msgid "_Clear"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:545
-#: src/ui/window.rs:418
-msgid "_Cancel"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:600
-msgid "Blocked Artists"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:601
-msgid "Loading…"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:617
-msgid "Couldn’t load blocked artists."
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:622
-msgid "Nothing blocked. Blocked artists are skipped in radios and mixes."
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:624
-msgid "Skipped in radios and mixes."
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:633
-msgid "Unblock"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:666
-#: src/ui/menus.rs:879
-msgid "Unblocked {name}"
 msgstr ""
 
 #: src/ui/dialogs/preferences.rs:676
 msgid "Couldn’t unblock the artist"
 msgstr ""
 
-#: src/ui/dialogs/preferences.rs:691
-msgid "Signed in with the browser"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:692
-msgid "Up to Hi-Res Lossless"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:695
-msgid "Signed in with a device code"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:696
-msgid "Up to Lossless (16-bit/44.1 kHz)"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:724
-msgid "Sign _Out…"
-msgstr ""
-
-#: src/ui/dialogs/preferences.rs:745
-msgid "Account"
-msgstr ""
-
 #: src/ui/format.rs:13
 msgid ","
-msgstr ""
-
-#: src/ui/format.rs:42
-#: src/ui/widgets/np_common.rs:1004
-msgid "{n} min"
 msgstr ""
 
 #: src/ui/format.rs:43
@@ -746,86 +2184,16 @@ msgstr ""
 msgid "Sunday"
 msgstr ""
 
-#: src/ui/login.rs:29
-#: src/ui/login.rs:88
-msgid "Sign In with Browser"
-msgstr ""
-
-#: src/ui/login.rs:30
-#: src/ui/login.rs:138
-msgid "Use a Device Code"
-msgstr ""
-
-#: src/ui/login.rs:42
-msgid "Hi-Res Lossless, up to 24-bit/192 kHz"
-msgstr ""
-
-#: src/ui/login.rs:46
-msgid "Lossless, up to 16-bit/44.1 kHz"
-msgstr ""
-
-#: src/ui/login.rs:51
-msgid "Welcome to Swell"
-msgstr ""
-
-#: src/ui/login.rs:52
-msgid "Sign in with your TIDAL account."
-msgstr ""
-
 #: src/ui/login.rs:56
 msgid "Sign In"
-msgstr ""
-
-#: src/ui/login.rs:60
-msgid ""
-"1. Sign in on the TIDAL page that opened in your browser.\n"
-"2. TIDAL then shows a page that says “Oops”.\n"
-"3. Copy that page’s address and paste it here."
-msgstr ""
-
-#: src/ui/login.rs:65
-msgid "Paste the address of the “Oops” page"
-msgstr ""
-
-#: src/ui/login.rs:73
-msgid "Continue"
-msgstr ""
-
-#: src/ui/login.rs:75
-msgid "Open Browser Again"
-msgstr ""
-
-#: src/ui/login.rs:89
-msgid "Your browser opens TIDAL’s sign-in page."
 msgstr ""
 
 #: src/ui/login.rs:92
 msgid "Browser"
 msgstr ""
 
-#: src/ui/login.rs:102
-#: src/ui/login.rs:106
-msgid "Copy Code"
-msgstr ""
-
-#: src/ui/login.rs:119
-msgid "Waiting for approval…"
-msgstr ""
-
-#: src/ui/login.rs:121
-msgid "Get a New Code"
-msgstr ""
-
-#: src/ui/login.rs:139
-msgid "Open link.tidal.com on any device and enter this code."
-msgstr ""
-
 #: src/ui/login.rs:142
 msgid "Device Code"
-msgstr ""
-
-#: src/ui/login.rs:192
-msgid "Couldn't start the sign-in. Please try again."
 msgstr ""
 
 #: src/ui/login.rs:202
@@ -834,244 +2202,22 @@ msgid ""
 "{url}"
 msgstr ""
 
-#: src/ui/login.rs:258
-msgid "Sign-in failed. {error}"
-msgstr ""
-
-#: src/ui/login.rs:313
-msgid "Couldn't get a code. {error}"
-msgstr ""
-
-#: src/ui/login.rs:332
-msgid "This code expired or was not approved."
-msgstr ""
-
-#: src/ui/menus.rs:210
-#: src/ui/pages/artist.rs:298
-msgid "There's nothing to play here"
-msgstr ""
-
 #: src/ui/menus.rs:212
 #: src/ui/menus.rs:851
 msgid "Couldn't load the tracks"
 msgstr ""
-
-#: src/ui/menus.rs:241
-msgid "“{title}” isn't available in your region"
-msgstr ""
-
-#: src/ui/menus.rs:252
-#: src/ui/menus.rs:265
-#: src/ui/menus.rs:278
-msgid "None of these tracks are available in your region"
-msgstr ""
-
-#: src/ui/menus.rs:281
-msgid "“{title}” will play next"
-msgstr ""
-
-#: src/ui/menus.rs:282
-msgid "Added “{title}” to the queue"
-msgstr ""
-
-#: src/ui/menus.rs:283
-msgid "Added {n} track to the queue"
-msgid_plural "Added {n} tracks to the queue"
-msgstr[0] ""
-msgstr[1] ""
 
 #: src/ui/menus.rs:296
 #: src/ui/pages/search.rs:130
 msgid "Show"
 msgstr ""
 
-#: src/ui/menus.rs:329
-msgid "Couldn't play this track"
-msgstr ""
-
-#: src/ui/menus.rs:437
-#: src/ui/widgets/heart_button.rs:173
-#: src/ui/widgets/np_common.rs:791
-msgid "Remove from Favourites"
-msgstr ""
-
-#: src/ui/menus.rs:439
-#: src/ui/widgets/heart_button.rs:175
-#: src/ui/widgets/np_common.rs:725
-#: src/ui/widgets/np_common.rs:793
-msgid "Add to Favourites"
-msgstr ""
-
-#: src/ui/menus.rs:446
-#: src/ui/menus.rs:793
-msgid "Play Next"
-msgstr ""
-
-#: src/ui/menus.rs:447
-#: src/ui/menus.rs:794
-msgid "Add to Queue"
-msgstr ""
-
-#: src/ui/menus.rs:456
-#: src/ui/widgets/np_common.rs:921
-msgid "Go to Album"
-msgstr ""
-
-#: src/ui/menus.rs:461
-#: src/ui/menus.rs:474
-#: src/ui/menus.rs:521
-#: src/ui/widgets/np_common.rs:922
-msgid "Go to Artist"
-msgstr ""
-
-#: src/ui/menus.rs:477
-#: src/ui/pages/mix.rs:51
-#: src/ui/pages/mix.rs:60
-#: src/ui/widgets/now_playing.rs:180
-#: src/ui/widgets/now_playing.rs:182
-#: src/ui/widgets/np_common.rs:923
-msgid "Track Radio"
-msgstr ""
-
-#: src/ui/menus.rs:483
-#: src/ui/menus.rs:532
-#: src/ui/menus.rs:551
-#: src/ui/menus.rs:560
-#: src/ui/menus.rs:584
-#: src/ui/widgets/np_common.rs:927
-#: src/ui/widgets/page_header.rs:486
-msgid "Copy Link"
-msgstr ""
-
-#: src/ui/menus.rs:489
-msgid "Remove from This Playlist"
-msgstr ""
-
-#: src/ui/menus.rs:493
-#: src/ui/shortcuts.rs:82
-msgid "Move Up"
-msgstr ""
-
-#: src/ui/menus.rs:496
-#: src/ui/shortcuts.rs:83
-msgid "Move Down"
-msgstr ""
-
 #: src/ui/menus.rs:506
 msgid "Block {name}"
 msgstr ""
 
-#: src/ui/menus.rs:526
-#: src/ui/menus.rs:568
-#: src/ui/pages/mix.rs:52
-#: src/ui/pages/mix.rs:61
-#: src/ui/widgets/page_header.rs:631
-msgid "Artist Radio"
-msgstr ""
-
-#: src/ui/menus.rs:536
-msgid "Edit Details…"
-msgstr ""
-
-#: src/ui/menus.rs:539
-msgid "Make Private"
-msgstr ""
-
-#: src/ui/menus.rs:541
-msgid "Make Public"
-msgstr ""
-
-#: src/ui/menus.rs:554
-msgid "Delete Playlist…"
-msgstr ""
-
 #: src/ui/menus.rs:564
 msgid "Play Top Tracks"
-msgstr ""
-
-#: src/ui/menus.rs:565
-#: src/ui/menus.rs:792
-#: src/ui/pages/collection.rs:681
-#: src/ui/shortcuts.rs:71
-#: src/ui/widgets/np_controls.rs:147
-#: src/ui/widgets/page_header.rs:153
-#: src/ui/widgets/page_header.rs:316
-#: src/ui/widgets/page_header.rs:320
-#: src/ui/widgets/page_header.rs:323
-msgid "Shuffle"
-msgstr ""
-
-#: src/ui/menus.rs:577
-#: src/ui/widgets/heart_button.rs:189
-msgid "Unfollow"
-msgstr ""
-
-#: src/ui/menus.rs:579
-#: src/ui/widgets/heart_button.rs:185
-msgid "Follow"
-msgstr ""
-
-#: src/ui/menus.rs:587
-msgid "Block Artist"
-msgstr ""
-
-#: src/ui/menus.rs:634
-#: src/ui/widgets/heart_button.rs:215
-#: src/ui/widgets/np_common.rs:765
-#: src/ui/window.rs:776
-msgid "Couldn't update favourites"
-msgstr ""
-
-#: src/ui/menus.rs:702
-#: src/ui/widgets/np_common.rs:882
-#: src/ui/widgets/page_header.rs:490
-msgid "Link copied"
-msgstr ""
-
-#: src/ui/menus.rs:828
-msgid "More…"
-msgstr ""
-
-#: src/ui/menus.rs:870
-msgid "Blocked {name}"
-msgstr ""
-
-#: src/ui/menus.rs:880
-msgid "Couldn't update blocked artists"
-msgstr ""
-
-#: src/ui/nav.rs:174
-#: src/ui/pages/home.rs:39
-#: src/ui/sidebar.rs:112
-msgid "Home"
-msgstr ""
-
-#: src/ui/nav.rs:175
-#: src/ui/pages/collection.rs:651
-#: src/ui/pages/explore.rs:43
-#: src/ui/pages/explore.rs:47
-#: src/ui/pages/home.rs:160
-#: src/ui/sidebar.rs:113
-msgid "Explore"
-msgstr ""
-
-#: src/ui/nav.rs:176
-#: src/ui/pages/playlist.rs:913
-#: src/ui/pages/search.rs:234
-#: src/ui/sidebar.rs:114
-msgid "Search"
-msgstr ""
-
-#: src/ui/nav.rs:177
-#: src/ui/nav.rs:407
-#: src/ui/sidebar.rs:288
-#: src/ui/sidebar.rs:317
-#: src/ui/window.rs:838
-msgid "Collection"
-msgstr ""
-
-#: src/ui/pages/album.rs:165
-msgid "Couldn't load the album"
 msgstr ""
 
 #: src/ui/pages/album.rs:300
@@ -1080,11 +2226,6 @@ msgstr ""
 
 #: src/ui/pages/album.rs:356
 msgid "Released {date}"
-msgstr ""
-
-#: src/ui/pages/album.rs:437
-#: src/ui/pages/album.rs:460
-msgid "Review"
 msgstr ""
 
 #: src/ui/pages/album.rs:452
@@ -1097,53 +2238,8 @@ msgstr ""
 msgid "%B %-d, %Y"
 msgstr ""
 
-#: src/ui/pages/album.rs:511
-msgid "TIDAL has no credits for this album."
-msgstr ""
-
-#: src/ui/pages/artist.rs:78
-#: src/ui/pages/collection.rs:591
-#: src/ui/pages/collection_grid.rs:42
-#: src/ui/pages/search_views.rs:336
-#: src/ui/widgets/media_card.rs:500
-#: src/ui/widgets/page_header.rs:617
-msgid "Artist"
-msgstr ""
-
-#: src/ui/pages/artist.rs:174
-msgid "Couldn't load the artist"
-msgstr ""
-
-#: src/ui/pages/artist.rs:235
-#: src/ui/pages/explore.rs:155
-#: src/ui/pages/home.rs:156
-#: src/ui/pages/more.rs:423
-#: src/ui/pages/more.rs:567
-msgid "Nothing Here Yet"
-msgstr ""
-
 #: src/ui/pages/artist.rs:236
 msgid "TIDAL has no music from this artist in your country."
-msgstr ""
-
-#: src/ui/pages/artist.rs:301
-msgid "Couldn't load the artist's tracks"
-msgstr ""
-
-#: src/ui/pages/artist.rs:353
-msgid "Biography"
-msgstr ""
-
-#: src/ui/pages/collection.rs:123
-msgid "Sort"
-msgstr ""
-
-#: src/ui/pages/collection.rs:271
-msgid "Ascending"
-msgstr ""
-
-#: src/ui/pages/collection.rs:272
-msgid "Descending"
 msgstr ""
 
 #: src/ui/pages/collection.rs:291
@@ -1154,20 +2250,12 @@ msgstr ""
 msgid "Sort by {label}, ascending"
 msgstr ""
 
-#: src/ui/pages/collection.rs:403
-msgid "No Matches for “{query}”"
-msgstr ""
-
 #: src/ui/pages/collection.rs:437
 #: src/ui/pages/collection_grid.rs:575
 msgid "{n} album"
 msgid_plural "{n} albums"
 msgstr[0] ""
 msgstr[1] ""
-
-#: src/ui/pages/collection.rs:451
-msgid "{shown} of {count}"
-msgstr ""
 
 #: src/ui/pages/collection.rs:483
 #: src/ui/pages/collection.rs:507
@@ -1178,43 +2266,8 @@ msgstr ""
 msgid "Loading"
 msgstr ""
 
-#: src/ui/pages/collection.rs:589
-#: src/ui/pages/collection_grid.rs:40
-#: src/ui/pages/collection_grid.rs:45
-#: src/ui/pages/collection_grid.rs:47
-msgid "Date Added"
-msgstr ""
-
-#: src/ui/pages/collection.rs:593
-msgid "Duration"
-msgstr ""
-
-#: src/ui/pages/collection.rs:642
-msgid "Favourite Tracks"
-msgstr ""
-
-#: src/ui/pages/collection.rs:662
-msgid "No Favourite Tracks"
-msgstr ""
-
 #: src/ui/pages/collection.rs:663
 msgid "Use the heart on a track to save it here."
-msgstr ""
-
-#: src/ui/pages/collection.rs:669
-#: src/ui/pages/search_data.rs:80
-#: src/ui/pages/search_views.rs:88
-#: src/ui/sidebar.rs:121
-#: src/ui/widgets/track_list.rs:126
-msgid "Tracks"
-msgstr ""
-
-#: src/ui/pages/collection.rs:670
-msgid "Filter tracks"
-msgstr ""
-
-#: src/ui/pages/collection.rs:833
-msgid "Couldn't update your favourite tracks"
 msgstr ""
 
 #: src/ui/pages/collection.rs:956
@@ -1225,67 +2278,16 @@ msgstr ""
 msgid "Couldn't add the track back"
 msgstr ""
 
-#: src/ui/pages/collection_grid.rs:43
-msgid "Release Date"
-msgstr ""
-
-#: src/ui/pages/collection_grid.rs:45
-msgid "Name"
-msgstr ""
-
 #: src/ui/pages/collection_grid.rs:46
 msgid "Last Updated"
-msgstr ""
-
-#: src/ui/pages/collection_grid.rs:158
-#: src/ui/pages/search_data.rs:81
-#: src/ui/sidebar.rs:126
-msgid "Albums"
-msgstr ""
-
-#: src/ui/pages/collection_grid.rs:158
-msgid "Filter albums"
-msgstr ""
-
-#: src/ui/pages/collection_grid.rs:159
-#: src/ui/pages/search_data.rs:82
-#: src/ui/sidebar.rs:131
-msgid "Artists"
-msgstr ""
-
-#: src/ui/pages/collection_grid.rs:159
-msgid "Filter artists"
-msgstr ""
-
-#: src/ui/pages/collection_grid.rs:162
-#: src/ui/pages/search_data.rs:83
-#: src/ui/sidebar.rs:136
-msgid "Playlists"
 msgstr ""
 
 #: src/ui/pages/collection_grid.rs:163
 msgid "Filter playlists"
 msgstr ""
 
-#: src/ui/pages/collection_grid.rs:166
-msgid "Filter mixes"
-msgstr ""
-
-#: src/ui/pages/collection_grid.rs:166
-#: src/ui/sidebar.rs:141
-msgid "Mixes & Radios"
-msgstr ""
-
-#: src/ui/pages/collection_grid.rs:298
-msgid "No Favourite Albums"
-msgstr ""
-
 #: src/ui/pages/collection_grid.rs:299
 msgid "Use the heart on an album to save it here."
-msgstr ""
-
-#: src/ui/pages/collection_grid.rs:304
-msgid "No Followed Artists"
 msgstr ""
 
 #: src/ui/pages/collection_grid.rs:305
@@ -1298,10 +2300,6 @@ msgstr ""
 
 #: src/ui/pages/collection_grid.rs:322
 msgid "Create a playlist, or use the heart on someone else's to save it here."
-msgstr ""
-
-#: src/ui/pages/collection_grid.rs:328
-msgid "No Saved Mixes"
 msgstr ""
 
 #: src/ui/pages/collection_grid.rs:329
@@ -1319,10 +2317,6 @@ msgstr ""
 
 #: src/ui/pages/collection_grid.rs:353
 msgid "Favourited"
-msgstr ""
-
-#: src/ui/pages/collection_grid.rs:482
-msgid "Couldn't update your collection"
 msgstr ""
 
 #: src/ui/pages/collection_grid.rs:576
@@ -1353,16 +2347,6 @@ msgstr ""
 
 #: src/ui/pages/collection_grid.rs:693
 msgid "Couldn't undo that"
-msgstr ""
-
-#: src/ui/pages/explore.rs:110
-#: src/ui/pages/more.rs:347
-msgid "Couldn't load the page"
-msgstr ""
-
-#: src/ui/pages/explore.rs:156
-#: src/ui/pages/more.rs:568
-msgid "TIDAL has nothing on this page in your country."
 msgstr ""
 
 #: src/ui/pages/history.rs:118
@@ -1400,24 +2384,8 @@ msgstr ""
 msgid "%b %-d"
 msgstr ""
 
-#: src/ui/pages/history.rs:194
-#: src/ui/pages/history.rs:259
-#: src/ui/pages/history.rs:266
-#: src/ui/sidebar.rs:146
-#: src/ui/window.rs:1261
-msgid "Recently Played"
-msgstr ""
-
-#: src/ui/pages/history.rs:205
-msgid "This Session"
-msgstr ""
-
 #: src/ui/pages/history.rs:207
 msgid "Tracks you play in Swell appear here."
-msgstr ""
-
-#: src/ui/pages/history.rs:238
-msgid "On TIDAL"
 msgstr ""
 
 #: src/ui/pages/history.rs:239
@@ -1426,10 +2394,6 @@ msgstr ""
 
 #: src/ui/pages/history.rs:253
 msgid "Nothing Played Yet"
-msgstr ""
-
-#: src/ui/pages/history.rs:254
-msgid "Music you play appears here."
 msgstr ""
 
 #: src/ui/pages/history.rs:408
@@ -1466,14 +2430,6 @@ msgstr ""
 msgid "Good Evening"
 msgstr ""
 
-#: src/ui/pages/home.rs:128
-msgid "Couldn't load Home"
-msgstr ""
-
-#: src/ui/pages/home.rs:157
-msgid "Play some music and TIDAL will suggest more here."
-msgstr ""
-
 #: src/ui/pages/home.rs:225
 msgid "Couldn't load more of Home"
 msgstr ""
@@ -1487,42 +2443,16 @@ msgstr ""
 msgid "Loading more"
 msgstr ""
 
-#: src/ui/pages/mix.rs:50
-#: src/ui/pages/mix.rs:294
-#: src/ui/pages/search_views.rs:349
-msgid "Mix"
-msgstr ""
-
 #: src/ui/pages/mix.rs:241
 msgid "No Radio for This Artist"
-msgstr ""
-
-#: src/ui/pages/mix.rs:242
-msgid "TIDAL has no radio for this artist yet."
 msgstr ""
 
 #: src/ui/pages/mix.rs:245
 msgid "No Radio for This Track"
 msgstr ""
 
-#: src/ui/pages/mix.rs:246
-msgid "TIDAL has no radio for this track yet. Try the artist's radio instead."
-msgstr ""
-
-#: src/ui/pages/mix.rs:264
-msgid "Couldn't load the mix"
-msgstr ""
-
 #: src/ui/pages/mix.rs:386
 msgid "Couldn't load all the mix's tracks"
-msgstr ""
-
-#: src/ui/pages/mix.rs:420
-msgid "{title} Radio"
-msgstr ""
-
-#: src/ui/pages/mix.rs:441
-msgid "This Mix Is Empty"
 msgstr ""
 
 #: src/ui/pages/mix.rs:442
@@ -1541,24 +2471,8 @@ msgstr ""
 msgid "Couldn't load more"
 msgstr ""
 
-#: src/ui/pages/playlist.rs:118
-msgid "Couldn't remove the track"
-msgstr ""
-
-#: src/ui/pages/playlist.rs:119
-msgid "Couldn't put the track back"
-msgstr ""
-
-#: src/ui/pages/playlist.rs:120
-msgid "Couldn't move the track"
-msgstr ""
-
 #: src/ui/pages/playlist.rs:121
 msgid "Couldn't add to the playlist"
-msgstr ""
-
-#: src/ui/pages/playlist.rs:246
-msgid "The playlist changed; your last edit was not applied"
 msgstr ""
 
 #: src/ui/pages/playlist.rs:490
@@ -1568,16 +2482,8 @@ msgstr ""
 msgid "Playlist"
 msgstr ""
 
-#: src/ui/pages/playlist.rs:784
-msgid "Couldn't load the playlist"
-msgstr ""
-
 #: src/ui/pages/playlist.rs:877
 msgid "Couldn't load the rest of the playlist. {reason}"
-msgstr ""
-
-#: src/ui/pages/playlist.rs:904
-msgid "This Playlist Is Empty"
 msgstr ""
 
 #: src/ui/pages/playlist.rs:906
@@ -1586,20 +2492,6 @@ msgstr ""
 
 #: src/ui/pages/playlist.rs:908
 msgid "There's nothing in it yet."
-msgstr ""
-
-#: src/ui/pages/playlist.rs:1108
-msgid "The playlist isn't up to date yet; try again in a moment"
-msgstr ""
-
-#: src/ui/pages/playlist.rs:1163
-msgid "Removed from “{title}”"
-msgstr ""
-
-#: src/ui/pages/search.rs:93
-#: src/ui/pages/search.rs:97
-#: src/ui/pages/search_views.rs:543
-msgid "Search TIDAL"
 msgstr ""
 
 #: src/ui/pages/search.rs:111
@@ -1620,25 +2512,12 @@ msgstr ""
 msgid "TIDAL Link"
 msgstr ""
 
-#: src/ui/pages/search.rs:563
-msgid "No Results for “{query}”"
-msgstr ""
-
 #: src/ui/pages/search.rs:565
 msgid "Check the spelling or try other words."
 msgstr ""
 
 #: src/ui/pages/search.rs:567
 msgid "Try another filter or other words."
-msgstr ""
-
-#: src/ui/pages/search.rs:670
-#: src/ui/pages/search_views.rs:491
-msgid "Couldn't load more results"
-msgstr ""
-
-#: src/ui/pages/search.rs:722
-msgid "Couldn't search"
 msgstr ""
 
 #: src/ui/pages/search.rs:791
@@ -1649,24 +2528,12 @@ msgstr ""
 msgid "This is a link to an album."
 msgstr ""
 
-#: src/ui/pages/search.rs:817
-msgid "Open Album"
-msgstr ""
-
 #: src/ui/pages/search.rs:821
 msgid "This is a link to an artist."
 msgstr ""
 
-#: src/ui/pages/search.rs:822
-msgid "Open Artist"
-msgstr ""
-
 #: src/ui/pages/search.rs:826
 msgid "This is a link to a playlist."
-msgstr ""
-
-#: src/ui/pages/search.rs:827
-msgid "Open Playlist"
 msgstr ""
 
 #: src/ui/pages/search.rs:831
@@ -1701,14 +2568,6 @@ msgstr ""
 msgid "Open Link"
 msgstr ""
 
-#: src/ui/pages/search_views.rs:31
-msgid "Search “{query}”"
-msgstr ""
-
-#: src/ui/pages/search_views.rs:74
-msgid "Top Hit"
-msgstr ""
-
 #: src/ui/pages/search_views.rs:245
 msgid "Top hit: {summary}"
 msgstr ""
@@ -1728,20 +2587,6 @@ msgstr[1] ""
 msgid "Loading more results"
 msgstr ""
 
-#: src/ui/pages/search_views.rs:544
-msgid "Tracks, albums, artists and playlists"
-msgstr ""
-
-#: src/ui/pages/search_views.rs:555
-#: src/ui/pages/search_views.rs:569
-msgid "Recent Searches"
-msgstr ""
-
-#: src/ui/pages/search_views.rs:557
-#: src/ui/widgets/queue_view.rs:97
-msgid "Clear"
-msgstr ""
-
 #: src/ui/pages/search_views.rs:584
 msgid "Remove “{query}”"
 msgstr ""
@@ -1750,51 +2595,8 @@ msgstr ""
 msgid "Focus Search"
 msgstr ""
 
-#: src/ui/shortcuts.rs:29
-msgid "Preferences"
-msgstr ""
-
-#: src/ui/shortcuts.rs:30
-#: src/ui/shortcuts.rs:158
-msgid "Keyboard Shortcuts"
-msgstr ""
-
 #: src/ui/shortcuts.rs:32
 msgid "Reload Page"
-msgstr ""
-
-#: src/ui/shortcuts.rs:33
-msgid "Close Window"
-msgstr ""
-
-#: src/ui/shortcuts.rs:38
-msgid "Navigation"
-msgstr ""
-
-#: src/ui/shortcuts.rs:40
-msgid "Go to Home"
-msgstr ""
-
-#: src/ui/shortcuts.rs:41
-msgid "Go to Explore"
-msgstr ""
-
-#: src/ui/shortcuts.rs:42
-msgid "Go to Search"
-msgstr ""
-
-#: src/ui/shortcuts.rs:43
-msgid "Go to Collection"
-msgstr ""
-
-#: src/ui/shortcuts.rs:44
-msgid "Back"
-msgstr ""
-
-#: src/ui/shortcuts.rs:45
-#: src/ui/sidebar.rs:943
-#: src/ui/sidebar.rs:946
-msgid "Show Sidebar"
 msgstr ""
 
 #: src/ui/shortcuts.rs:46
@@ -1807,31 +2609,6 @@ msgstr ""
 
 #: src/ui/shortcuts.rs:48
 msgid "Close Panel or Popover"
-msgstr ""
-
-#: src/ui/shortcuts.rs:52
-#: src/ui/shortcuts.rs:54
-#: src/ui/widgets/now_playing.rs:307
-#: src/ui/widgets/queue_view.rs:736
-msgid "Now Playing"
-msgstr ""
-
-#: src/ui/shortcuts.rs:55
-#: src/ui/widgets/lyrics_view.rs:204
-#: src/ui/widgets/now_playing.rs:276
-#: src/ui/widgets/player_bar.rs:175
-msgid "Lyrics"
-msgstr ""
-
-#: src/ui/shortcuts.rs:56
-#: src/ui/widgets/now_playing.rs:279
-#: src/ui/widgets/player_bar.rs:176
-#: src/ui/widgets/queue_view.rs:124
-msgid "Queue"
-msgstr ""
-
-#: src/ui/shortcuts.rs:62
-msgid "Play/Pause"
 msgstr ""
 
 #: src/ui/shortcuts.rs:63
@@ -1854,38 +2631,12 @@ msgstr ""
 msgid "Volume Down"
 msgstr ""
 
-#: src/ui/shortcuts.rs:70
-#: src/ui/widgets/np_controls.rs:622
-msgid "Mute"
-msgstr ""
-
-#: src/ui/shortcuts.rs:72
-#: src/ui/widgets/np_controls.rs:152
-msgid "Repeat"
-msgstr ""
-
-#: src/ui/shortcuts.rs:73
-msgid "Toggle Favourite"
-msgstr ""
-
-#: src/ui/shortcuts.rs:77
-msgid "Lists"
-msgstr ""
-
 #: src/ui/shortcuts.rs:79
 msgid "Play or Open"
 msgstr ""
 
-#: src/ui/shortcuts.rs:80
-msgid "Context Menu"
-msgstr ""
-
 #: src/ui/shortcuts.rs:81
 msgid "Remove"
-msgstr ""
-
-#: src/ui/sidebar.rs:194
-msgid "Sidebar"
 msgstr ""
 
 #: src/ui/sidebar.rs:740
@@ -1908,76 +2659,6 @@ msgstr ""
 msgid "Playing"
 msgstr ""
 
-#: src/ui/sidebar.rs:903
-msgid "_Preferences"
-msgstr ""
-
-#: src/ui/sidebar.rs:904
-msgid "_Keyboard Shortcuts"
-msgstr ""
-
-#: src/ui/sidebar.rs:905
-msgid "_About Swell"
-msgstr ""
-
-#: src/ui/sidebar.rs:908
-msgid "_Sign Out…"
-msgstr ""
-
-#: src/ui/sidebar.rs:911
-msgid "_Quit"
-msgstr ""
-
-#: src/ui/sidebar.rs:922
-#: src/ui/sidebar.rs:926
-msgid "Main Menu"
-msgstr ""
-
-#: src/ui/updates.rs:62
-msgid "Version {version}"
-msgstr ""
-
-#: src/ui/updates.rs:63
-msgid "Checking…"
-msgstr ""
-
-#: src/ui/updates.rs:64
-msgid "Downloading Swell {version}…"
-msgstr ""
-
-#: src/ui/updates.rs:65
-msgid "Swell {version} is up to date"
-msgstr ""
-
-#: src/ui/updates.rs:67
-#: src/ui/updates.rs:316
-msgid "Swell {version} is available"
-msgstr ""
-
-#: src/ui/updates.rs:69
-msgid "Swell {version} is ready to install"
-msgstr ""
-
-#: src/ui/updates.rs:70
-msgid "Couldn’t check for updates"
-msgstr ""
-
-#: src/ui/updates.rs:72
-msgid "Couldn’t download Swell {version}"
-msgstr ""
-
-#: src/ui/updates.rs:81
-msgid "Downloads new versions and installs them when you quit Swell"
-msgstr ""
-
-#: src/ui/updates.rs:83
-msgid "Tells you when a new version is available"
-msgstr ""
-
-#: src/ui/updates.rs:334
-msgid "Details"
-msgstr ""
-
 #: src/ui/widgets/carousel.rs:48
 msgid "Scroll Back"
 msgstr ""
@@ -1997,15 +2678,6 @@ msgstr ""
 
 #: src/ui/widgets/heart_button.rs:191
 msgid "Follow this artist"
-msgstr ""
-
-#: src/ui/widgets/lyrics_view.rs:162
-#: src/ui/widgets/now_playing.rs:256
-msgid "Nothing Playing"
-msgstr ""
-
-#: src/ui/widgets/lyrics_view.rs:179
-msgid "No Lyrics for This Track"
 msgstr ""
 
 #: src/ui/widgets/lyrics_view.rs:192
@@ -2064,99 +2736,6 @@ msgstr ""
 msgid "UP NEXT"
 msgstr ""
 
-#: src/ui/widgets/now_playing.rs:257
-msgid "Pick something from your collection."
-msgstr ""
-
-#: src/ui/widgets/now_playing.rs:283
-#: src/ui/widgets/now_playing.rs:286
-msgid "Close"
-msgstr ""
-
-#: src/ui/widgets/np_common.rs:413
-msgid "Lossy"
-msgstr ""
-
-#: src/ui/widgets/np_common.rs:434
-msgid "normalisation is on"
-msgstr ""
-
-#: src/ui/widgets/np_common.rs:437
-msgid "muted"
-msgstr ""
-
-#: src/ui/widgets/np_common.rs:440
-msgid "volume at {percent} %"
-msgstr ""
-
-#: src/ui/widgets/np_common.rs:444
-msgid "lossy stream"
-msgstr ""
-
-#: src/ui/widgets/np_common.rs:478
-msgid "Codec"
-msgstr ""
-
-#: src/ui/widgets/np_common.rs:479
-msgid "Bit depth"
-msgstr ""
-
-#: src/ui/widgets/np_common.rs:480
-msgid "Sample rate"
-msgstr ""
-
-#: src/ui/widgets/np_common.rs:481
-msgid "Bitrate"
-msgstr ""
-
-#: src/ui/widgets/np_common.rs:482
-msgid "ReplayGain"
-msgstr ""
-
-#: src/ui/widgets/np_common.rs:484
-msgid "Output device"
-msgstr ""
-
-#: src/ui/widgets/np_common.rs:496
-msgid "Audio Format"
-msgstr ""
-
-#: src/ui/widgets/np_common.rs:582
-msgid "Bit-perfect"
-msgstr ""
-
-#: src/ui/widgets/np_common.rs:584
-msgid ", "
-msgstr ""
-
-#: src/ui/widgets/np_common.rs:584
-msgid "Not bit-perfect: {reasons}"
-msgstr ""
-
-#: src/ui/widgets/np_common.rs:588
-msgid "{gain} (album)"
-msgstr ""
-
-#: src/ui/widgets/np_common.rs:589
-msgid "{gain} (track)"
-msgstr ""
-
-#: src/ui/widgets/np_common.rs:599
-msgid "{n}-bit"
-msgstr ""
-
-#: src/ui/widgets/np_common.rs:618
-msgid "System default"
-msgstr ""
-
-#: src/ui/widgets/np_common.rs:624
-msgid "Lossless delivered: this track has no Hi-Res master"
-msgstr ""
-
-#: src/ui/widgets/np_common.rs:625
-msgid "Lossless delivered: Hi-Res is turned off in Preferences"
-msgstr ""
-
 #: src/ui/widgets/np_common.rs:640
 msgid "Audio format: {quality}, {format}. {output}"
 msgstr ""
@@ -2169,30 +2748,6 @@ msgstr ""
 msgid "Audio quality: {quality}"
 msgstr ""
 
-#: src/ui/widgets/np_common.rs:802
-msgid "15 Minutes"
-msgstr ""
-
-#: src/ui/widgets/np_common.rs:803
-msgid "30 Minutes"
-msgstr ""
-
-#: src/ui/widgets/np_common.rs:804
-msgid "45 Minutes"
-msgstr ""
-
-#: src/ui/widgets/np_common.rs:805
-msgid "60 Minutes"
-msgstr ""
-
-#: src/ui/widgets/np_common.rs:806
-msgid "End of Track"
-msgstr ""
-
-#: src/ui/widgets/np_common.rs:918
-msgid "Sleep Timer"
-msgstr ""
-
 #: src/ui/widgets/np_common.rs:926
 msgid "Add to Playlist…"
 msgstr ""
@@ -2201,16 +2756,6 @@ msgstr ""
 #: src/ui/widgets/np_common.rs:936
 msgid "More"
 msgstr ""
-
-#: src/ui/widgets/np_common.rs:996
-msgid "Sleep timer: stops at the end of this track"
-msgstr ""
-
-#: src/ui/widgets/np_common.rs:1005
-msgid "Sleep timer: stops in {n} minute"
-msgid_plural "Sleep timer: stops in {n} minutes"
-msgstr[0] ""
-msgstr[1] ""
 
 #: src/ui/widgets/np_common.rs:1031
 #: src/ui/widgets/track_row.rs:131
@@ -2233,49 +2778,12 @@ msgid_plural "{n} seconds"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/ui/widgets/np_controls.rs:151
-#: src/ui/widgets/np_controls.rs:280
-msgid "Repeat: Off"
-msgstr ""
-
 #: src/ui/widgets/np_controls.rs:238
 msgid "Restart Track"
 msgstr ""
 
-#: src/ui/widgets/np_controls.rs:281
-msgid "Repeat: All"
-msgstr ""
-
-#: src/ui/widgets/np_controls.rs:282
-msgid "Repeat: One"
-msgstr ""
-
-#: src/ui/widgets/np_controls.rs:329
-msgid "Seek"
-msgstr ""
-
 #: src/ui/widgets/np_controls.rs:473
 msgid "{position} of {duration}"
-msgstr ""
-
-#: src/ui/widgets/np_controls.rs:504
-#: src/ui/widgets/np_controls.rs:511
-#: src/ui/widgets/np_controls.rs:526
-#: src/ui/widgets/np_controls.rs:530
-msgid "Volume"
-msgstr ""
-
-#: src/ui/widgets/np_controls.rs:622
-msgid "Unmute"
-msgstr ""
-
-#: src/ui/widgets/np_controls.rs:630
-msgid "Muted"
-msgstr ""
-
-#: src/ui/widgets/page_header.rs:503
-#: src/ui/widgets/track_row.rs:388
-msgid "More Options"
 msgstr ""
 
 #: src/ui/widgets/page_header.rs:524
@@ -2294,11 +2802,6 @@ msgstr ""
 msgid "Private"
 msgstr ""
 
-#: src/ui/widgets/player_bar.rs:120
-#: src/ui/widgets/player_bar.rs:122
-msgid "Show Now Playing"
-msgstr ""
-
 #: src/ui/widgets/player_bar.rs:202
 msgid "Player"
 msgstr ""
@@ -2312,34 +2815,12 @@ msgstr ""
 msgid "Explicit"
 msgstr ""
 
-#: src/ui/widgets/queue_view.rs:100
-msgid "Clear Queue"
-msgstr ""
-
-#: src/ui/widgets/queue_view.rs:144
-msgid "Queue Is Empty"
-msgstr ""
-
 #: src/ui/widgets/queue_view.rs:145
 msgid "Use “Add to Queue” on any track, album or playlist."
 msgstr ""
 
-#: src/ui/widgets/queue_view.rs:313
-msgid "Playing from {source}"
-msgstr ""
-
-#: src/ui/widgets/queue_view.rs:331
-msgid "Queue cleared"
-msgstr ""
-
 #: src/ui/widgets/queue_view.rs:515
 msgid "Drag to Reorder"
-msgstr ""
-
-#: src/ui/widgets/queue_view.rs:522
-#: src/ui/widgets/queue_view.rs:524
-#: src/ui/widgets/track_row.rs:384
-msgid "Remove from Queue"
 msgstr ""
 
 #: src/ui/widgets/queue_view.rs:701
@@ -2371,23 +2852,6 @@ msgstr ""
 msgid "Couldn't Load This Page"
 msgstr ""
 
-#: src/ui/widgets/status.rs:225
-msgid "TIDAL doesn't have this, or it isn't available in your country."
-msgstr ""
-
-#: src/ui/widgets/status.rs:226
-msgid "Check your internet connection and try again."
-msgstr ""
-
-#: src/ui/widgets/status.rs:227
-msgid "Something went wrong. Try again in a moment."
-msgstr ""
-
-#: src/ui/widgets/track_list.rs:372
-#: src/ui/widgets/track_list.rs:408
-msgid "Disc {n}"
-msgstr ""
-
 #: src/ui/widgets/track_list.rs:640
 msgid "played {when}"
 msgstr ""
@@ -2414,22 +2878,6 @@ msgstr ""
 
 #: src/ui/widgets/track_row.rs:608
 msgid "Not available in your region"
-msgstr ""
-
-#: src/ui/window.rs:403
-msgid "Couldn't remove your session from the keyring."
-msgstr ""
-
-#: src/ui/window.rs:413
-msgid "Sign Out?"
-msgstr ""
-
-#: src/ui/window.rs:414
-msgid "You will need to sign in again to listen. Your library cached on this computer is deleted."
-msgstr ""
-
-#: src/ui/window.rs:418
-msgid "_Sign Out"
 msgstr ""
 
 #: src/ui/window.rs:526

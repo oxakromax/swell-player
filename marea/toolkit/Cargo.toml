@@ -1,0 +1,10 @@
+[package]
+name = "swell-toolkit"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "GPL-3.0-or-later"
+
+[dependencies]
+gio = { version = "0.22", features = ["v2_72"] }
+glib = { version = "0.22", features = ["v2_72"] }

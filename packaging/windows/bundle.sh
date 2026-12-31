@@ -3,18 +3,15 @@
 #
 #   packaging/windows/bundle.sh [--binary PATH] [--licenses FILE] [--out DIR] [--zip FILE]
 #
-# The folder mirrors the MSYS2 prefix, which GLib, GTK, gdk-pixbuf and
-# GStreamer locate relative to their DLLs at run time:
+# The folder mirrors the MSYS2 prefix, which GLib and GStreamer
+# locate relative to their DLLs at run time:
 #
 #   bin/                       swell-player.exe, gdbus.exe, GLib's gspawn helpers
 #                              and every DLL they need
 #   lib/gstreamer-1.0/         the GStreamer plugins playback uses
 #   libexec/gstreamer-1.0/     gst-plugin-scanner.exe
-#   lib/gdk-pixbuf-2.0/2.10.0/ SVG loader + loaders.cache (relative paths)
 #   lib/gio/modules/           TLS backends (glib-networking)
-#   share/glib-2.0/schemas/    compiled GTK schemas
-#   share/icons/               Adwaita (no cursors) + hicolor
-#   share/locale/              GTK, libadwaita, GLib and GStreamer translations
+#   share/locale/              GLib and GStreamer translations
 #   share/licenses/            the licence files of the bundled MSYS2 packages
 #   etc/ssl/                   CA bundle for TLS from GStreamer (libsoup)
 #   COPYING.txt                Swell's licence (GPL-3.0-or-later)
@@ -23,8 +20,7 @@
 #   BUNDLED-PACKAGES.txt       every bundled MSYS2 package: version, licence,
 #                              upstream, and where to get its source code
 #
-# Needs: ntldd, glib-compile-schemas, gdk-pixbuf-query-loaders, rsvg-convert,
-# pacman, zip (the packages installed by .github/workflows/release.yml).
+# Needs: ntldd, rsvg-convert, pacman, zip (the packages installed by .github/workflows/release.yml).
 set -euo pipefail
 
 : "${MINGW_PREFIX:?run this from an MSYS2 UCRT64 shell}"
@@ -63,7 +59,7 @@ from_prefix() { printf '%s\n' "$@" >>"$work/files"; }
 
 rm -rf "$out"
 mkdir -p "$out"/{bin,lib/gstreamer-1.0,libexec/gstreamer-1.0,lib/gio/modules,etc/ssl/certs}
-mkdir -p "$out"/lib/gdk-pixbuf-2.0/2.10.0/loaders "$out"/share/{glib-2.0/schemas,icons,locale,licenses}
+mkdir -p "$out"/share/{locale,licenses}
 
 # --- Licences of the bundled MSYS2 packages ------------------------------------------
 # The packages owning the files copied from the prefix (pacman -Qo), plus
@@ -124,11 +120,10 @@ EOF
         done < <(pacman -Qlq "$pkg" | grep "^$prefix/share/licenses/" || true)
         $found || warn "$pkg installs no licence file (BUNDLED-PACKAGES.txt names its licence)"
     done <"$work/packages"
-    # The CA list (Mozilla's, MPL-2.0) and the Adwaita icons (CC-BY-SA-3.0 or
-    # LGPL-3.0-or-later) are data whose packages may not install the text.
-    mkdir -p "$out/share/licenses/ca-certificates" "$out/share/licenses/adwaita-icon-theme"
+    # The CA list (Mozilla's, MPL-2.0) is data whose package may not install
+    # the text.
+    mkdir -p "$out/share/licenses/ca-certificates"
     cp "$root/packaging/licenses/MPL-2.0.txt" "$out/share/licenses/ca-certificates/"
-    cp "$root/packaging/licenses/CC-BY-SA-3.0.txt" "$out/share/licenses/adwaita-icon-theme/"
     log "$(wc -l <"$work/packages") MSYS2 packages, licence files in share/licenses:"
     ls "$out/share/licenses"
 }
@@ -141,8 +136,8 @@ cp "$binary" "$out/bin/swell-player.exe"
 cp "$prefix/bin/gdbus.exe" "$out/bin/"
 cp "$prefix/libexec/gstreamer-1.0/gst-plugin-scanner.exe" "$out/libexec/gstreamer-1.0/"
 from_prefix "$prefix/bin/gdbus.exe" "$prefix/libexec/gstreamer-1.0/gst-plugin-scanner.exe"
-# On Windows g_spawn_*() starts every child through these helpers (the
-# browser for the sign-in, with Gtk.UriLauncher); without them it fails.
+# On Windows g_spawn_*() starts every child through these helpers;
+# without them it fails.
 for helper in gspawn-win64-helper.exe gspawn-win64-helper-console.exe; do
     [[ -f $prefix/bin/$helper ]] || die "GLib's $helper is missing ($prefix/bin)"
     cp "$prefix/bin/$helper" "$out/bin/"
@@ -156,10 +151,13 @@ required_plugins=(
     coreelements typefindfunctions playback      # queue2/typefind, playbin3, decodebin3, urisourcebin
     audioconvert audioresample volume autodetect # conversions, normalisation, autoaudiosink
     soup adaptivedemux2 isomp4 flac audioparsers # souphttpsrc, dashdemux2, qtdemux, flacdec/flacparse
+    app videoconvertscale                        # the shape of the waves, animated covers
 )
 # Optional: sinks (at least one is checked below), AAC decoders for the
-# "High"/"Low" qualities, ID3 tags some FLAC files carry.
-optional_plugins=(wasapi2 wasapi directsound mediafoundation fdkaac faad id3demux pbtypes)
+# "High"/"Low" qualities, ID3 tags some FLAC files carry, and the system's own
+# H.264 decoder for the animated covers (without it they stay still).
+optional_plugins=(wasapi2 wasapi directsound mediafoundation fdkaac faad id3demux pbtypes
+    videoparsersbad d3d11)
 for name in "${required_plugins[@]}"; do
     src=$prefix/lib/gstreamer-1.0/libgst$name.dll
     [[ -f $src ]] || die "required GStreamer plugin $name is missing ($src)"
@@ -179,16 +177,6 @@ if ! compgen -G "$out/lib/gstreamer-1.0/libgstwasapi*.dll" >/dev/null &&
     [[ ! -f $out/lib/gstreamer-1.0/libgstdirectsound.dll ]]; then
     die "no Windows audio sink plugin (wasapi2, wasapi or directsound)"
 fi
-
-log "gdk-pixbuf loaders"
-# MSYS2 builds PNG, JPEG... into gdk-pixbuf itself; SVG (librsvg) is a module.
-loaders_src=$prefix/lib/gdk-pixbuf-2.0/2.10.0/loaders
-shopt -s nullglob
-svg_loaders=("$loaders_src"/*svg*.dll)
-shopt -u nullglob
-[[ ${#svg_loaders[@]} -gt 0 ]] || die "librsvg's gdk-pixbuf loader is missing ($loaders_src)"
-cp "${svg_loaders[@]}" "$out/lib/gdk-pixbuf-2.0/2.10.0/loaders/"
-from_prefix "${svg_loaders[@]}"
 
 log "GIO TLS modules"
 # libsoup (souphttpsrc, dashdemux2) gets TLS from glib-networking. The proxy
@@ -214,7 +202,7 @@ from_prefix "$soup"
 roots=("$out/bin/swell-player.exe" "$out/bin/gdbus.exe" "$out/bin/$(basename "$soup")"
     "$out"/bin/gspawn-win64-helper*.exe
     "$out"/libexec/gstreamer-1.0/*.exe "$out"/lib/gstreamer-1.0/*.dll
-    "$out"/lib/gdk-pixbuf-2.0/2.10.0/loaders/*.dll "$out"/lib/gio/modules/*.dll)
+    "$out"/lib/gio/modules/*.dll)
 
 prefix_win=$(cygpath -m "$prefix" | tr '[:upper:]' '[:lower:]')
 # `ntldd -R` prints "name => C:\msys64\ucrt64\bin\name.dll (0x...)"; keep the
@@ -239,54 +227,15 @@ rm "$out/.dlls"
 # programs with nothing from MSYS2 on PATH.
 
 # --- Data -----------------------------------------------------------------------------
-log "loaders.cache"
-# gdk-pixbuf in MSYS2 is built relocatable: module paths relative to the
-# bundle root (the parent of bin/) are resolved at run time.
-cache=$out/lib/gdk-pixbuf-2.0/2.10.0/loaders.cache
-out_win=$(cygpath -am "$out")
-gdk-pixbuf-query-loaders "$out"/lib/gdk-pixbuf-2.0/2.10.0/loaders/*.dll | tr -d '\r' |
-    sed -e '/^"[^"]*\.dll"$/ s|\\\\|/|g' |
-    awk -v base="$out_win/" '
-        BEGIN { lb = tolower(base) }
-        /^"[^"]*\.dll"$/ {
-            path = substr($0, 2, length($0) - 2)
-            if (index(tolower(path), lb) == 1) path = substr(path, length(base) + 1)
-            print "\"" path "\""
-            next
-        }
-        { print }' >"$cache"
-if grep -Eq '^"([A-Za-z]:)?/' "$cache"; then
-    grep -E '^"([A-Za-z]:)?/' "$cache" >&2
-    die "loaders.cache still has absolute paths"
-fi
-grep -q 'svg' "$cache" || die "loaders.cache has no SVG loader"
-cat "$cache"
-
 log "GIO module cache"
 gio-querymodules "$out/lib/gio/modules" || warn "gio-querymodules failed (modules still load without a cache)"
 
-log "GSettings schemas"
-cp "$prefix"/share/glib-2.0/schemas/org.gtk.gtk4.*.gschema.xml "$out/share/glib-2.0/schemas/"
-from_prefix "$prefix"/share/glib-2.0/schemas/org.gtk.gtk4.*.gschema.xml
-glib-compile-schemas "$out/share/glib-2.0/schemas"
-
-log "icon themes"
-cp -r "$prefix/share/icons/Adwaita" "$out/share/icons/"
-rm -rf "$out/share/icons/Adwaita/cursors"
-mkdir -p "$out/share/icons/hicolor"
-cp "$prefix/share/icons/hicolor/index.theme" "$out/share/icons/hicolor/"
-from_prefix "$prefix/share/icons/Adwaita/index.theme" "$prefix/share/icons/hicolor/index.theme"
-for theme in Adwaita hicolor; do
-    gtk4-update-icon-cache -q -t -f "$out/share/icons/$theme" ||
-        warn "could not build the $theme icon cache"
-done
-
 log "translations"
-# GTK, libadwaita and GLib find theirs relative to their DLLs. GStreamer's
+# GLib finds its own relative to its DLL. GStreamer's
 # domains have the messages of errors shown when a stream cannot play.
 for dir in "$prefix"/share/locale/*/LC_MESSAGES; do
     lang=$(basename "$(dirname "$dir")")
-    for domain in gtk40 libadwaita glib20 gstreamer-1.0 gst-plugins-base-1.0 gst-plugins-good-1.0 \
+    for domain in glib20 gstreamer-1.0 gst-plugins-base-1.0 gst-plugins-good-1.0 \
         gst-plugins-bad-1.0; do
         if [[ -f $dir/$domain.mo ]]; then
             mkdir -p "$out/share/locale/$lang/LC_MESSAGES"
@@ -308,12 +257,6 @@ done
 cp "$ca" "$out/etc/ssl/certs/ca-bundle.crt"
 cp "$ca" "$out/etc/ssl/cert.pem"
 
-if [[ -d $prefix/etc/fonts ]]; then
-    log "fontconfig configuration"
-    cp -r "$prefix/etc/fonts" "$out/etc/"
-    from_prefix "$prefix/etc/fonts/fonts.conf"
-fi
-
 log "icon, licence and readme"
 # The same .ico build.rs embeds in swell-player.exe, when it was made first.
 if [[ -f $root/packaging/windows/swell.ico ]]; then
@@ -326,7 +269,7 @@ fi
 sed 's/$/\r/' "$root/COPYING" >"$out/COPYING.txt"
 sed 's/$/\r/' "$licenses" >"$out/THIRD-PARTY-LICENSES.txt"
 sed 's/$/\r/' >"$out/README.txt" <<'EOF'
-Swell - a native TIDAL client (GTK 4 + libadwaita + GStreamer)
+Swell - a native TIDAL client
 
 Run bin\swell-player.exe. This folder is self-contained and can live
 anywhere; settings, cache and the saved queue are kept in your user
@@ -341,7 +284,7 @@ Source code: https://github.com/oxakromax/swell-player
 Licence: GPL-3.0-or-later (COPYING.txt).
 
 Swell is built from Rust crates (THIRD-PARTY-LICENSES.txt) and carries
-GTK, libadwaita, GStreamer and other libraries from MSYS2:
+GStreamer, GLib and other libraries from MSYS2:
 BUNDLED-PACKAGES.txt lists them with their licences and where to get their
 source code, and share\licenses\ has their licence files.
 EOF
@@ -359,7 +302,7 @@ registry_dir=$(mktemp -d)
 registry_win=$(cygpath -w "$registry_dir")
 bare_path="$out/bin:/c/Windows/System32:/c/Windows:/c/Windows/System32/Wbem"
 elements=(playbin3 uridecodebin3 urisourcebin decodebin3 parsebin souphttpsrc dashdemux2 qtdemux
-    flacparse flacdec audioconvert audioresample volume autoaudiosink typefind queue2)
+    flacparse flacdec audioconvert audioresample volume autoaudiosink typefind queue2 appsink videoconvertscale)
 unset_gst=(-u GST_PLUGIN_PATH -u GST_PLUGIN_PATH_1_0 -u GST_PLUGIN_SYSTEM_PATH -u GST_PLUGIN_SYSTEM_PATH_1_0
     -u GST_PLUGIN_SCANNER -u GST_PLUGIN_SCANNER_1_0)
 

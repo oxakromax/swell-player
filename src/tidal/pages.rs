@@ -1,12 +1,13 @@
 //! TIDAL's editorial pages (v1 `pages/...`) and the personalised v2 home
 //! feed, reduced to one shape: sections of items.
 
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::models::*;
 
 /// Where a link leads.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Target {
     Album(u64),
     Artist(u64),

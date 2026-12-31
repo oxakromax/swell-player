@@ -15,25 +15,24 @@ or the equivalent `Cargo.toml` metadata:
 
 ## Requirements
 
-Build: Rust 1.96 or newer, a C compiler, `pkg-config`, `glib-compile-resources`
-(GLib's development tools) and the development files of GTK 4, libadwaita,
-GStreamer and SQLite.
+Build: Rust 1.96 or newer, a C compiler, `pkg-config` and the development files
+of GStreamer (with the *base* plugins'), SQLite, fontconfig, FreeType,
+Wayland, xcb and xkbcommon.
 
 Run:
 
-- **GTK ≥ 4.20 and libadwaita ≥ 1.8** with the default features, or
-  **GTK ≥ 4.18 and libadwaita ≥ 1.7** with `--no-default-features` (the
-  `adw-1-8` feature in `Cargo.toml` decides).
+- A graphics driver with **Vulkan**, or else **OpenGL ES 3**.
+- **GLib ≥ 2.80**.
 - **GStreamer ≥ 1.24** with the *base* plugins (`playbin3`, `audioconvert`,
   `volume`) and the *good* plugins (`dashdemux2` for Hi-Res DASH streams,
   FLAC, MP4 and the HTTP source). The AAC qualities (Low/High) also need an
-  AAC decoder, e.g. gst-libav.
+  AAC decoder, and the animated covers an H.264 one: gst-libav has both.
 - A Secret Service keyring (GNOME Keyring, KWallet, KeePassXC…) to stay
   signed in, or the Secret portal inside Flatpak.
 - PipeWire is recommended for bit-perfect output but not required.
 
 Distributions that meet this out of the box: Arch Linux, Fedora 43+,
-Ubuntu 25.10+, Debian 14 "forky"/sid, openSUSE Tumbleweed. Anything older
+Ubuntu 24.04+, Debian 13+, openSUSE Tumbleweed. Anything older
 can use the Flatpak.
 
 ## From source (`make`)
@@ -47,7 +46,7 @@ sudo make uninstall
 
 For packages: `make install PREFIX=/usr DESTDIR="$pkgdir"`. `install` never
 builds, so run `make` (or `cargo build --release`) first as a normal user.
-Variables: `CARGO`, `CARGOFLAGS` (e.g. `CARGOFLAGS=--no-default-features`),
+Variables: `CARGO`, `CARGOFLAGS`,
 `CARGO_TARGET_DIR`, `PREFIX`, `DESTDIR`, `BINDIR`, `DATADIR`.
 
 ## Update checks
@@ -195,7 +194,7 @@ created from a pull request. See <https://docs.flathub.org/docs/for-app-authors/
    <https://flathub.org> with GitHub to verify the app.
 
 Flathub's linter may suggest a newer GNOME runtime; moving to one only needs
-`runtime-version` changed (newer GTK/libadwaita keep the feature levels).
+`runtime-version` changed.
 
 ## Debian / Ubuntu (.deb) and Fedora (.rpm)
 
@@ -207,16 +206,20 @@ Flathub's linter may suggest a newer GNOME runtime; moving to one only needs
 Natively, on the target distribution:
 
 ```bash
-# Debian 13+ / Ubuntu 25.10+, with Rust ≥ 1.96 from rustup
-sudo apt install build-essential pkg-config libgtk-4-dev libadwaita-1-dev \
-    libgstreamer1.0-dev libsqlite3-dev libglib2.0-dev-bin
+# Debian 13+ / Ubuntu 24.04+, with Rust ≥ 1.96 from rustup
+sudo apt install build-essential cmake pkg-config \
+    libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libsqlite3-dev \
+    libfontconfig-dev libfreetype-dev libwayland-dev libx11-xcb-dev libxcb1-dev \
+    libxkbcommon-dev libxkbcommon-x11-dev
 cargo install cargo-deb
-cargo build --release --locked --no-default-features
+cargo build --release --locked
 cargo deb --no-build            # target/debian/swell-player_1.0.0-1_amd64.deb
 
 # Fedora 43+
-sudo dnf install gcc pkgconf-pkg-config rpm-build gtk4-devel libadwaita-devel \
-    gstreamer1-devel sqlite-devel glib2-devel
+sudo dnf install gcc pkgconf-pkg-config gcc-c++ cmake rpm-build \
+    gstreamer1-devel gstreamer1-plugins-base-devel sqlite-devel glib2-devel \
+    fontconfig-devel freetype-devel wayland-devel libxcb-devel libxkbcommon-devel \
+    libxkbcommon-x11-devel
 cargo install cargo-generate-rpm
 cargo build --release --locked
 cargo generate-rpm              # target/generate-rpm/swell-player-1.0.0-1.x86_64.rpm
@@ -226,22 +229,19 @@ Or in a clean container (Docker or `CONTAINER=podman`), from the committed
 tree:
 
 ```bash
-packaging/linux/build-in-container.sh deb     # ubuntu:25.10 by default
+packaging/linux/build-in-container.sh deb     # ubuntu:24.04 by default
 packaging/linux/build-in-container.sh rpm     # fedora:43 by default
 ls target/packages/
 ```
 
-The release `.deb` is built with `--no-default-features` on Debian 13, so it
-runs on GTK 4.18 and libadwaita 1.7: it gets its library dependencies from
-`dpkg-shlibdeps`, states `libgtk-4-1 (>= 4.18)`, `libadwaita-1-0 (>= 1.7)`
-(GTK's symbols file stops at 4.12) and the GStreamer base/good plugins, and
-recommends gstreamer1.0-libav (AAC) and xdg-desktop-portal. The `.rpm` is
-built with the default features on Fedora: it gets its library requirements
-automatically and states `gtk4 >= 4.20`, `libadwaita >= 1.8`, the GStreamer
-plugins, `libsoup3` and `glib-networking` explicitly (Fedora only
-recommends the last two, and without them there is no HTTPS source). Keep
-those GTK and libadwaita minimums in step with the feature each package is
-built with.
+The release `.deb` and the tarball are built on Ubuntu 24.04, so they run on
+glibc 2.39, GLib 2.80 and GStreamer 1.24. The `.deb` gets its library
+dependencies from `dpkg-shlibdeps`; `Cargo.toml` adds what is only loaded at
+run time (Vulkan, EGL, Wayland, fontconfig and the GStreamer base/good
+plugins), and recommends Mesa's Vulkan drivers, gstreamer1.0-libav (AAC,
+animated covers) and xdg-desktop-portal. The `.rpm` is built on Fedora and
+does the same; it also states `libsoup3` and `glib-networking` (Fedora only
+recommends them, and without them there is no HTTPS source).
 
 Install with `sudo apt install ./swell-player_*.deb` or
 `sudo dnf install ./swell-player-*.rpm`, so the dependencies are pulled in.
@@ -254,12 +254,17 @@ systems.
 - **Windows** (MSYS2 UCRT64): first
   `packaging/windows/make-ico.sh data/icons/scalable/apps/io.github.oxakromax.SwellPlayer.svg packaging/windows/swell.ico`,
   so that `build.rs` embeds the icon in `swell-player.exe`; then
-  `cargo build --release --locked`, `packaging/windows/bundle.sh` (a
-  self-contained folder with the GTK, GStreamer and GLib DLLs, plugins and
+  `cargo build --release --locked` (it needs `fxc.exe`, from the Windows
+  SDK), `packaging/windows/bundle.sh` (a
+  self-contained folder with the GStreamer and GLib DLLs, plugins and
   translations) and Inno Setup on `packaging/windows/swell.iss`.
 - **macOS** (Homebrew): `packaging/macos/bundle.sh` makes `Swell.app` and the
   `.dmg`, signed ad hoc. The Intel disk image is best effort: when that job
   fails, the release is published without it.
+
+`packaging/windows/open-window.ps1` and `packaging/macos/open-window.sh` open
+Swell for a while and keep a picture of the screen; CI and the release
+workflow run them.
 
 Both bundles include `BUNDLED-PACKAGES.txt` (each MSYS2 or Homebrew package
 with its version, licence and source) and those packages' licence files. Its

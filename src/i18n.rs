@@ -838,7 +838,10 @@ msgstr[0] "{n} アルバム"
     /// `unit(n, "…", "…")` helpers, and the labels of `SortOption` tuples.
     fn source_messages() -> Vec<Message> {
         let mut messages = Vec::new();
-        let mut stack = vec![std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src")];
+        let mut stack = vec![
+            crate::config::source("src"),
+            crate::config::source("marea/src"),
+        ];
         while let Some(dir) = stack.pop() {
             for entry in std::fs::read_dir(&dir).unwrap().flatten() {
                 let path = entry.path();

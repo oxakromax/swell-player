@@ -12,17 +12,15 @@
 [![Latest release](https://img.shields.io/github/v/release/oxakromax/swell-player)](https://github.com/oxakromax/swell-player/releases/latest)
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](COPYING)
 
-![アルバムを表示した Swell。右側に再生中パネルがドッキングされている](docs/screenshots/album.png)
+![曲を再生中の Swell。ジャケットは海に沈む太陽になり、曲の音量がそのままシーク用の波になる](docs/screenshots/now-playing.png)
 
 </div>
 
-Swell は Rust で書かれており、[gtk4-rs](https://gtk-rs.org)、
-[libadwaita](https://gnome.pages.gitlab.gnome.org/libadwaita/)、
+Swell は Rust で書かれており、[GPUI](https://gpui.rs) と
 [GStreamer](https://gstreamer.freedesktop.org/) を使っています。
+再生中の曲のジャケットがウィンドウ全体を染め、曲が進むにつれて太陽のように沈んでいきます。
 ライブラリはローカルキャッシュからすぐに開き、Hi-Res FLAC は加工されないままサウンドサーバーに届きます。
-インターフェースはスマートフォンサイズのウィンドウからワイドなデスクトップまで適応し、
-ほかのクライアントよりずっと少ないメモリで動作します
-([計測結果](#計測結果))。
+インターフェースはスマートフォンサイズのウィンドウからワイドなデスクトップまで適応します。
 
 > [!NOTE]
 > Swell は TIDAL と提携しておらず、TIDAL による承認やサポートも受けていません。
@@ -38,7 +36,6 @@ Swell は Rust で書かれており、[gtk4-rs](https://gtk-rs.org)、
 - [ビットパーフェクト再生](#ビットパーフェクト再生)
 - [言語](#言語)
 - [プライバシー](#プライバシー)
-- [計測結果](#計測結果)
 - [開発](#開発)
 - [ライセンス](#ライセンス)
 
@@ -73,30 +70,35 @@ Swell は Rust で書かれており、[gtk4-rs](https://gtk-rs.org)、
 - Linux では MPRIS に対応：メディアキー、デスクトップウィジェット、`playerctl` が使えます。
 
 **インターフェース**
-- システムのライト/ダークスタイルとアクセントカラーに従う libadwaita デザイン。
-  3 つのレイアウトがあります：再生中パネルをドッキングしたワイド、標準、
-  そしてボトムシートとミニプレーヤーを備えた狭い幅。
-- 完全なキーボード操作 (Space、Ctrl+←/→、Ctrl+F、Ctrl+L、F6…。Ctrl+? ですべてのショートカットを一覧表示) と、
-  すべてのコントロールにアクセシブルな名前を付けています。
-- 英語とスペイン語。
+- ウィンドウはジャケットの色に染まり、文字は常に読みやすく保たれます。
+  ジャケット (アルバムにあればアニメーション版) は曲が進むにつれて沈み、
+  曲自身の音量がシーク用の波になって、ビートに合わせて動きます。
+- コレクション、再生中の曲、歌詞の 3 つの画面をすぐに切り替えられ、
+  サイドバーとキューのパネルはどの画面でも開けます。
+- 見えていないときは休みます。一時停止中や隠れたウィンドウでは何も描画しません。
+- 完全なキーボード操作 (Space、←/→、1/2/3、/、Q…。Ctrl+? ですべてのショートカットを一覧表示)、
+  右クリックメニュー、ドラッグ＆ドロップに対応しています。
+- 11 の言語に対応しています ([言語](#言語) を参照)。
 
 ## スクリーンショット
 
-| ホーム | 検索 |
+| アルバム | 同期歌詞 |
 |---|---|
-| ![ショートカット、ミックス、最近再生した曲を表示したホームフィード](docs/screenshots/home.png) | ![「yoasobi」の検索結果。トップヒット、曲、アーティストを表示](docs/screenshots/search.png) |
-| **同期歌詞** | **ライトスタイル** |
-| ![再生キューを表示した再生中パネル](docs/screenshots/now-playing.png) | ![ライトスタイルのアルバムページ](docs/screenshots/light.png) |
+| ![曲、サイドバー、プレーヤーを表示したアルバムページ](docs/screenshots/album.png) | ![水の中から浮かび上がる同期歌詞](docs/screenshots/lyrics.png) |
+| **検索** | **キュー** |
+| ![トップヒットと曲を表示した検索結果](docs/screenshots/search.png) | ![アルバムの横に開いたキューのパネル](docs/screenshots/queue.png) |
 
 <p align="center">
-  <img src="docs/screenshots/narrow.png" width="300" alt="ミニプレーヤーと下部のナビゲーションバーを備えた、幅の狭いレイアウト">
+  <img src="docs/screenshots/narrow.png" width="300" alt="幅の狭いウィンドウでのプレーヤー">
 </p>
+
+これらの画像の曲、アーティスト、ジャケットは架空のものです。
 
 ## インストール
 
 各リリースのパッケージは
 [Releases ページ](https://github.com/oxakromax/swell-player/releases)にあります。
-Swell には GTK ≥ 4.18、libadwaita ≥ 1.7、そして base と good プラグインを含む GStreamer が必要です。
+Swell には Vulkan または OpenGL ES に対応したグラフィックスドライバーと、base と good プラグインを含む GStreamer が必要です。
 パッケージをインストールすると、これらも一緒に導入されます。
 
 ### Arch Linux (AUR)
@@ -124,8 +126,8 @@ flatpak run io.github.oxakromax.SwellPlayer
 
 ### Debian と Ubuntu
 
-Debian 13 (trixie)、Ubuntu 25.04 以降が必要です (GTK ≥ 4.18 と
-libadwaita ≥ 1.7)。Releases ページから `.deb` をダウンロードしてください。
+Ubuntu 24.04、Debian 13 (trixie) 以降が必要です。
+Releases ページから `.deb` をダウンロードしてください。
 
 ```bash
 sudo apt install ./swell-player_*.deb
@@ -153,7 +155,7 @@ Releases ページから `.dmg` をダウンロードし、Swell をアプリケ
 **システム設定 → プライバシーとセキュリティ → このまま開く** で許可します。
 各リリースはアドホック署名のため、アップデート後に macOS が Swell のキーチェーン項目へのアクセスを
 あらためて確認することがあります。その場合は **常に許可** を選んでください。
-macOS では `tidal://` リンクはまだ Swell で開きません。また、Intel (x86_64) 版のディスクイメージは
+Intel (x86_64) 版のディスクイメージは
 ベストエフォートでの提供のため、リリースによっては含まれないことがあります。
 
 Windows 版と macOS 版は Linux 版より新しく、MPRIS と下記のビットパーフェクトに関する説明は Linux 専用です。
@@ -161,27 +163,27 @@ Windows 版と macOS 版は Linux 版より新しく、MPRIS と下記のビッ�
 ### ソースから
 
 Rust ≥ 1.96 (お使いのディストリビューションのものが古い場合は [rustup](https://rustup.rs))、
-GTK ≥ 4.20 と libadwaita ≥ 1.8 (または `--no-default-features` を指定して GTK 4.18 と libadwaita 1.7)、
-GStreamer ≥ 1.24、SQLite、GLib の `glib-compile-resources` が必要です。
+C コンパイラー、CMake、GLib ≥ 2.80、GStreamer ≥ 1.24、SQLite、および以下のライブラリが必要です。
 
 <details>
 <summary>ディストリビューションごとのビルド依存パッケージ</summary>
 
 ```bash
 # Arch Linux
-sudo pacman -S --needed rust pkgconf gtk4 libadwaita sqlite \
-    gstreamer gst-plugins-base gst-plugins-good
+sudo pacman -S --needed rust cmake pkgconf sqlite fontconfig wayland libxcb \
+    libxkbcommon libxkbcommon-x11 gstreamer gst-plugins-base gst-plugins-good
 
-# Debian 13 / Ubuntu: their rustc is too old, so install Rust with rustup,
-# and build with `make CARGOFLAGS=--no-default-features` where GTK is
-# older than 4.20 (Debian 13 ships 4.18)
-sudo apt install build-essential pkg-config libgtk-4-dev libadwaita-1-dev \
-    libsqlite3-dev libglib2.0-dev-bin libgstreamer1.0-dev \
+# Ubuntu 24.04 / Debian 13: their rustc is too old, so install Rust with rustup
+sudo apt install build-essential cmake pkg-config libsqlite3-dev \
+    libfontconfig-dev libfreetype-dev libwayland-dev libx11-xcb-dev libxcb1-dev \
+    libxkbcommon-dev libxkbcommon-x11-dev libgstreamer1.0-dev \
     libgstreamer-plugins-base1.0-dev gstreamer1.0-plugins-good
 
 # Fedora
-sudo dnf install cargo pkgconf-pkg-config gtk4-devel libadwaita-devel sqlite-devel \
-    glib2-devel gstreamer1-devel gstreamer1-plugins-base-devel gstreamer1-plugins-good
+sudo dnf install cargo gcc-c++ cmake pkgconf-pkg-config sqlite-devel glib2-devel \
+    fontconfig-devel freetype-devel wayland-devel libxcb-devel libxkbcommon-devel \
+    libxkbcommon-x11-devel gstreamer1-devel gstreamer1-plugins-base-devel \
+    gstreamer1-plugins-good
 ```
 
 `gst-plugins-good` は、Hi-Res ストリームに使われる DASH デマルチプレクサー (`dashdemux2`) を提供します。
@@ -250,7 +252,8 @@ context.properties = {
 
 ## 言語
 
-Swell は **英語** と **スペイン語** に対応しています。システムの言語に自動的に従い
+Swell は **英語、スペイン語、フランス語、ドイツ語、イタリア語、ポルトガル語 (ブラジル)、
+ロシア語、日本語、韓国語、中国語 (簡体字・繁体字)** に対応しています。システムの言語に自動的に従い
 (gettext と同様に `LANGUAGE`、`LC_ALL`、`LC_MESSAGES`、`LANG` を参照)、
 **設定** で変更することもできます。TIDAL 自身のコンテンツ (エディトリアルの文章、ページタイトル) も
 同じ言語で取得されるため、1 つの画面に 2 つの言語が混ざることはありません。
@@ -271,32 +274,6 @@ Swell をあなたの言語で使いたいですか？ [docs/translating.md](doc
   1 日に 1 回新しいリリースを確認するための GitHub だけで、後者に送るのは Swell のバージョンのみです
   ([アップデート](#アップデート) を参照)。
   アナリティクス、クラッシュレポート、その他のサードパーティサービスは一切ありません。
-
-## 計測結果
-
-同じマシンで、Swell と [High Tide](https://github.com/Nokse22/high-tide) 1.6
-(Python + PyGObject) を比較しました。どちらもヘッドレスの KWin セッション
-(`kwin_wayland --virtual`、1280×860) で、保存済みのセッションを使用しています。
-3 回の実行の中央値で、メモリは `/proc` から読み取っています (RssAnon はアプリ自身のヒープ、
-RSS は共有ライブラリと、この環境ではどの GTK 4 アプリにもある約 250 MB の GPU ドライバーのマッピングも含みます)。
-アイドル時の値は、何も再生していない状態で 10 秒間の平均です。
-
-| | Swell | High Tide |
-|---|---|---|
-| ホームを表示：RssAnon / RSS | **61 MB / 360 MB** | 131 MB / 504 MB |
-| お気に入りの 1,295 曲をキャッシュから表示 | 起動後 **0.42 秒** (TIDAL との同期完了は 0.50 秒) | — ¹ |
-| … Swell のキャッシュなし | 最初の 100 曲は **0.59 秒**、すべて表示まで 1.2〜1.9 秒 | — ¹ |
-| お気に入りビュー：RssAnon / RSS | 85 MB / 371 MB | — ¹ |
-| アイドル時の CPU / メインスレッドのウェイクアップ | 約 0 % / 毎秒 1.1 回 | 約 0 % / 毎秒 0.1 回 |
-| スレッド数 | 15 | 19 |
-| Hi-Res の曲を選択 → 音が出るまで | **0.67 秒** (24 ビット/96 kHz、S24_32 の 96 kHz で PipeWire に到達) | — |
-
-¹ High Tide はお気に入りをキャッシュせず、お気に入りリストを直接開く方法もありません。
-テストハーネスを使った Swell の概念実証では、同じリストを表示するのに High Tide は 13.3 秒、
-Swell は 0.3 秒でした。
-
-マシン：Arch Linux、KDE Plasma 6 (Wayland)、GTK 4.24、libadwaita 1.10、
-GStreamer 1.28、Rust 1.99、リリースビルド。
 
 ## 開発
 
