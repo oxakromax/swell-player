@@ -1,0 +1,58 @@
+name: Update test (temporary)
+on:
+  push:
+    branches: [claude/project-thread-4k6tao]
+permissions:
+  contents: read
+jobs:
+  update:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - shell: pwsh
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+          "CARGO_HOME=$env:RUNNER_TEMP\cargo-home" >> $env:GITHUB_ENV
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - uses: msys2/setup-msys2@ec48f7c5447b3140e2b088413ae3a55687bccb6e # v2.33.0
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            git
+            mingw-w64-ucrt-x86_64-rust
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-nasm
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-glib2
+            mingw-w64-ucrt-x86_64-gstreamer
+            mingw-w64-ucrt-x86_64-gst-plugins-base
+            mingw-w64-ucrt-x86_64-gst-plugins-good
+            mingw-w64-ucrt-x86_64-sqlite3
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            ${{ runner.temp }}/cargo-home/registry/index
+            ${{ runner.temp }}/cargo-home/registry/cache
+            ${{ runner.temp }}/cargo-home/git/db
+            target
+          key: windows-ucrt64-${{ hashFiles('Cargo.lock') }}
+          restore-keys: windows-ucrt64-
+      - name: Two builds that look for updates here
+        run: |
+          sed -i '/^\[workspace.package\]/,/^version/s/^version = .*/version = "1.9.9"/' Cargo.toml
+          sed -i 's#"https://api.github.com/repos/oxakromax/swell-player/releases/latest"#"http://127.0.0.1:8099/latest"#; s#"https://github.com/oxakromax/swell-player/releases/download/"#"http://127.0.0.1:8099/dl/"#' src/update/mod.rs
+          mkdir -p /c/t
+          cp src/update/install.rs /c/t/install.rs
+          git show 4579ad2:src/update/install.rs > src/update/install.rs
+          cargo build && cp target/debug/swell-player.exe /c/t/old.exe
+          cp /c/t/install.rs src/update/install.rs; touch src/update/install.rs
+          cargo build && cp target/debug/swell-player.exe /c/t/new.exe
+      - name: Update
+        shell: pwsh
+        run: packaging/windows/update-test.ps1
